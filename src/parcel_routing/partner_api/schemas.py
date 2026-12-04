@@ -6,6 +6,10 @@ from pydantic import BaseModel, StrictBool, StringConstraints
 type NonEmptyString = Annotated[
     str, StringConstraints(min_length=1, strip_whitespace=True)
 ]
+type ExternalOrderId = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=255, pattern=r"^[^\x00]+$"),
+]
 
 
 class DeliverySelectionMessage(BaseModel):
@@ -24,7 +28,7 @@ class OrderContact(BaseModel):
 
 
 class OrderSubmission(BaseModel):
-    external_order_id: NonEmptyString
+    external_order_id: ExternalOrderId
     delivery_payer: DeliveryPayer
     delivery_id: NonEmptyString
     contact: OrderContact
@@ -32,7 +36,7 @@ class OrderSubmission(BaseModel):
 
 
 class OrderCancellation(BaseModel):
-    external_order_id: NonEmptyString
+    external_order_id: ExternalOrderId
 
 
 class OrderStatus(StrEnum):

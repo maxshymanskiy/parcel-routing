@@ -1,6 +1,7 @@
 import os
 from collections.abc import AsyncIterator
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -36,3 +37,26 @@ async def session() -> AsyncIterator[AsyncSession]:
             yield session
     finally:
         await engine.dispose()
+
+
+@pytest.fixture
+async def transactional_client(
+    app: FastAPI, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[httpx.AsyncClient]:
+    from parcel_routing.db_helper import db_helper
+
+    connection = await session.connection()
+
+    async def request_session() -> AsyncIterator[AsyncSession]:
+        async with AsyncSession(
+            bind=connection, join_transaction_mode="create_savepoint"
+        ) as scoped_session:
+            yield scoped_session
+
+    monkeypatch.setitem(
+        app.dependency_overrides, db_helper.get_session, request_session
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app), base_url="http://test"
+    ) as client:
+        yield client

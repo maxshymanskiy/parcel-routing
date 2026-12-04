@@ -5,6 +5,7 @@ description = "Parcel routing and multi-carrier aggregation for small shops"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "alembic>=1.14,<2",
+    "cryptography>=46,<51",
     "fastapi>=0.115,<1",
     "geoalchemy2>=0.17,<1",
     "psycopg[binary]>=3.2,<4",

@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,7 +11,7 @@ from .schemas import DeliveryDraftCreate, DeliveryDraftReceipt
 DRAFT_LIFETIME = timedelta(minutes=30)
 
 
-class DeliverySelectionUnavailable(Exception):
+class DraftSelectionUnavailable(Exception):
     """The shop or pickup point cannot be used for a delivery draft."""
 
 
@@ -24,7 +25,7 @@ async def create_delivery_draft(
             .with_for_update(read=True)
         )
         if shop_id is None:
-            raise DeliverySelectionUnavailable
+            raise DraftSelectionUnavailable
 
         pickup_point_id = await session.scalar(
             select(PickupPoint.id)
@@ -32,15 +33,16 @@ async def create_delivery_draft(
             .with_for_update(read=True)
         )
         if pickup_point_id is None:
-            raise DeliverySelectionUnavailable
+            raise DraftSelectionUnavailable
 
-        draft = ShopOrder(
-            shop_id=shop_id,
-            initial_pickup_point_id=pickup_point_id,
-            draft_expires_at=datetime.now(UTC) + DRAFT_LIFETIME,
+        delivery_id = uuid4()
+        expires_at = datetime.now(UTC) + DRAFT_LIFETIME
+        session.add(
+            ShopOrder(
+                shop_id=shop_id,
+                delivery_id=delivery_id,
+                initial_pickup_point_id=pickup_point_id,
+                draft_expires_at=expires_at,
+            )
         )
-        session.add(draft)
-        await session.flush()
-        return DeliveryDraftReceipt(
-            delivery_id=draft.delivery_id, expires_at=draft.draft_expires_at
-        )
+        return DeliveryDraftReceipt(delivery_id=delivery_id, expires_at=expires_at)

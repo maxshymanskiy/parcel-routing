@@ -1,9 +1,9 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 
 from parcel_routing.dependencies import SessionDep
 
+from .crud import create_delivery_draft
 from .schemas import DeliveryDraftCreate, DeliveryDraftReceipt
-from .service import DeliverySelectionUnavailable, create_delivery_draft
 
 router = APIRouter(prefix="/api/v1/delivery-selections", tags=["delivery selections"])
 
@@ -12,10 +12,4 @@ router = APIRouter(prefix="/api/v1/delivery-selections", tags=["delivery selecti
 async def create_selection(
     selection: DeliveryDraftCreate, session: SessionDep
 ) -> DeliveryDraftReceipt:
-    try:
-        return await create_delivery_draft(session, selection)
-    except DeliverySelectionUnavailable:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="DELIVERY_SELECTION_UNAVAILABLE",
-        ) from None
+    return await create_delivery_draft(session, selection)

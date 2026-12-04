@@ -1,4 +1,3 @@
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -12,29 +11,6 @@ from parcel_routing.models import Carrier, PickupPoint, Shop, ShopOrder
 
 pytestmark = pytest.mark.anyio
 SELECTIONS_URL = "/api/v1/delivery-selections"
-
-
-@pytest.fixture
-async def client(
-    app: FastAPI, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
-) -> AsyncIterator[httpx.AsyncClient]:
-    from parcel_routing.db_helper import db_helper
-
-    connection = await session.connection()
-
-    async def request_session() -> AsyncIterator[AsyncSession]:
-        async with AsyncSession(
-            bind=connection, join_transaction_mode="create_savepoint"
-        ) as request_session:
-            yield request_session
-
-    monkeypatch.setitem(
-        app.dependency_overrides, db_helper.get_session, request_session
-    )
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app), base_url="http://test"
-    ) as client:
-        yield client
 
 
 @pytest.fixture
@@ -68,7 +44,7 @@ async def inputs(session: AsyncSession) -> tuple[list[Shop], list[PickupPoint]]:
 
 
 async def test_selection_creates_separate_drafts_per_enabled_shop_f04(
-    client: httpx.AsyncClient,
+    transactional_client: httpx.AsyncClient,
     session: AsyncSession,
     inputs: tuple[list[Shop], list[PickupPoint]],
 ) -> None:
@@ -76,7 +52,7 @@ async def test_selection_creates_separate_drafts_per_enabled_shop_f04(
     started_at = datetime.now(UTC)
     delivery_ids = set()
     for shop in (first_shop, second_shop):
-        response = await client.post(
+        response = await transactional_client.post(
             SELECTIONS_URL,
             json={"shop_id": str(shop.id), "pickup_point_id": str(active_point.id)},
         )
@@ -101,7 +77,7 @@ async def test_selection_creates_separate_drafts_per_enabled_shop_f04(
 
 
 async def test_unavailable_shop_or_point_creates_no_draft_f04(
-    client: httpx.AsyncClient,
+    transactional_client: httpx.AsyncClient,
     session: AsyncSession,
     inputs: tuple[list[Shop], list[PickupPoint]],
 ) -> None:
@@ -112,7 +88,7 @@ async def test_unavailable_shop_or_point_creates_no_draft_f04(
         (uuid4(), active_point.id),
         (enabled_shop.id, uuid4()),
     ):
-        response = await client.post(
+        response = await transactional_client.post(
             SELECTIONS_URL,
             json={"shop_id": str(shop_id), "pickup_point_id": str(point_id)},
         )
