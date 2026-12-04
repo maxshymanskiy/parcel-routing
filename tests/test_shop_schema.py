@@ -3,7 +3,7 @@ from collections.abc import AsyncIterator
 from uuid import uuid4
 
 import pytest
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from parcel_routing.models import Base, Shop, ShopMember, StaffAccount
@@ -100,6 +100,19 @@ async def test_shop_key_hash_and_staff_login_are_unique(
         StaffAccount(login=account.login, password_hash="another-test-password-hash"),
         "uq_staff_account_login",
     )
+
+
+async def test_shop_name_is_limited_to_255_characters(session: AsyncSession) -> None:
+    shop = Shop(name="x" * 255, integration_key_hash=f"test-key-hash-{uuid4()}")
+    session.add(shop)
+    await session.flush()
+
+    with pytest.raises(DataError) as error:
+        async with session.begin_nested():
+            shop.name = "x" * 256
+            await session.flush()
+
+    assert error.value.orig.sqlstate == "22001"
 
 
 async def test_membership_requires_valid_shop_account_and_role(

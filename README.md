@@ -47,6 +47,8 @@ uv run alembic check
 
 Run `upgrade head` on a fresh database and again on a test database at the previous revision when reviewing a new migration. Check that `heads` reports one revision and `check` reports no pending schema changes. On a disposable database, `uv run alembic downgrade base` removes the application tables and their data. The PostGIS extension stays installed.
 
+To draft a new revision, run `uv run --locked alembic revision --autogenerate -m "describe the change"` against a development database at the current head. Alembic runs Ruff lint with fixes and Ruff formatting on the generated file. Review the output before applying it. Alembic autogenerate handles application tables and indexes. The initial revision explicitly enables PostGIS because extension installation must be specified separately.
+
 ## Run checks
 
 ```bash

@@ -1,6 +1,15 @@
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Text, UniqueConstraint, false
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    false,
+    text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -15,7 +24,7 @@ class Shop(Base):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    name: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(String(255))
     access_enabled: Mapped[bool] = mapped_column(server_default=false())
     integration_key_hash: Mapped[str] = mapped_column(Text)
 
@@ -47,5 +56,5 @@ Index(
     "uq_shop_member_active_shop",
     ShopMember.shop_id,
     unique=True,
-    postgresql_where=ShopMember.active,
+    postgresql_where=text("active"),
 )
