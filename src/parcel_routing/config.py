@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, PostgresDsn
+from pydantic import BaseModel, Field, PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +18,7 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
     db: DatabaseSettings
+    order_secret_key: SecretStr | None = None
 
 
 settings = Settings()

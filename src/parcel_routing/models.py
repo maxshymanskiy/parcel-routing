@@ -8,6 +8,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -113,12 +114,42 @@ class ShopOrder(Base):
     __tablename__ = "shop_order"
     __table_args__ = (
         UniqueConstraint("delivery_id", name="uq_shop_order_delivery_id"),
-        CheckConstraint("state = 'draft'", name="ck_shop_order_state"),
+        UniqueConstraint(
+            "shop_id", "external_order_id", name="uq_shop_order_shop_external_id"
+        ),
+        CheckConstraint(
+            "num_nonnulls(delivery_id, initial_pickup_point_id, draft_expires_at) IN (0, 3)",
+            name="ck_shop_order_selection",
+        ),
+        CheckConstraint(
+            "num_nonnulls(delivery_payer, allow_alternatives, contact_ciphertext, "
+            "submission_fingerprint) IN (0, 4)",
+            name="ck_shop_order_submission",
+        ),
+        CheckConstraint(
+            "delivery_payer IN ('STORE', 'CUSTOMER')", name="ck_shop_order_payer"
+        ),
+        CheckConstraint(
+            "(state = 'draft' AND external_order_id IS NULL AND delivery_id IS NOT NULL "
+            "AND submission_fingerprint IS NULL) OR "
+            "(state = 'accepted' AND external_order_id IS NOT NULL AND delivery_id IS NOT NULL "
+            "AND submission_fingerprint IS NOT NULL) OR "
+            "(state = 'cancelled' AND external_order_id IS NOT NULL "
+            "AND (submission_fingerprint IS NULL OR delivery_id IS NOT NULL))",
+            name="ck_shop_order_state",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     shop_id: Mapped[UUID] = mapped_column(ForeignKey("shop.id"))
-    delivery_id: Mapped[UUID] = mapped_column(default=uuid4)
-    initial_pickup_point_id: Mapped[UUID] = mapped_column(ForeignKey("pickup_point.id"))
-    draft_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    delivery_id: Mapped[UUID | None]
+    initial_pickup_point_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("pickup_point.id")
+    )
+    draft_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     state: Mapped[str] = mapped_column(Text, server_default="draft")
+    external_order_id: Mapped[str | None] = mapped_column(String(255))
+    delivery_payer: Mapped[str | None] = mapped_column(Text)
+    allow_alternatives: Mapped[bool | None]
+    contact_ciphertext: Mapped[bytes | None] = mapped_column(LargeBinary)
+    submission_fingerprint: Mapped[bytes | None] = mapped_column(LargeBinary)
