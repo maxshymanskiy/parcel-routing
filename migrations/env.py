@@ -10,6 +10,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from parcel_routing.batch_planning.models import Base
+from parcel_routing.shipment_registration import models as _shipment_models  # noqa: F401
 
 try:
     from parcel_routing.config import settings
