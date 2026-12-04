@@ -1,6 +1,12 @@
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
+from parcel_routing.cabinet.crud import (
+    InvalidCurrentParcel,
+    OrderNotInPreparation,
+    PackingRevisionConflict,
+    WorkOrderNotFound,
+)
 from parcel_routing.delivery_drafts.crud import DraftSelectionUnavailable
 from parcel_routing.partner_api.crud import (
     DeliverySelectionUnavailable,
@@ -10,6 +16,13 @@ from parcel_routing.partner_api.crud import (
 )
 
 ERROR_RESPONSES = {
+    WorkOrderNotFound: (status.HTTP_404_NOT_FOUND, "ORDER_NOT_FOUND"),
+    OrderNotInPreparation: (status.HTTP_409_CONFLICT, "ORDER_NOT_IN_PREPARATION"),
+    PackingRevisionConflict: (status.HTTP_409_CONFLICT, "PACKING_REVISION_CONFLICT"),
+    InvalidCurrentParcel: (
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "INVALID_CURRENT_PARCEL",
+    ),
     DraftSelectionUnavailable: (
         status.HTTP_404_NOT_FOUND,
         "DELIVERY_SELECTION_UNAVAILABLE",

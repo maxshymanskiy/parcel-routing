@@ -17,6 +17,7 @@ from sqlalchemy import (
     false,
     func,
     text,
+    true,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, synonym
 
@@ -161,7 +162,7 @@ class ShopOrder(Base):
         CheckConstraint(
             "(state = 'draft' AND external_order_id IS NULL AND delivery_id IS NOT NULL "
             "AND submission_fingerprint IS NULL) OR "
-            "(state = 'accepted' AND external_order_id IS NOT NULL AND delivery_id IS NOT NULL "
+            "(state IN ('accepted', 'preparing') AND external_order_id IS NOT NULL AND delivery_id IS NOT NULL "
             "AND submission_fingerprint IS NOT NULL) OR "
             "(state = 'cancelled' AND external_order_id IS NOT NULL "
             "AND (submission_fingerprint IS NULL OR delivery_id IS NOT NULL))",
@@ -182,3 +183,33 @@ class ShopOrder(Base):
     allow_alternatives: Mapped[bool | None]
     contact_ciphertext: Mapped[bytes | None] = mapped_column(LargeBinary)
     submission_fingerprint: Mapped[bytes | None] = mapped_column(LargeBinary)
+    packing_revision: Mapped[int] = mapped_column(server_default="0")
+
+
+class Parcel(Base):
+    __tablename__ = "parcel"
+    __table_args__ = (
+        CheckConstraint("number > 0", name="ck_parcel_number_positive"),
+        CheckConstraint("weight_g > 0", name="ck_parcel_weight_positive"),
+        CheckConstraint("length_mm > 0", name="ck_parcel_length_positive"),
+        CheckConstraint("width_mm > 0", name="ck_parcel_width_positive"),
+        CheckConstraint("height_mm > 0", name="ck_parcel_height_positive"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    order_id: Mapped[UUID] = mapped_column(ForeignKey("shop_order.id"), index=True)
+    number: Mapped[int]
+    weight_g: Mapped[int | None]
+    length_mm: Mapped[int | None]
+    width_mm: Mapped[int | None]
+    height_mm: Mapped[int | None]
+    active: Mapped[bool] = mapped_column(server_default=true())
+
+
+Index(
+    "uq_parcel_active_order_number",
+    Parcel.order_id,
+    Parcel.number,
+    unique=True,
+    postgresql_where=text("active"),
+)

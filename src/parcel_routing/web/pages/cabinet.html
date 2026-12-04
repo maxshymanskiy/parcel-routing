@@ -36,14 +36,30 @@
         </div>
         <button id="refresh-orders" class="secondary" type="button">Оновити список</button>
       </div>
+      <div class="queue-choices" role="group" aria-label="Етап замовлення">
+        <button type="button" class="secondary" data-queue="accepted" aria-pressed="true">Нові</button>
+        <button type="button" class="secondary" data-queue="preparing" aria-pressed="false">Підготовка</button>
+      </div>
       <div class="table-shell" id="orders-table" hidden>
         <table>
-          <thead><tr><th scope="col">Замовлення</th><th scope="col">Пункт отримання</th><th scope="col">Платник доставки</th><th scope="col">Дозвіл на заміну</th></tr></thead>
+          <thead><tr><th scope="col">Замовлення</th><th scope="col">Пункт отримання</th><th scope="col">Платник доставки</th><th scope="col">Дозвіл на заміну</th><th scope="col">Дії</th></tr></thead>
           <tbody id="orders"></tbody>
         </table>
       </div>
       <button id="more-orders" class="secondary" type="button" hidden>Показати ще</button>
     </section>
+    <dialog id="packing-dialog" class="packing-dialog" aria-labelledby="packing-title">
+      <form id="packing-form" class="form-stack" method="dialog">
+        <h2 id="packing-title">Пакунки</h2>
+        <div id="packing-boxes" class="form-stack"></div>
+        <button id="add-parcel" type="button" class="secondary">Додати коробку</button>
+        <p id="packing-feedback" class="notice" role="status"></p>
+        <div class="packing-actions">
+          <button id="close-packing" type="button" class="secondary">Закрити</button>
+          <button id="save-packing" type="submit">Зберегти виміри</button>
+        </div>
+      </form>
+    </dialog>
   </main>
 </body>
 </html>

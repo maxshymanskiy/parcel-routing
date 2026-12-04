@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from parcel_routing.models import (
     CabinetAccessToken,
     Carrier,
+    Parcel,
     PickupPoint,
     Shop,
     ShopMember,
@@ -136,6 +137,25 @@ async def test_cabinet_checks_current_shop_access_f32(
     assert (await sign_in(transactional_client, account)).status_code == 400
 
 
+async def seed_pickup_point(session: AsyncSession) -> PickupPoint:
+    carrier = Carrier(adapter_code=f"cabinet-{uuid4()}", delengine_company_id=uuid4())
+    session.add(carrier)
+    await session.flush()
+    point = PickupPoint(
+        carrier_id=carrier.id,
+        source="fixture",
+        external_id=str(uuid4()),
+        city_katottg="UA00000000000000202",
+        point_type="branch",
+        address="Cabinet test address",
+        active=True,
+        snapshot_at=datetime.now(UTC),
+    )
+    session.add(point)
+    await session.flush()
+    return point
+
+
 async def test_checkout_purchase_appears_only_in_its_cabinet_f06_f32_f34(
     app: FastAPI,
     transactional_client: httpx.AsyncClient,
@@ -152,21 +172,7 @@ async def test_checkout_purchase_appears_only_in_its_cabinet_f06_f32_f34(
     key_a, key_b = str(uuid4()), str(uuid4())
     account_a, shop_a, _ = await seed_staff(session, key_a, password_hash)
     account_b, shop_b, _ = await seed_staff(session, key_b, password_hash)
-    carrier = Carrier(adapter_code=f"cabinet-{uuid4()}", delengine_company_id=uuid4())
-    session.add(carrier)
-    await session.flush()
-    point = PickupPoint(
-        carrier_id=carrier.id,
-        source="fixture",
-        external_id=str(uuid4()),
-        city_katottg="UA00000000000000202",
-        point_type="branch",
-        address="Cabinet test address",
-        active=True,
-        snapshot_at=datetime.now(UTC),
-    )
-    session.add(point)
-    await session.flush()
+    point = await seed_pickup_point(session)
 
     async def choose_point(shop: Shop) -> str:
         response = await transactional_client.post(
@@ -238,3 +244,154 @@ async def test_checkout_purchase_appears_only_in_its_cabinet_f06_f32_f34(
     assert (await sign_in(transactional_client, account_b)).status_code == 204
     other = (await transactional_client.get(ORDERS)).json()
     assert [item["order_id"] for item in other["items"]] == [order_b]
+
+
+async def test_order_preparation_and_repacking_f07(
+    app: FastAPI,
+    transactional_client: httpx.AsyncClient,
+    session: AsyncSession,
+    password_hash: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from parcel_routing.partner_api.dependencies import get_order_protection
+
+    protection = OrderDataProtection(Fernet.generate_key().decode("ascii"))
+    monkeypatch.setitem(
+        app.dependency_overrides, get_order_protection, lambda: protection
+    )
+    shop_key = str(uuid4())
+    account, shop, _ = await seed_staff(session, shop_key, password_hash)
+    other_account, _, _ = await seed_staff(session, str(uuid4()), password_hash)
+    point = await seed_pickup_point(session)
+    client = transactional_client
+    selection = await client.post(
+        "/api/v1/delivery-selections",
+        json={"shop_id": str(shop.id), "pickup_point_id": str(point.id)},
+    )
+    assert selection.status_code == 201
+    headers = {"Authorization": f"Bearer {shop_key}"}
+    purchase = {
+        "delivery_id": selection.json()["delivery_id"],
+        "external_order_id": "BOOK-2700",
+        "delivery_payer": "STORE",
+        "contact": {"name": "Test Buyer", "phone": "+380000000001"},
+        "allow_alternatives": True,
+    }
+    accepted = await client.post("/api/v1/orders", headers=headers, json=purchase)
+    assert accepted.status_code == 201
+    order_id = accepted.json()["order_id"]
+    preparation = f"{ORDERS}/{order_id}/preparation"
+    parcels_url = f"{ORDERS}/{order_id}/parcels"
+    empty = {"order_id": order_id, "packing_revision": 0, "parcels": []}
+
+    assert (await sign_in(client, other_account)).status_code == 204
+    assert (await client.post(preparation)).status_code == 404
+    assert (await client.get(parcels_url)).status_code == 404
+    assert (
+        await client.put(
+            parcels_url,
+            json={
+                "packing_revision": 0,
+                "parcels": [],
+            },
+        )
+    ).status_code == 404
+
+    assert (await sign_in(client, account)).status_code == 204
+    assert (await client.get(parcels_url)).status_code == 409
+    started = await client.post(preparation)
+    assert started.status_code == 200
+    assert started.json() == empty
+    assert (await client.post(preparation)).json() == empty
+    assert (await client.get(ORDERS)).json()["items"] == []
+    preparing = await client.get(ORDERS, params={"state": "preparing"})
+    assert [item["order_id"] for item in preparing.json()["items"]] == [order_id]
+
+    first_box = {"weight_g": 2700, "length_mm": 340, "width_mm": 210, "height_mm": 120}
+    invalid = await client.put(
+        parcels_url, json={"packing_revision": 0, "parcels": [{"height_mm": 0}]}
+    )
+    assert invalid.status_code == 422
+    saved = await client.put(
+        parcels_url,
+        json={"packing_revision": 0, "parcels": [first_box, {}, {"weight_g": 875}]},
+    )
+    assert saved.status_code == 200
+    first_snapshot = saved.json()
+    first, second, third = first_snapshot["parcels"]
+    assert first_snapshot["packing_revision"] == 1
+    assert first == {"id": first["id"], "number": 1, **first_box}
+    assert second["number"] == 2 and second["weight_g"] is None
+    assert third["number"] == 3 and third["weight_g"] == 875
+    assert (await client.get(parcels_url)).json() == first_snapshot
+    assert (await client.post(preparation)).json() == first_snapshot
+
+    repeated = await client.post("/api/v1/orders", headers=headers, json=purchase)
+    assert repeated.status_code == 200
+    assert repeated.json() == accepted.json()
+    assert (await client.get(parcels_url)).json() == first_snapshot
+
+    repack = {
+        "packing_revision": 1,
+        "parcels": [
+            {"id": first["id"], **first_box},
+            {"id": third["id"], "weight_g": 1100},
+        ],
+    }
+    saved = await client.put(parcels_url, json=repack)
+    assert saved.status_code == 200
+    repacked = saved.json()
+    assert repacked["packing_revision"] == 2
+    current_first, current_second = repacked["parcels"]
+    assert current_first == first
+    assert current_second["number"] == 2
+    assert current_second["weight_g"] == 1100
+    assert current_second["id"] not in {second["id"], third["id"]}
+
+    stale = await client.put(parcels_url, json=repack)
+    assert stale.status_code == 409
+    assert stale.json() == {"detail": "PACKING_REVISION_CONFLICT"}
+    for invalid_id in (third["id"], str(uuid4())):
+        invalid = await client.put(
+            parcels_url,
+            json={"packing_revision": 2, "parcels": [{"id": invalid_id}]},
+        )
+        assert invalid.status_code == 422
+        assert invalid.json() == {"detail": "INVALID_CURRENT_PARCEL"}
+    updates = [
+        {name: value for name, value in parcel.items() if name != "number"}
+        for parcel in repacked["parcels"]
+    ]
+    duplicate = await client.put(
+        parcels_url,
+        json={"packing_revision": 2, "parcels": [updates[0], updates[0]]},
+    )
+    assert duplicate.status_code == 422
+    no_change = {"packing_revision": 2, "parcels": updates}
+    repeated = await client.put(parcels_url, json=no_change)
+    assert repeated.status_code == 200
+    assert repeated.json() == repacked
+
+    cancelled = await client.post(
+        "/api/v1/orders/cancellations",
+        headers=headers,
+        json={"external_order_id": purchase["external_order_id"]},
+    )
+    assert cancelled.status_code == 200
+    assert (await client.get(ORDERS, params={"state": "preparing"})).json()[
+        "items"
+    ] == []
+    assert (await client.get(parcels_url)).status_code == 409
+    assert (await client.post(preparation)).status_code == 409
+    assert (await client.put(parcels_url, json=no_change)).status_code == 409
+
+    history = {
+        str(parcel.id): (parcel.active, parcel.weight_g)
+        for parcel in await session.scalars(select(Parcel))
+    }
+    assert history == {
+        first["id"]: (True, 2700),
+        second["id"]: (False, None),
+        third["id"]: (False, 875),
+        current_second["id"]: (True, 1100),
+    }
