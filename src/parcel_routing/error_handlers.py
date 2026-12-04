@@ -32,8 +32,13 @@ from parcel_routing.partner_api.crud import (
     OrderProtectionUnavailable,
     UnknownShopKey,
 )
+from parcel_routing.shipment_registration.exceptions import ShipmentSelectionUnavailable
 
 ERROR_RESPONSES = {
+    ShipmentSelectionUnavailable: (
+        status.HTTP_409_CONFLICT,
+        "SHIPMENT_SELECTION_UNAVAILABLE",
+    ),
     OrderRouteLocked: (status.HTTP_409_CONFLICT, "ORDER_LOCKED"),
     PlanningConflict: (status.HTTP_409_CONFLICT, "PLAN_CONFLICT"),
     IncompletePlan: (status.HTTP_409_CONFLICT, "INCOMPLETE_PLAN"),

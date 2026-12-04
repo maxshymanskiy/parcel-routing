@@ -24,6 +24,7 @@ from parcel_routing.planning.schemas import (
     TrialOption,
 )
 from parcel_routing.planning.service import calculate_plan
+from parcel_routing.shipment_registration.repository import has_blocking_registrations
 
 from .exceptions import (
     CoverageAcknowledgementRequired,
@@ -85,6 +86,9 @@ def _order_input(
         required_point_by_parcel=assignment_points,
         approved_customer_kop=approved_price,
         approved_days=approved_days,
+        decision_needs_revalidation=(
+            decision is not None and decision.packing_revision != order.packing_revision
+        ),
         locked_assignments=tuple(
             Assignment.model_validate(item) for item in lock.assignments
         )
@@ -292,7 +296,7 @@ async def release_route(
         .where(Parcel.order_id == order_id, Parcel.handed_over_at.is_not(None))
         .limit(1)
     )
-    if handed_over is not None:
+    if handed_over is not None or await has_blocking_registrations(session, lock.id):
         raise PlanningConflict
     lock.released_at = datetime.now(UTC)
     batch.revision += 1

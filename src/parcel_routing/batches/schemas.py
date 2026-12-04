@@ -43,6 +43,7 @@ class BatchParcelItem(ParcelItem):
 
 
 class BatchOrderItem(NewOrderItem):
+    packing_revision: int
     parcels: list[BatchParcelItem]
 
 

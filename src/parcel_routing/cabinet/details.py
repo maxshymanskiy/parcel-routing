@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from cryptography.fernet import InvalidToken
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 
@@ -39,6 +39,7 @@ async def get_integration(request: Request, shop_id: CabinetShopDep) -> Integrat
 @router.get("/orders/{order_id}/contact")
 async def get_order_contact(
     order_id: UUID,
+    response: Response,
     shop_id: CabinetShopDep,
     session: SessionDep,
     protection: OrderProtectionDep,
@@ -57,7 +58,9 @@ async def get_order_contact(
             status.HTTP_503_SERVICE_UNAVAILABLE, "ORDER_CONTACT_UNAVAILABLE"
         )
     try:
-        return protection.decrypt_contact(ciphertext)
+        contact = protection.decrypt_contact(ciphertext)
+        response.headers["Cache-Control"] = "no-store"
+        return contact
     except InvalidToken, ValidationError:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, "ORDER_CONTACT_UNAVAILABLE"

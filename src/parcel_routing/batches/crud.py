@@ -123,6 +123,7 @@ async def _snapshot(session: AsyncSession, batch: Batch) -> BatchSnapshot:
             PickupPoint.address.label("pickup_point_address"),
             ShopOrder.delivery_payer,
             ShopOrder.allow_alternatives,
+            ShopOrder.packing_revision,
         )
         .join(PickupPoint, ShopOrder.initial_pickup_point_id == PickupPoint.id)
         .where(ShopOrder.current_batch_id == batch.id)

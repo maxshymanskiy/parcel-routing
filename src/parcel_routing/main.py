@@ -13,6 +13,9 @@ from parcel_routing.delivery_drafts.router import router as delivery_drafts_rout
 from parcel_routing.error_handlers import register_error_handlers
 from parcel_routing.partner_api.router import router as partner_orders_router
 from parcel_routing.pickup_points.router import router as pickup_points_router
+from parcel_routing.shipment_registration.router import (
+    router as shipment_registration_router,
+)
 from parcel_routing.web.pages import ASSETS
 from parcel_routing.web.router import router as web_router
 
@@ -33,6 +36,7 @@ app.include_router(partner_orders_router)
 app.include_router(cabinet_router)
 app.include_router(batches_router)
 app.include_router(batch_planning_router)
+app.include_router(shipment_registration_router)
 app.include_router(cabinet_details_router)
 app.include_router(web_router)
 app.mount("/assets", StaticFiles(directory=ASSETS), name="assets")
