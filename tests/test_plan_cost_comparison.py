@@ -1,11 +1,11 @@
 import pytest
 
-from parcel_routing.partner_api.schemas import DeliveryPayer
-from parcel_routing.planning.costs import (
+from parcel_routing.modules.planning.costs import (
     FixedAssignment,
     Quote,
     compare_order_reassignment,
 )
+from parcel_routing.shared.delivery import DeliveryPayer
 
 
 @pytest.mark.parametrize(

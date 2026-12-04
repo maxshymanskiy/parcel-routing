@@ -5,18 +5,19 @@ import pytest
 from geoalchemy2.elements import WKTElement
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from parcel_routing.models import Carrier, PickupPoint
-from parcel_routing.partner_api.schemas import DeliveryPayer
-from parcel_routing.planning.catalog import Point, load_points
-from parcel_routing.planning.schemas import OrderInput, ParcelInput
-from parcel_routing.planning.service import calculate_plan
-from parcel_routing.planning.tariffs import (
+from parcel_routing.modules.catalog.models import Carrier, PickupPoint
+from parcel_routing.modules.catalog.schemas import Point
+from parcel_routing.modules.catalog.service import load_points
+from parcel_routing.modules.planning.schemas import OrderInput, ParcelInput
+from parcel_routing.modules.planning.service import calculate_plan
+from parcel_routing.modules.planning.tariffs import (
     Band,
     Service,
     TariffCatalog,
     demo_tariffs,
     quote_parcel,
 )
+from parcel_routing.shared.delivery import DeliveryPayer
 
 
 def parcel(
@@ -141,7 +142,11 @@ async def test_postgis_filters_limits_and_uses_nearest_priced_point_per_carrier_
     no_coords = await point(session, meest, None)
     boxes = (parcel(1, 2_700), parcel(2, 2_900))
     db_points = await load_points(
-        session, origin_id=branch_a.id, requested_ids=set(), nearby_for=boxes
+        session,
+        origin_id=branch_a.id,
+        requested_ids=set(),
+        nearby_for=boxes,
+        radius_m=1_000,
     )
     assert set(db_points) == {
         branch_a.id,

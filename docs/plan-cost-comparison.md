@@ -1,6 +1,6 @@
 # Compare the cost of a trial reassignment
 
-`parcel_routing.planning.costs.compare_order_reassignment` evaluates two sets
+`parcel_routing.modules.planning.costs.compare_order_reassignment` evaluates two sets
 of assignments for one order against the same fixed assignments for the rest of
 the batch. It implements the cost comparison used in F12, F20 and F22. Its caller
 supplies quotes for the already selected assignments after checking permission,

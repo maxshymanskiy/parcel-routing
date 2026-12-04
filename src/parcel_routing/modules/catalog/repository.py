@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import Carrier, PickupPoint
 from .schemas import ParcelMeasurements, PickupPointQuery
-from .snapshot import CarrierSnapshot, Snapshot, SnapshotError
+from .snapshot import POINT_BATCH_SIZE, CarrierSnapshot, Snapshot, SnapshotError
 
 
 async def fetch_pickup_points(
@@ -144,9 +144,6 @@ async def fetch_point_addresses(
         PickupPoint.id.in_(point_ids)
     )
     return (await session.execute(query)).mappings().all()
-
-
-POINT_BATCH_SIZE = 500
 
 
 async def _resolve_carrier(session: AsyncSession, carrier: CarrierSnapshot) -> UUID:

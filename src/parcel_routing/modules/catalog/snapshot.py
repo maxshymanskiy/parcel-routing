@@ -4,6 +4,8 @@ from uuid import UUID
 
 from . import PointType
 
+POINT_BATCH_SIZE = 500
+
 
 class SnapshotError(ValueError):
     """The snapshot cannot be imported into the catalog."""
