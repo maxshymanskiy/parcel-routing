@@ -11,7 +11,7 @@ from .schemas import OrderReceipt, OrderStatus, OrderSubmission
 
 
 class UnknownShopKey(Exception):
-    """The key does not belong to an enabled shop."""
+    """An enabled shop key is required."""
 
 
 class DeliverySelectionUnavailable(Exception):

@@ -1,10 +1,11 @@
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from parcel_routing.config import settings
 
+from .crud import UnknownShopKey
 from .protection import OrderDataProtection, hash_shop_key
 
 bearer = HTTPBearer(auto_error=False)
@@ -15,19 +16,11 @@ order_protection = (
 )
 
 
-def unauthorized_shop() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="INVALID_SHOP_KEY",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-
-
 def get_shop_key_hash(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> str:
     if credentials is None:
-        raise unauthorized_shop()
+        raise UnknownShopKey
     return hash_shop_key(credentials.credentials)
 
 

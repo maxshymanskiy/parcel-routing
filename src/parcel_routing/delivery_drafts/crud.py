@@ -11,7 +11,7 @@ from .schemas import DeliveryDraftCreate, DeliveryDraftReceipt
 DRAFT_LIFETIME = timedelta(minutes=30)
 
 
-class DeliverySelectionUnavailable(Exception):
+class DraftSelectionUnavailable(Exception):
     """The shop or pickup point cannot be used for a delivery draft."""
 
 
@@ -25,7 +25,7 @@ async def create_delivery_draft(
             .with_for_update(read=True)
         )
         if shop_id is None:
-            raise DeliverySelectionUnavailable
+            raise DraftSelectionUnavailable
 
         pickup_point_id = await session.scalar(
             select(PickupPoint.id)
@@ -33,7 +33,7 @@ async def create_delivery_draft(
             .with_for_update(read=True)
         )
         if pickup_point_id is None:
-            raise DeliverySelectionUnavailable
+            raise DraftSelectionUnavailable
 
         delivery_id = uuid4()
         expires_at = datetime.now(UTC) + DRAFT_LIFETIME

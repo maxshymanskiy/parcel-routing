@@ -1,17 +1,10 @@
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, Response, status
 
 from parcel_routing.dependencies import SessionDep
 
-from .dependencies import OrderProtectionDep, ShopKeyHashDep, unauthorized_shop
+from .crud import cancel_order, submit_order
+from .dependencies import OrderProtectionDep, ShopKeyHashDep
 from .schemas import OrderCancellation, OrderReceipt, OrderSubmission
-from .service import (
-    DeliverySelectionUnavailable,
-    OrderConflict,
-    OrderProtectionUnavailable,
-    UnknownShopKey,
-    cancel_order,
-    submit_order,
-)
 
 router = APIRouter(prefix="/api/v1/orders", tags=["partner orders"])
 
@@ -26,25 +19,9 @@ async def accept_purchase(
     key_hash: ShopKeyHashDep,
     protection: OrderProtectionDep,
 ) -> OrderReceipt:
-    try:
-        receipt, accepted_now = await submit_order(
-            session, key_hash, submission, protection
-        )
-    except UnknownShopKey:
-        raise unauthorized_shop() from None
-    except DeliverySelectionUnavailable:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "DELIVERY_SELECTION_UNAVAILABLE"
-        ) from None
-    except OrderConflict:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "ORDER_SUBMISSION_CONFLICT"
-        ) from None
-    except OrderProtectionUnavailable:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, "ORDER_INTAKE_UNAVAILABLE"
-        ) from None
-
+    receipt, accepted_now = await submit_order(
+        session, key_hash, submission, protection
+    )
     if not accepted_now:
         response.status_code = status.HTTP_200_OK
     return receipt
@@ -54,7 +31,4 @@ async def accept_purchase(
 async def cancel_purchase(
     cancellation: OrderCancellation, session: SessionDep, key_hash: ShopKeyHashDep
 ) -> OrderReceipt:
-    try:
-        return await cancel_order(session, key_hash, cancellation.external_order_id)
-    except UnknownShopKey:
-        raise unauthorized_shop() from None
+    return await cancel_order(session, key_hash, cancellation.external_order_id)
