@@ -4,6 +4,8 @@ Parcel Routing helps small online shops plan deliveries across multiple carriers
 
 Alembic manages the database schema. The initial revision enables PostGIS and creates the shop, staff account, and membership tables. The demo shop, checkout widget, manager dashboard, and carrier simulator are planned for later pull requests.
 
+The shared carrier and pickup point catalog stores external IDs as opaque text and keys each point by its source, carrier, and external ID. Locations use `geography(Point,4326)` in longitude, latitude order. Physical limits use grams and millimeters. Display numbers, addresses, coordinates, and limits may be absent. Each point records the source snapshot time.
+
 ## Run in WSL
 
 Install Python 3.14, `uv`, and Docker with the Compose plugin. On a fresh checkout, copy the sample settings and start PostGIS from the repository root:
