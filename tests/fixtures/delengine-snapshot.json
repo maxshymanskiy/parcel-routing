@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "captured_at": "2026-12-03T21:01:11Z",
+  "city_katottg": "UA56060470010041018",
+  "settlement_uuid": "00000000-0000-4000-8000-000000000001",
+  "carriers": [
+    {
+      "adapter_code": "sample-carrier",
+      "company_id": "00000000-0000-4000-8000-000000000002",
+      "department_types": {
+        "00000000-0000-4000-8000-000000000003": "branch",
+        "00000000-0000-4000-8000-000000000004": "locker"
+      },
+      "pages": [
+        {
+          "status": "trial",
+          "paginate": {"total": 2, "per_page": 1, "current_page": 1},
+          "data": [
+            {
+              "uuid": "sample-branch-1",
+              "number": "1",
+              "weight_limit": "3.5",
+              "latitude": "50.6200",
+              "longitude": "26.2516",
+              "status": "1",
+              "settlement": {"uuid": "00000000-0000-4000-8000-000000000001"},
+              "company": {"uuid": "00000000-0000-4000-8000-000000000002"},
+              "department_type": {"uuid": "00000000-0000-4000-8000-000000000003"}
+            }
+          ]
+        },
+        {
+          "status": "trial",
+          "paginate": {"total": 2, "per_page": 1, "current_page": 2},
+          "data": [
+            {
+              "uuid": "sample-locker-1",
+              "weight_limit": "0",
+              "status": 3,
+              "settlement": {"uuid": "00000000-0000-4000-8000-000000000001"},
+              "company": {"uuid": "00000000-0000-4000-8000-000000000002"},
+              "department_type": {"uuid": "00000000-0000-4000-8000-000000000004"}
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -6,6 +6,8 @@ Alembic manages the database schema. The initial revision enables PostGIS and cr
 
 The shared carrier and pickup point catalog stores external IDs as opaque text and keys each point by its source, carrier, and external ID. Locations use `geography(Point,4326)` in longitude, latitude order. Physical limits use grams and millimeters. Display numbers, addresses, coordinates, and limits may be absent. Each point records the source snapshot time.
 
+See [DelEngine catalog import](docs/delengine-import.md) for the offline snapshot format, import command, and verification steps.
+
 ## Run in WSL
 
 Install Python 3.14, `uv`, and Docker with the Compose plugin. On a fresh checkout, copy the sample settings and start PostGIS from the repository root:
@@ -33,6 +35,8 @@ Compose provides PostGIS at `127.0.0.1:55432` by default. Running Uvicorn in WSL
 The app requires `APP_CONFIG__DB__URL` in `.env` or the process environment. Set `APP_CONFIG__DB__ECHO=true` to log SQL during development. Compose reads the `POSTGRES_*` variables from the same `.env`. If you change the database name, credentials, or host port, update the connection URL to match.
 
 Keep `.env` in the repository root. When Uvicorn starts from `src/`, settings fall back to the parent directory if the working directory has no `.env`.
+
+Each Git worktree needs its own `.env`. From the review worktree root, run `cp .env.example .env` if the file is missing. If your local development database is already running, use its connection URL in the review worktree for `alembic check`. For a separate Compose database, set a free `POSTGRES_PORT` and use the same port in `APP_CONFIG__DB__URL`.
 
 Stop the containers with `docker compose down`.
 

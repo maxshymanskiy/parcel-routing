@@ -2,7 +2,9 @@ import asyncio
 from logging.config import fileConfig
 
 from alembic import context
+from alembic.util import CommandError
 from geoalchemy2.alembic_helpers import render_item
+from pydantic import ValidationError
 from sqlalchemy import pool, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
@@ -13,9 +15,14 @@ from parcel_routing.models import Base
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
-config.set_main_option(
-    "sqlalchemy.url", Settings().db.url.get_secret_value().replace("%", "%%")
-)
+try:
+    database_url = Settings().db.url.get_secret_value()
+except ValidationError:
+    raise CommandError(
+        "Set APP_CONFIG__DB__URL in the environment or in this checkout's .env. "
+        "For local development, copy .env.example to .env if the file is missing."
+    ) from None
+config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
