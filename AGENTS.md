@@ -1,23 +1,29 @@
 # Repository Guidelines
 
-## Project Structure and Module Organization
+## Structure and coursework requirements
 
-`app/` is the implementation workspace. It currently contains a local `.venv/` and is awaiting the application scaffold. Start with [the coursework plan](../requirements/README.md) and [MVP acceptance examples](../requirements/MVP-functions.md). Consult [the draft database design](../requirements/database-design.md) for proposed schema and migration decisions.
+The modular FastAPI application lives in `src/parcel_routing/`, with `main.py` as the ASGI entry point. Tests live in `tests/`. The app uses async SQLAlchemy with psycopg for PostgreSQL/PostGIS. See [README.md](README.md) for WSL and Compose commands.
 
-The MVP plan calls for a modular FastAPI application backed by PostgreSQL with PostGIS. Keep parcel planning in a separate Python module and carrier registration behind adapters that call the test HTTP service. Record approved changes to business rules, acceptance criteria, and target iterations in `../requirements/README.md`, `MVP-functions.md`, and `1.3-functional-requirements.md` in that directory.
+As features are added, group code by business capability. Keep routes focused on HTTP input and output, keep parcel planning in a separate Python module, and put carrier registration behind adapters that call the simulator over HTTP.
 
-## Local Development
+Use `SessionDep` for FastAPI handlers that need PostgreSQL. Define transaction boundaries in the business operation.
 
-- `uv venv --python 3.12` creates a Python 3.12 virtual environment for a fresh workspace.
-- `uv pip list --python .venv/bin/python` lists installed packages. Use the documented MVP plan when selecting application dependencies.
-- `.venv/bin/python -m json.tool ../requirements/three-parcels.json >/dev/null` validates the syntax of the synthetic planning example.
+The coursework documents live in `coursework/requirements/` in the surrounding workspace. Start with its `README.md` and `MVP-functions.md`, and consult `database-design.md` for the proposed schema. When a coursework change is approved, update `README.md`, `MVP-functions.md`, and `1.3-functional-requirements.md` in that directory with the business rule, acceptance criterion, and target iteration. Record the status of proposals and keep deferred functions in the plan for later releases.
 
-Document the install, run, migration, and test commands when introducing the application scaffold.
+## Coding style and tests
 
-## Coding Style and Testing
+Write repository documentation, code comments, and docstrings in English. Write user-facing frontend text in Ukrainian, including navigation, button labels, and interface messages.
 
-Use four spaces for Python indentation, `snake_case` for modules and functions, and `PascalCase` for classes. When introducing automated tests, use descriptive `test_*.py` filenames and tie behavior to feature IDs where useful. Use `../requirements/three-parcels.json` for planning cases. Cover store isolation (F32) and verify that registration retries preserve issued tracking numbers (F37) when changing those flows.
+Use four spaces, `snake_case` for Python modules and functions, and `PascalCase` for classes. Follow the Ruff configuration in `pyproject.toml`. Write pytest tests in descriptive `test_*.py` files and reference feature IDs where useful. Use `coursework/requirements/three-parcels.json` in the surrounding workspace as a planning example. When changing the corresponding flows, test store isolation (F32) and verify that registration retries preserve issued tracking numbers (F37).
 
-## Commits and Pull Requests
+Each PR author writes and runs tests for the change. Run `uv run ruff check .`, `uv run ruff format --check .`, and `uv run pytest` before submitting.
 
-Until Git history establishes a convention, use short imperative subjects such as `Validate parcel dimensions`. In pull requests, summarize the behavior change, reference relevant feature IDs or issues, and report verification. Include migration notes for schema changes and screenshots for visible interface changes.
+## Database migrations
+
+Once Alembic is introduced, serialize migration changes so the repository keeps one head. Coordinate who writes the next revision before creating it. After the preceding schema PR lands, base the next revision on the merged head. Verify migrations against a fresh PostgreSQL/PostGIS database and a database at the previous revision, with representative existing data when the change affects it. Check that `alembic heads` reports one head.
+
+## Commits and pull requests
+
+Use short Conventional Commits in the imperative mood with a lowercase prefix such as `feat`, `fix`, `test`, `docs`, `chore`, or `ci`. Keep each PR focused on one behavior or independently reviewable infrastructure change. Describe the scope, relevant feature IDs, exact verification commands and results, and reproducible manual steps where useful. Include migration notes for schema changes and screenshots for visible interface changes. Merge after the user's review and decision.
+
+Write PR titles, descriptions, review comments, and replies in English. Use local worktree branches for independent tasks and integrate their commits into the branch that is reviewed against `main`. Push review fixes to the same PR branch so the discussion stays in one place.
