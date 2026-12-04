@@ -29,6 +29,7 @@ class RegistrationItem(BaseModel):
 
     id: UUID
     order_id: UUID
+    order_external_id: str | None = None
     parcel_ids: list[UUID]
     carrier_code: str
     point_id: UUID

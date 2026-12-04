@@ -71,6 +71,17 @@ async def registrations_in_batch(
     return list(await session.scalars(query))
 
 
+async def order_numbers(
+    session: AsyncSession, shop_id: UUID, order_ids: Iterable[UUID]
+) -> dict[UUID, str | None]:
+    rows = await session.execute(
+        select(ShopOrder.id, ShopOrder.external_order_id).where(
+            ShopOrder.id.in_(order_ids), ShopOrder.shop_id == shop_id
+        )
+    )
+    return dict(rows.tuples().all())
+
+
 async def get_registration_for_update(
     session: AsyncSession, registration_id: UUID
 ) -> ShipmentRegistration:

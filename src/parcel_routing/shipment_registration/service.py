@@ -156,6 +156,9 @@ class ShipmentService:
         registrations = await repository.registrations_in_batch(
             self.session, self.shop_id, batch_id
         )
+        order_numbers = await repository.order_numbers(
+            self.session, self.shop_id, {row.order_id for row in registrations}
+        )
         pending = await repository.pending_parcel_ids(
             self.session, [order.id for _, order in locked]
         )
@@ -185,7 +188,11 @@ class ShipmentService:
             ],
             drafts=drafts,
             registrations=[
-                RegistrationItem.model_validate(registration)
+                RegistrationItem.model_validate(registration).model_copy(
+                    update={
+                        "order_external_id": order_numbers.get(registration.order_id)
+                    }
+                )
                 for registration in registrations
             ],
         )

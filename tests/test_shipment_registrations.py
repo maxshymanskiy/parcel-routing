@@ -281,6 +281,7 @@ async def test_partial_waybills_and_retry_f37(
     assert recovered[str(nova.id)]["tracking_number"] == nova_number
     assert recovered[str(meest.id)]["tracking_number"] == stored_meest_number
     assert recovered[str(meest.id)]["status"] == "issued"
+    assert recovered[str(meest.id)]["order_external_id"] == "ORDER-2"
     assert len(transmitted) == 2
     assert (
         await session.scalar(select(func.count()).select_from(ShipmentRegistration))
