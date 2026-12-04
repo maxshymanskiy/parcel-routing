@@ -36,6 +36,8 @@ The app requires `APP_CONFIG__DB__URL` in `.env` or the process environment. Set
 
 Keep `.env` in the repository root. When Uvicorn starts from `src/`, settings fall back to the parent directory if the working directory has no `.env`.
 
+Each Git worktree needs its own `.env`. From the review worktree root, run `cp .env.example .env` if the file is missing. If your local development database is already running, use its connection URL in the review worktree for `alembic check`. For a separate Compose database, set a free `POSTGRES_PORT` and use the same port in `APP_CONFIG__DB__URL`.
+
 Stop the containers with `docker compose down`.
 
 ## Database migrations
