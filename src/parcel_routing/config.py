@@ -1,12 +1,18 @@
-from pydantic import SecretStr
+from pydantic import BaseModel, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class DatabaseSettings(BaseModel):
+    url: SecretStr
+    echo: bool = False
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+        env_file=".env",
+        env_file_encoding="utf-8",
+        env_prefix="APP_CONFIG__",
+        env_nested_delimiter="__",
+        extra="ignore",
     )
-    database_url: SecretStr = SecretStr(
-        "postgresql+psycopg://parcel_routing:parcel_routing_dev"
-        "@localhost:55432/parcel_routing"
-    )
+    db: DatabaseSettings

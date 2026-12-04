@@ -6,6 +6,8 @@ The modular FastAPI application lives in `src/parcel_routing/`, with `main.py` a
 
 As features are added, group code by business capability. Keep routes focused on HTTP input and output, keep parcel planning in a separate Python module, and put carrier registration behind adapters that call the simulator over HTTP.
 
+Use `SessionDep` for FastAPI handlers that need PostgreSQL. Define transaction boundaries in the business operation.
+
 The coursework documents live in `coursework/requirements/` in the surrounding workspace. Start with its `README.md` and `MVP-functions.md`, and consult `database-design.md` for the proposed schema. When a coursework change is approved, update `README.md`, `MVP-functions.md`, and `1.3-functional-requirements.md` in that directory with the business rule, acceptance criterion, and target iteration. Record the status of proposals and keep deferred functions in the plan for later releases.
 
 ## Coding style and tests

@@ -6,10 +6,12 @@ The database schema and migrations, demo shop, checkout widget, manager dashboar
 
 ## Run in WSL
 
-Install Python 3.12 and `uv`, then run these commands from the repository root:
+Install Python 3.14, `uv`, and Docker with the Compose plugin. On a fresh checkout, copy the sample settings and start PostGIS from the repository root:
 
 ```bash
+cp .env.example .env
 uv sync --locked
+docker compose up -d --wait db
 uv run uvicorn parcel_routing.main:app --reload
 ```
 
@@ -21,16 +23,11 @@ curl --fail http://127.0.0.1:8000/health
 
 `GET /health` returns HTTP 200 and `{"status":"ok"}` without connecting to the database.
 
-## Run with Docker Compose
+## Local configuration
 
-Install Docker with the Compose plugin. Stop the local Uvicorn process if it is using port 8000.
+Compose provides PostGIS at `127.0.0.1:55432` by default. Running Uvicorn in WSL gives the API and tests the same Python environment and enables local reload.
 
-```bash
-docker compose up --build -d --wait
-curl --fail http://127.0.0.1:8000/health
-```
-
-Compose starts the `api` and `db` services. PostgreSQL/PostGIS is reachable from the host at `127.0.0.1:55432`. If you run the API on the host, you can copy `.env.example` to `.env` at the repository root and use its `DATABASE_URL` to connect to the database container. The default connection settings are for local development.
+The app requires `APP_CONFIG__DB__URL` in `.env` or the process environment. Set `APP_CONFIG__DB__ECHO=true` to log SQL during development. Compose reads the `POSTGRES_*` variables from the same `.env`. If you change the database name, credentials, or host port, update the connection URL to match.
 
 Stop the containers with `docker compose down`.
 
@@ -42,7 +39,7 @@ uv run ruff format --check .
 uv run pytest
 ```
 
-For the integration test, start PostGIS with `docker compose up -d --wait db` and run:
+For the integration test, start PostGIS with `docker compose up -d --wait db` and pass the local connection URL:
 
 ```bash
 TEST_DATABASE_URL=postgresql+psycopg://parcel_routing:parcel_routing_dev@127.0.0.1:55432/parcel_routing uv run pytest

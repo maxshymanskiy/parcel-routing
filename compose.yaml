@@ -1,35 +1,16 @@
 services:
-  api:
-    build: .
-    environment:
-      DATABASE_URL: postgresql+psycopg://parcel_routing:parcel_routing_dev@db:5432/parcel_routing
-    ports:
-      - "127.0.0.1:${APP_PORT:-8000}:8000"
-    depends_on:
-      db:
-        condition: service_healthy
-    healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"
-      interval: 3s
-      timeout: 3s
-      retries: 15
-
   db:
     image: postgis/postgis:17-3.5
     environment:
-      POSTGRES_DB: parcel_routing
-      POSTGRES_USER: parcel_routing
-      POSTGRES_PASSWORD: parcel_routing_dev
+      POSTGRES_DB: "${POSTGRES_DB:?Copy .env.example to .env}"
+      POSTGRES_USER: "${POSTGRES_USER:?Copy .env.example to .env}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Copy .env.example to .env}"
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "parcel_routing", "-d", "parcel_routing"]
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
       interval: 3s
       timeout: 3s
       retries: 15
