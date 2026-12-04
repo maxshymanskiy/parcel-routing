@@ -1,9 +1,16 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi_users_db_sqlalchemy import SQLAlchemyUserDatabase
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from parcel_routing.batches.crud import (
+    BatchRevisionConflict,
+    detach_order,
+    get_batch,
+    lock_shop_for_batch_change,
+)
 from parcel_routing.models import (
     Parcel,
     PickupPoint,
@@ -14,12 +21,16 @@ from parcel_routing.models import (
 )
 
 from .schemas import (
+    HandoverProgress,
+    HandoverUpdate,
     NewOrderItem,
     NewOrderPage,
     PackingSnapshot,
     PackingUpdate,
     ParcelItem,
     ParcelMeasurements,
+    TransferOrderItem,
+    TransferOrderPage,
     WorkQueue,
 )
 
@@ -38,6 +49,14 @@ class PackingRevisionConflict(Exception):
 
 class InvalidCurrentParcel(Exception):
     """A submitted parcel ID is foreign, inactive, or repeated."""
+
+
+class OrderNotReadyForHandover(Exception):
+    """Only a current order in a batch can be handed over."""
+
+
+class InvalidHandoverParcel(Exception):
+    """The selected box is not an active box of this order."""
 
 
 async def find_active_shop(session: AsyncSession, account_id: UUID) -> UUID | None:
@@ -65,8 +84,8 @@ class StaffUserDatabase(SQLAlchemyUserDatabase[StaffAccount, UUID]):
 
 async def list_new_orders(
     session: AsyncSession, shop_id: UUID, *, limit: int, offset: int, state: WorkQueue
-) -> NewOrderPage:
-    result = await session.execute(
+) -> NewOrderPage | TransferOrderPage:
+    query = (
         select(
             ShopOrder.id.label("order_id"),
             ShopOrder.external_order_id,
@@ -76,12 +95,46 @@ async def list_new_orders(
             ShopOrder.allow_alternatives,
         )
         .join(PickupPoint, ShopOrder.initial_pickup_point_id == PickupPoint.id)
-        .where(ShopOrder.shop_id == shop_id, ShopOrder.state == state)
+        .where(ShopOrder.shop_id == shop_id)
         .order_by(ShopOrder.external_order_id, ShopOrder.id)
         .offset(offset)
         .limit(limit + 1)
     )
-    rows = result.mappings().all()
+    if state in ("batched", "sent"):
+        counts = (
+            select(
+                Parcel.order_id,
+                func.count().label("parcel_count"),
+                func.count(Parcel.handed_over_at).label("handed_over_count"),
+            )
+            .where(Parcel.active)
+            .group_by(Parcel.order_id)
+            .subquery()
+        )
+        query = (
+            query.add_columns(
+                ShopOrder.current_batch_id.label("batch_id"),
+                counts.c.parcel_count,
+                counts.c.handed_over_count,
+            )
+            .join(counts, ShopOrder.id == counts.c.order_id)
+            .where(
+                ShopOrder.state == "preparing", ShopOrder.current_batch_id.is_not(None)
+            )
+        )
+        ready_count = counts.c.handed_over_count
+        total_count = counts.c.parcel_count
+        query = query.where(
+            ready_count == total_count if state == "sent" else ready_count < total_count
+        )
+        rows = (await session.execute(query)).mappings().all()
+        return TransferOrderPage(
+            items=[TransferOrderItem.model_validate(row) for row in rows[:limit]],
+            next_offset=offset + limit if len(rows) > limit else None,
+        )
+
+    query = query.where(ShopOrder.state == state, ShopOrder.current_batch_id.is_(None))
+    rows = (await session.execute(query)).mappings().all()
     return NewOrderPage(
         items=[NewOrderItem.model_validate(row) for row in rows[:limit]],
         next_offset=offset + limit if len(rows) > limit else None,
@@ -137,11 +190,21 @@ def _snapshot(order: ShopOrder, parcels: list[Parcel]) -> PackingSnapshot:
 
 
 async def start_preparation(
-    session: AsyncSession, shop_id: UUID, order_id: UUID
+    session: AsyncSession,
+    shop_id: UUID,
+    order_id: UUID,
+    *,
+    batch_id: UUID | None = None,
+    batch_revision: int | None = None,
 ) -> PackingSnapshot:
+    await lock_shop_for_batch_change(session, shop_id)
     order = await _lock_work_order(session, shop_id, order_id)
     if order.state not in ("accepted", "preparing"):
         raise OrderNotInPreparation
+    if order.current_batch_id is not None:
+        if batch_revision is None or order.current_batch_id != batch_id:
+            raise BatchRevisionConflict
+        await detach_order(session, order, revision=batch_revision)
 
     order.state = "preparing"
     result = _snapshot(order, await _current_parcels(session, order.id))
@@ -162,7 +225,7 @@ async def save_packing(
     session: AsyncSession, shop_id: UUID, order_id: UUID, update: PackingUpdate
 ) -> PackingSnapshot:
     order = await _lock_work_order(session, shop_id, order_id)
-    if order.state != "preparing":
+    if order.state != "preparing" or order.current_batch_id is not None:
         raise OrderNotInPreparation
     if order.packing_revision != update.packing_revision:
         raise PackingRevisionConflict
@@ -199,5 +262,50 @@ async def save_packing(
         await session.flush()
 
     result = _snapshot(order, result_parcels)
+    await session.commit()
+    return result
+
+
+async def record_handover(
+    session: AsyncSession,
+    shop_id: UUID,
+    order_id: UUID,
+    account_id: UUID,
+    update: HandoverUpdate,
+) -> HandoverProgress:
+    await lock_shop_for_batch_change(session, shop_id)
+    order = await _lock_work_order(session, shop_id, order_id)
+    if order.state != "preparing" or order.current_batch_id is None:
+        raise OrderNotReadyForHandover
+
+    batch = await get_batch(session, shop_id, order.current_batch_id, lock=True)
+    parcels = {
+        parcel.id: parcel for parcel in await _current_parcels(session, order.id)
+    }
+    if not update.parcel_ids <= parcels.keys():
+        raise InvalidHandoverParcel
+
+    changed = [
+        parcels[parcel_id]
+        for parcel_id in update.parcel_ids
+        if parcels[parcel_id].handed_over_at is None
+    ]
+    if changed:
+        confirmed_at = datetime.now(UTC)
+        for parcel in changed:
+            parcel.handed_over_at = confirmed_at
+            parcel.handed_over_by_account_id = account_id
+        batch.revision += 1
+
+    handed_over_count = sum(
+        parcel.handed_over_at is not None for parcel in parcels.values()
+    )
+    result = HandoverProgress(
+        order_id=order.id,
+        handed_over_count=handed_over_count,
+        parcel_count=len(parcels),
+        is_complete=handed_over_count == len(parcels),
+        batch_revision=batch.revision,
+    )
     await session.commit()
     return result

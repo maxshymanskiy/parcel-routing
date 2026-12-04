@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from parcel_routing.batches.router import router as batches_router
 from parcel_routing.cabinet.router import router as cabinet_router
 from parcel_routing.db_helper import db_helper
 from parcel_routing.delivery_drafts.router import router as delivery_drafts_router
@@ -28,6 +29,7 @@ app.include_router(pickup_points_router)
 app.include_router(delivery_drafts_router)
 app.include_router(partner_orders_router)
 app.include_router(cabinet_router)
+app.include_router(batches_router)
 app.include_router(web_router)
 app.mount("/assets", StaticFiles(directory=ASSETS), name="assets")
 

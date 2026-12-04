@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from parcel_routing.batches.crud import detach_order
 from parcel_routing.models import Shop, ShopOrder
 
 from .protection import OrderDataProtection
@@ -144,5 +145,7 @@ async def cancel_order(
             session.add(order)
             await session.flush()
         else:
+            if order.current_batch_id is not None:
+                await detach_order(session, order, cancelled=True)
             order.state = "cancelled"
         return _receipt(order)

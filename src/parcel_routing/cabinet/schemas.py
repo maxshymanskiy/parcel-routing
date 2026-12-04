@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from parcel_routing.partner_api.schemas import DeliveryPayer
 
-type WorkQueue = Literal["accepted", "preparing"]
+type WorkQueue = Literal["accepted", "preparing", "batched", "sent"]
 type Measurement = Annotated[int, Field(strict=True, gt=0, le=2**31 - 1)]
 
 
@@ -52,3 +52,35 @@ class PackingSnapshot(BaseModel):
     order_id: UUID
     packing_revision: int
     parcels: list[ParcelItem]
+
+
+class PreparationUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    batch_id: UUID
+    batch_revision: Annotated[int, Field(strict=True, ge=0, le=2**31 - 1)]
+
+
+class TransferOrderItem(NewOrderItem):
+    batch_id: UUID
+    handed_over_count: int
+    parcel_count: int
+
+
+class TransferOrderPage(BaseModel):
+    items: list[TransferOrderItem]
+    next_offset: int | None
+
+
+class HandoverUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    parcel_ids: Annotated[set[UUID], Field(min_length=1)]
+
+
+class HandoverProgress(BaseModel):
+    order_id: UUID
+    handed_over_count: int
+    parcel_count: int
+    is_complete: bool
+    batch_revision: int
