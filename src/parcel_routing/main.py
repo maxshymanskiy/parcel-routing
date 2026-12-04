@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from parcel_routing.cabinet.router import router as cabinet_router
 from parcel_routing.db_helper import db_helper
@@ -9,6 +10,8 @@ from parcel_routing.delivery_drafts.router import router as delivery_drafts_rout
 from parcel_routing.error_handlers import register_error_handlers
 from parcel_routing.partner_api.router import router as partner_orders_router
 from parcel_routing.pickup_points.router import router as pickup_points_router
+from parcel_routing.web.pages import ASSETS
+from parcel_routing.web.router import router as web_router
 
 
 @asynccontextmanager
@@ -25,6 +28,8 @@ app.include_router(pickup_points_router)
 app.include_router(delivery_drafts_router)
 app.include_router(partner_orders_router)
 app.include_router(cabinet_router)
+app.include_router(web_router)
+app.mount("/assets", StaticFiles(directory=ASSETS), name="assets")
 
 
 @app.get("/health")
