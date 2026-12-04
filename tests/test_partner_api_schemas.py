@@ -31,22 +31,6 @@ def test_widget_selection_returns_opaque_delivery_id():
 
 
 @pytest.mark.parametrize(
-    ("override", "location"),
-    [
-        ({"type": "delivery.cleared"}, ("type",)),
-        ({"delivery_id": ""}, ("delivery_id",)),
-    ],
-)
-def test_widget_selection_rejects_invalid_events(override, location):
-    message = {"type": "delivery.selected", "delivery_id": "demo-selection-17"}
-
-    with pytest.raises(ValidationError) as error:
-        DeliverySelectionMessage.model_validate({**message, **override})
-
-    assert error.value.errors()[0]["loc"] == location
-
-
-@pytest.mark.parametrize(
     ("payload", "field"),
     [
         ({"type": "delivery.cancelled", "delivery_id": "demo-selection-17"}, "type"),
@@ -108,7 +92,9 @@ def test_cancellation_uses_the_external_order_number():
 def test_order_receipt_returns_only_public_order_id_and_status(status):
     payload = {"order_id": "demo-order-42", "status": status}
 
-    assert OrderReceipt.model_validate(payload).model_dump(mode="json") == payload
+    receipt = OrderReceipt.model_validate({**payload, "shop_id": "internal-shop-1"})
+
+    assert receipt.model_dump(mode="json") == payload
 
 
 def test_order_receipt_rejects_unknown_status():

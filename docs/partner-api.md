@@ -49,7 +49,7 @@ Treat service-issued `delivery_id` and `order_id` values as opaque strings.
 
 The idempotency key is the combination of authenticated shop and
 `external_order_id`. Another shop can use the same external number with its
-own draft. An accepted order appears in the cabinet's new-order queue and
+own draft. An accepted order appears in the manager dashboard's new-order queue and
 can receive parcel measurements later.
 
 ```json
