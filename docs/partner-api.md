@@ -37,20 +37,23 @@ identifies the shop to the API.
 
 `delivery_payer` is either `STORE` or `CUSTOMER`. Omitting
 `allow_alternatives` defaults it to `false`. The contact contains one name and
-phone number. Both are strings, and the schema accepts the phone as supplied.
-Treat service-issued `delivery_id` and `order_id` values as opaque strings.
+phone number. The schemas trim surrounding whitespace from IDs and contact
+strings and reject values that are then empty. Formatting inside the phone
+number is preserved. Treat service-issued `delivery_id` and `order_id` values
+as opaque strings.
 
 | Scenario | Planned result |
 | --- | --- |
 | First submission with an available draft | `201 Created` with the new `order_id` and `ACCEPTED`. |
-| Retry with the same original payload and external number for the same shop | `200 OK` with the same `order_id` and its current status, `ACCEPTED` or `CANCELLED`. Measurements and other manager edits are preserved. |
+| Retry with the same validated payload for the same shop | `200 OK` with the same `order_id` and its current status, `ACCEPTED` or `CANCELLED`. Measurements and other manager edits are preserved. |
 | Submission reuses the same shop's external number with different original purchase data | `409 Conflict`. The existing order keeps its data. |
 | A new order uses an expired draft, another shop's draft, or a draft another purchase has used | `422 Unprocessable Content` with error code `DELIVERY_SELECTION_UNAVAILABLE` for each case. |
 
-The idempotency key is the combination of authenticated shop and
-`external_order_id`. Another shop can use the same external number with its
-own draft. An accepted order appears in the manager dashboard's new-order queue and
-can receive parcel measurements later.
+The idempotency key combines the authenticated shop and the validated
+`external_order_id`. Submissions that differ only in surrounding whitespace in
+IDs or contact strings match the same original payload. Another shop can use
+the same external number with its own draft. An accepted order appears in the
+manager dashboard's new-order queue and can receive parcel measurements later.
 
 ```json
 {"order_id":"demo-order-42","status":"ACCEPTED"}

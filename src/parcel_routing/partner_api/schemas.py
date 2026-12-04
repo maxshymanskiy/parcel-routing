@@ -1,9 +1,11 @@
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StrictBool
+from pydantic import BaseModel, StrictBool, StringConstraints
 
-type NonEmptyString = Annotated[str, Field(min_length=1)]
+type NonEmptyString = Annotated[
+    str, StringConstraints(min_length=1, strip_whitespace=True)
+]
 
 
 class DeliverySelectionMessage(BaseModel):

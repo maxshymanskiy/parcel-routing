@@ -35,6 +35,7 @@ def test_widget_selection_returns_opaque_delivery_id():
     [
         ({"type": "delivery.cancelled", "delivery_id": "demo-selection-17"}, "type"),
         ({"type": "delivery.selected", "delivery_id": ""}, "delivery_id"),
+        ({"type": "delivery.selected", "delivery_id": " \t\n"}, "delivery_id"),
         ({"type": "delivery.selected"}, "delivery_id"),
     ],
 )
@@ -47,6 +48,20 @@ def test_widget_selection_requires_event_type_and_delivery_id(payload, field):
 
 def test_checkout_payload_round_trips_as_json(checkout_payload):
     submission = OrderSubmission.model_validate_json(json.dumps(checkout_payload))
+
+    assert submission.model_dump(mode="json") == checkout_payload
+
+
+def test_checkout_trims_surrounding_whitespace(checkout_payload):
+    checkout_payload["contact"]["phone"] = "(032)  000-00-00"
+    padded_payload = {
+        **checkout_payload,
+        "external_order_id": "  DEMO-1042\t",
+        "delivery_id": "\n demo-selection-17  ",
+        "contact": {"name": "  Олена  ", "phone": "  (032)  000-00-00\n"},
+    }
+
+    submission = OrderSubmission.model_validate(padded_payload)
 
     assert submission.model_dump(mode="json") == checkout_payload
 
@@ -73,6 +88,7 @@ def test_checkout_defaults_alternatives_and_keeps_contact_phone(checkout_payload
         ("allow_alternatives", "false", ("allow_alternatives",)),
         ("contact", {"phone": "+380000000000"}, ("contact", "name")),
         ("contact", {"name": "Олена", "phone": 380000000000}, ("contact", "phone")),
+        ("contact", {"name": "Олена", "phone": " \t\n"}, ("contact", "phone")),
     ],
 )
 def test_checkout_rejects_invalid_values(checkout_payload, field, value, location):
