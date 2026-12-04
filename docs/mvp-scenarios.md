@@ -51,7 +51,7 @@ Start each app in its own terminal. Then open the [storefront][store],
 ~~~bash
 uv run --locked uvicorn parcel_routing.main:app --host 127.0.0.1 --port 8000
 uv run --locked uvicorn parcel_routing.demo_store.main:app --host 127.0.0.1 --port 8001
-uv run --locked uvicorn parcel_routing.carrier_simulator.main:app --host 127.0.0.1 --port 8002
+uv run --locked uvicorn parcel_routing.carrier_simulator.main:create_app --factory --host 127.0.0.1 --port 8002
 ~~~
 
 [store]: http://127.0.0.1:8001/
@@ -134,7 +134,9 @@ which exercises the 1 km fallback for Meest.
 
 **Verification status.** API regressions passed for batch membership and
 revision conflicts, repacking, cross-shop access, cancellation, and handover.
-The full browser workflow and exact plan and waybill results are pending.
+The synthetic catalog and planner service produced 300 UAH for the current
+plan and 280 UAH for both the trial and approved plan. The browser workflow
+and waybill results are pending.
 
 Stop the three app processes and the named demo database container when done:
 
