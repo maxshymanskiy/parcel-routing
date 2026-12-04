@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from typing import Annotated
 
 import httpx
@@ -58,6 +59,22 @@ async def test_lifespan_uses_configured_database_url_and_disposes_engine(
         assert disposed_engines == []
 
     assert disposed_engines == [engine]
+
+
+async def test_lifespan_loads_database_url_from_local_env_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".env").write_text(
+        "DATABASE_URL=postgresql+psycopg://test:test@localhost:55991/test\n"
+        "APP_PORT=8000\n",
+        encoding="utf-8",
+    )
+
+    async with app.router.lifespan_context(app):
+        engine = app.state.session_factory.kw["bind"]
+        assert engine.url.port == 55991
 
 
 async def test_session_is_shared_within_each_request_and_isolated_between_requests() -> (

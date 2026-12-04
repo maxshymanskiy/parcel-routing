@@ -9,7 +9,7 @@ from parcel_routing.config import Settings
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    engine = create_async_engine(Settings().database_url)
+    engine = create_async_engine(Settings().database_url.get_secret_value())
     try:
         app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
         yield
