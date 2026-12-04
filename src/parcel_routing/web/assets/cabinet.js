@@ -1,4 +1,6 @@
-"use strict";
+import { createBatchesView } from "./cabinet-batches.js";
+import { attachPlanning } from "./cabinet-planning.js";
+import { action, element, errorMessage } from "./cabinet-shared.js";
 
 const api = "/api/v1/cabinet";
 const feedback = document.querySelector("#cabinet-feedback");
@@ -26,6 +28,22 @@ const fields = [
   { name: "width_mm", label: "Ширина, см", scale: 10 },
   { name: "height_mm", label: "Висота, см", scale: 10 },
 ];
+const navigation = document.querySelector("#cabinet-nav");
+const panels = {
+  orders: queuePanel,
+  batches: document.querySelector("#batches-panel"),
+  integration: document.querySelector("#integration-panel"),
+};
+const queueTitles = {
+  accepted: "Нові",
+  preparing: "Підготовка",
+  batched: "У партіях",
+  sent: "Відправлені",
+};
+const contactDialog = document.querySelector("#contact-dialog");
+const batches = createBatchesView(request, showContact, attachPlanning);
+let panel = sessionStorage.getItem("parcelRouting.panel") || "orders";
+let initialized = false;
 let nextOffset = null;
 let busy = false;
 let queue = "accepted";
@@ -37,8 +55,10 @@ let savingPacking = false;
 function showLogin(message = "") {
   feedback.textContent = message;
   loginPanel.hidden = false;
-  queuePanel.hidden = true;
+  navigation.hidden = true;
+  for (const section of Object.values(panels)) section.hidden = true;
   logout.hidden = true;
+  initialized = false;
   rows.replaceChildren();
   more.hidden = true;
 }
@@ -55,13 +75,23 @@ function orderRow(order) {
     cell.textContent = value;
     row.append(cell);
   }
-  const actions = document.createElement("td");
-  const openPacking = document.createElement("button");
-  openPacking.type = "button";
-  openPacking.className = "secondary";
-  openPacking.textContent = queue === "accepted" ? "Взяти в підготовку" : "Пакунки";
-  openPacking.addEventListener("click", () => openOrderPacking(order, openPacking));
-  actions.append(openPacking);
+  const actions = element("td");
+  const buttons = element("div", "", "queue-choices");
+  if (queue === "accepted" || queue === "preparing") {
+    const label = queue === "accepted" ? "Взяти в підготовку" : "Пакунки";
+    buttons.append(action(label, (event) => openOrderPacking(order, event.currentTarget)));
+  }
+  if (queue === "batched" || queue === "sent") {
+    actions.append(element("p", "Передано " + order.handed_over_count + " з " + order.parcel_count));
+    if (order.batch_id) {
+      buttons.append(action("Відкрити партію", async () => {
+        selectPanel("batches");
+        await batches.open(order.batch_id);
+      }));
+    }
+  }
+  buttons.append(action("Контакт покупця", () => showContact(order)));
+  actions.append(buttons);
   row.append(actions);
   return row;
 }
@@ -83,13 +113,19 @@ async function loadOrders(offset = 0) {
     if (!response.ok) throw new Error("orders");
     const page = await response.json();
     loginPanel.hidden = true;
-    queuePanel.hidden = false;
+    navigation.hidden = false;
     logout.hidden = false;
+    if (!initialized) {
+      initialized = true;
+      selectPanel(panel);
+      if (panel === "batches") void batches.load();
+      if (panel === "integration") void showIntegration();
+    }
     if (offset === 0) rows.replaceChildren();
     rows.append(...page.items.map(orderRow));
     table.hidden = rows.children.length === 0;
-    feedback.textContent = table.hidden
-      ? (queue === "accepted" ? "Нових замовлень поки немає." : "У підготовці поки немає замовлень.")
+    if (panel === "orders") feedback.textContent = table.hidden
+      ? "У цій черзі поки немає замовлень."
       : "";
     nextOffset = page.next_offset;
     more.hidden = nextOffset === null;
@@ -109,12 +145,96 @@ function setQueue(state) {
     nextOffset = null;
   }
   queue = state;
-  queueTitle.textContent = state === "accepted" ? "Нові" : "Підготовка";
+  queueTitle.textContent = queueTitles[state];
   for (const choice of queueChoices) {
     choice.setAttribute("aria-pressed", String(choice.dataset.queue === state));
   }
   return loadOrders();
 }
+
+function selectPanel(next) {
+  panel = Object.hasOwn(panels, next) ? next : "orders";
+  sessionStorage.setItem("parcelRouting.panel", panel);
+  feedback.textContent = "";
+  for (const [id, section] of Object.entries(panels)) section.hidden = id !== panel;
+  for (const button of navigation.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.panel === panel));
+  }
+}
+
+async function request(path, method = "GET", body) {
+  const options = { method };
+  if (body !== undefined) {
+    options.headers = { "Content-Type": "application/json" };
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(api + path, options);
+  const payload = response.status === 204 ? null : await response.json();
+  if (response.status === 401 || response.status === 403) {
+    showLogin(response.status === 401 ? "Увійдіть ще раз." : "Доступ до магазину вимкнено.");
+  }
+  if (!response.ok) {
+    const error = new Error("Cabinet request failed");
+    error.detail = payload?.detail;
+    throw error;
+  }
+  return payload;
+}
+
+async function showContact(order) {
+  try {
+    const contact = await request("/orders/" + order.order_id + "/contact");
+    document.querySelector("#contact-title").textContent = "Контакт · " + order.external_order_id;
+    document.querySelector("#contact-name").textContent = contact.name;
+    document.querySelector("#contact-phone").textContent = contact.phone;
+    if (!contactDialog.open) contactDialog.showModal();
+  } catch (error) {
+    feedback.textContent = errorMessage(error, "Не вдалося завантажити контакт.");
+  }
+}
+contactDialog.addEventListener("close", () => {
+  document.querySelector("#contact-name").textContent = "";
+  document.querySelector("#contact-phone").textContent = "";
+});
+
+async function showIntegration() {
+  const content = document.querySelector("#integration-content");
+  content.replaceChildren(element("p", "Завантажуємо налаштування…"));
+  try {
+    const integration = await request("/integration");
+    const routing = new URL(integration.widget_url);
+    const receiver = integration.allowed_origin || "Очікує налаштування";
+    content.replaceChildren(
+      element("h2", "Віджет"),
+      element("p", "Ідентифікатор магазину · " + integration.shop_id),
+      element("p", "Дозволений origin · " + receiver),
+      element("pre", '<iframe src="' + routing.href + '" title="Вибір пункту доставки"></iframe>'),
+      element("p", "Сторінка магазину перевіряє джерело iframe та origin " + routing.origin + ". Повідомлення delivery.selected містить delivery_id, чинний 30 хвилин."),
+      element("h2", "Події з сервера магазину"),
+      element("p", "Приватний ключ інтеграції додавайте в Authorization: Bearer <shop-key> у серверних запитах."),
+      element("pre", 'POST ' + routing.origin + '/api/v1/orders\n' + JSON.stringify({
+        delivery_id: "ідентифікатор з віджета",
+        external_order_id: "DEMO-1042",
+        delivery_payer: "CUSTOMER",
+        allow_alternatives: false,
+        contact: { name: "Тестовий покупець", phone: "+380000000001" },
+      }, null, 2)),
+      element("pre", 'POST ' + routing.origin + '/api/v1/orders/cancellations\n{"external_order_id":"DEMO-1042"}'),
+      element("p", "Передайте покупку після оформлення. Для повтору використайте той самий номер і ті самі початкові дані. Скасування передавайте за номером магазину."),
+    );
+  } catch (error) {
+    content.replaceChildren(element("p", errorMessage(error, "Не вдалося завантажити інтеграцію."), "notice"));
+  }
+}
+
+navigation.addEventListener("click", (event) => {
+  const target = event.target.closest("button[data-panel]");
+  if (!target) return;
+  selectPanel(target.dataset.panel);
+  if (panel === "orders") void loadOrders();
+  if (panel === "batches") void batches.load();
+  if (panel === "integration") void showIntegration();
+});
 
 function renumberBoxes() {
   for (const [index, box] of Array.from(packingBoxes.children).entries()) {

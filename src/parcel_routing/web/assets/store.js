@@ -28,7 +28,11 @@ const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 let deliveryId = null;
 let pending = null;
 let sending = false;
-let lastOrder = null;
+let lastOrder = sessionStorage.getItem("paliturka.lastOrder");
+if (lastOrder) {
+  cancel.hidden = false;
+  feedback.textContent = "Замовлення " + lastOrder + " прийнято.";
+}
 
 function changeCart(index, difference) {
   if (pending || sending) return;
@@ -142,6 +146,8 @@ form.addEventListener("submit", async (event) => {
     }
     const reference = pending.external_order_id;
     lastOrder = result.status === "ACCEPTED" ? reference : null;
+    if (lastOrder) sessionStorage.setItem("paliturka.lastOrder", lastOrder);
+    else sessionStorage.removeItem("paliturka.lastOrder");
     cancel.hidden = !lastOrder;
     feedback.textContent = result.status === "ACCEPTED"
       ? "Замовлення " + reference + " прийнято."
@@ -171,6 +177,7 @@ cancel.addEventListener("click", async () => {
     if (!response.ok) throw new Error("cancel");
     feedback.textContent = "Замовлення " + lastOrder + " скасовано.";
     lastOrder = null;
+    sessionStorage.removeItem("paliturka.lastOrder");
     cancel.hidden = true;
   } catch {
     feedback.textContent = "Не вдалося скасувати замовлення. Спробуйте ще раз.";

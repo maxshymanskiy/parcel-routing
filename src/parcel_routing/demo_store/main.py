@@ -41,6 +41,17 @@ async def storefront() -> HTMLResponse:
     )
 
 
+@app.get("/demo", response_class=HTMLResponse)
+async def widget_demo() -> HTMLResponse:
+    origin = str(settings.parcel_routing_origin).rstrip("/")
+    query = urlencode(
+        {"shop_id": str(settings.shop_id), "city_katottg": settings.city_katottg}
+    )
+    return render_page(
+        "widget-demo.html", widget_origin=origin, widget_url=f"{origin}/widget?{query}"
+    )
+
+
 @app.post("/checkout")
 async def checkout(order: CheckoutOrder, client: PartnerClientDep) -> JSONResponse:
     submission = OrderSubmission(

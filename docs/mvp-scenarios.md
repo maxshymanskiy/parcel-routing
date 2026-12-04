@@ -90,8 +90,12 @@ points below. Use a made-up contact name and phone such as "Олена Демо"
    the storefront and refresh «Нові». Only the three active purchases remain.
    A cancellation replay is expected to preserve the cancellation (F34).
 
-**Verification status.** The local demo seed was tested independently.
-Browser verification for this walkthrough is pending.
+**Verification status.** Passed in the browser with the synthetic catalog.
+The public demo returned a selection. Three active orders and one cancelled
+order were submitted through the embedded widget. The receipt survived a
+reload, the cabinet displayed the configured payer and contact, and its
+new-order queue excluded the cancelled purchase. Invalid sign-in showed an
+error and the valid session opened the integration instructions.
 
 ## Manager preparation and planning
 
@@ -135,8 +139,12 @@ which exercises the 1 km fallback for Meest.
 **Verification status.** API regressions passed for batch membership and
 revision conflicts, repacking, cross-shop access, cancellation, and handover.
 The synthetic catalog and planner service produced 300 UAH for the current
-plan and 280 UAH for both the trial and approved plan. The browser workflow
-and waybill results are pending.
+plan and 280 UAH for both the trial and approved plan. In the browser an order
+without measurements was refused, the preview preserved the 300 UAH plan,
+and the approved 280 UAH version survived reload. Two of three orders
+received Meest and Ukrposhta waybills and their numbers survived a retry.
+Removing a route with an issued waybill was refused. Partial and full
+handover were visible in the working queue and sent history, respectively.
 
 Stop the three app processes and the named demo database container when done:
 

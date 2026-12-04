@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Кабінет магазину · Parcel Routing</title>
   <link rel="stylesheet" href="/assets/browser.css">
-  <script src="/assets/cabinet.js" defer></script>
+  <script type="module" src="/assets/cabinet.js"></script>
 </head>
 <body class="cabinet-page">
   <header class="cabinet-header">
@@ -28,6 +28,11 @@
         <button type="submit">Увійти</button>
       </form>
     </section>
+    <nav id="cabinet-nav" class="queue-choices" aria-label="Кабінет" hidden>
+      <button type="button" class="secondary" data-panel="orders" aria-pressed="true">Замовлення</button>
+      <button type="button" class="secondary" data-panel="batches" aria-pressed="false">Партії</button>
+      <button type="button" class="secondary" data-panel="integration" aria-pressed="false">Інтеграція</button>
+    </nav>
     <section id="queue-panel" aria-labelledby="queue-title" hidden>
       <div class="section-header">
         <div>
@@ -39,6 +44,8 @@
       <div class="queue-choices" role="group" aria-label="Етап замовлення">
         <button type="button" class="secondary" data-queue="accepted" aria-pressed="true">Нові</button>
         <button type="button" class="secondary" data-queue="preparing" aria-pressed="false">Підготовка</button>
+        <button type="button" class="secondary" data-queue="batched" aria-pressed="false">У партіях</button>
+        <button type="button" class="secondary" data-queue="sent" aria-pressed="false">Відправлені</button>
       </div>
       <div class="table-shell" id="orders-table" hidden>
         <table>
@@ -48,6 +55,27 @@
       </div>
       <button id="more-orders" class="secondary" type="button" hidden>Показати ще</button>
     </section>
+    <section id="batches-panel" class="form-stack" aria-labelledby="batches-title" hidden>
+      <div class="section-header">
+        <h1 id="batches-title">Партії</h1>
+        <button id="batch-new" type="button">Нова партія</button>
+      </div>
+      <div id="batches-list" class="queue-choices"></div>
+      <p id="batches-feedback" class="notice" role="status"></p>
+      <div id="batch-detail" class="form-stack"></div>
+    </section>
+    <section id="integration-panel" class="form-stack" aria-labelledby="integration-title" hidden>
+      <h1 id="integration-title">Інтеграція</h1>
+      <div id="integration-content" class="checkout-card" role="region" aria-label="Підключення магазину"></div>
+    </section>
+    <dialog id="contact-dialog" class="packing-dialog" aria-labelledby="contact-title">
+      <form class="form-stack" method="dialog">
+        <h2 id="contact-title">Контакт покупця</h2>
+        <p id="contact-name"></p>
+        <p id="contact-phone"></p>
+        <button type="submit" class="secondary">Закрити</button>
+      </form>
+    </dialog>
     <dialog id="packing-dialog" class="packing-dialog" aria-labelledby="packing-title">
       <form id="packing-form" class="form-stack" method="dialog">
         <h2 id="packing-title">Пакунки</h2>
