@@ -26,7 +26,7 @@ curl --fail http://127.0.0.1:8000/health
 Потрібні Docker і плагін Docker Compose. Зупиніть локальний Uvicorn, якщо він займає порт 8000.
 
 ```bash
-docker compose up --build -d
+docker compose up --build -d --wait
 curl --fail http://127.0.0.1:8000/health
 ```
 
@@ -41,3 +41,12 @@ uv run ruff check .
 uv run ruff format --check .
 uv run pytest
 ```
+
+Для інтеграційної перевірки спочатку запустіть `docker compose up -d --wait db`.
+Далі виконайте тест з локальним підключенням до PostGIS:
+
+```bash
+TEST_DATABASE_URL=postgresql+psycopg://parcel_routing:parcel_routing_dev@127.0.0.1:55432/parcel_routing uv run pytest
+```
+
+З `TEST_DATABASE_URL` набір тестів виконує запит до PostGIS через сесію HTTP-запиту. Без цієї змінної тест PostGIS пропускається, а решта працює автономно.
