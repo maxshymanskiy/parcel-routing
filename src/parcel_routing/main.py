@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from parcel_routing.cabinet.router import router as cabinet_router
 from parcel_routing.db_helper import db_helper
 from parcel_routing.delivery_drafts.router import router as delivery_drafts_router
 from parcel_routing.error_handlers import register_error_handlers
@@ -23,6 +24,7 @@ register_error_handlers(app)
 app.include_router(pickup_points_router)
 app.include_router(delivery_drafts_router)
 app.include_router(partner_orders_router)
+app.include_router(cabinet_router)
 
 
 @app.get("/health")

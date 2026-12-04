@@ -1,6 +1,8 @@
 from datetime import datetime
+from typing import ClassVar
 from uuid import UUID, uuid4
 
+from fastapi_users_db_sqlalchemy.access_token import SQLAlchemyBaseAccessTokenTable
 from geoalchemy2 import Geography
 from geoalchemy2.elements import WKBElement
 from sqlalchemy import (
@@ -13,8 +15,10 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     false,
+    func,
+    text,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, synonym
 
 
 class Base(DeclarativeBase):
@@ -40,6 +44,25 @@ class StaffAccount(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     login: Mapped[str] = mapped_column(Text)
     password_hash: Mapped[str] = mapped_column(Text)
+    hashed_password: Mapped[str] = synonym("password_hash")
+    is_active: ClassVar[bool] = True
+    is_superuser: ClassVar[bool] = False
+    is_verified: ClassVar[bool] = False
+
+    @property
+    def email(self) -> str:
+        return self.login
+
+
+class CabinetAccessToken(SQLAlchemyBaseAccessTokenTable[UUID], Base):
+    __tablename__ = "cabinet_access_token"
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("staff_account.id", ondelete="CASCADE")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), index=True, server_default=func.now()
+    )
 
 
 class ShopMember(Base):
@@ -61,6 +84,12 @@ Index(
     ShopMember.shop_id,
     unique=True,
     postgresql_where=ShopMember.active,
+)
+Index(
+    "uq_shop_member_active_account",
+    ShopMember.account_id,
+    unique=True,
+    postgresql_where=text("active"),
 )
 
 

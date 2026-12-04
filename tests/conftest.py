@@ -15,6 +15,7 @@ def anyio_backend() -> str:
 @pytest.fixture(scope="session")
 def app() -> FastAPI:
     with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setenv("APP_CONFIG__CABINET_COOKIE_SECURE", "true")
         monkeypatch.setenv(
             "APP_CONFIG__DB__URL",
             os.getenv("TEST_DATABASE_URL")
@@ -57,6 +58,6 @@ async def transactional_client(
         app.dependency_overrides, db_helper.get_session, request_session
     )
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app), base_url="http://test"
+        transport=httpx.ASGITransport(app), base_url="https://test"
     ) as client:
         yield client
