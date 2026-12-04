@@ -10,6 +10,8 @@ The coursework documents live in `coursework/requirements/` in the surrounding w
 
 ## Coding style and tests
 
+Write repository documentation, code comments, and docstrings in English. Write user-facing frontend text in Ukrainian, including navigation, button labels, and interface messages.
+
 Use four spaces, `snake_case` for Python modules and functions, and `PascalCase` for classes. Follow the Ruff configuration in `pyproject.toml`. Write pytest tests in descriptive `test_*.py` files and reference feature IDs where useful. Use `coursework/requirements/three-parcels.json` in the surrounding workspace as a planning example. When changing the corresponding flows, test store isolation (F32) and verify that registration retries preserve issued tracking numbers (F37).
 
 Each PR author writes and runs tests for the change. Run `uv run ruff check .`, `uv run ruff format --check .`, and `uv run pytest` before submitting.
@@ -21,3 +23,5 @@ Once Alembic is introduced, serialize migration changes so the repository keeps 
 ## Commits and pull requests
 
 Use short Conventional Commits in the imperative mood with a lowercase prefix such as `feat`, `fix`, `test`, `docs`, `chore`, or `ci`. Keep each PR focused on one behavior or independently reviewable infrastructure change. Describe the scope, relevant feature IDs, exact verification commands and results, and reproducible manual steps where useful. Include migration notes for schema changes and screenshots for visible interface changes. Merge after the user's review and decision.
+
+Write PR titles, descriptions, review comments, and replies in English. Use local worktree branches for independent tasks and integrate their commits into the branch that is reviewed against `main`. Push review fixes to the same PR branch so the discussion stays in one place.

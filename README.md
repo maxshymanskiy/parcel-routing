@@ -1,40 +1,40 @@
 # Parcel Routing
 
-Сервіс для планування доставки пакунків із малих інтернет-магазинів через кількох перевізників. Каркас містить API на FastAPI, асинхронний рушій SQLAlchemy з драйвером psycopg і локальну інфраструктуру PostgreSQL/PostGIS. Код API розміщено в `src/parcel_routing/`, тести — у `tests/`.
+Parcel Routing helps small online shops plan deliveries across multiple carriers. The current scaffold includes a FastAPI API, an async SQLAlchemy engine with psycopg, and a local PostgreSQL/PostGIS stack. The API lives in `src/parcel_routing/` and its tests live in `tests/`.
 
-Схема БД і міграції, демомагазин, віджет, кабінет і симулятор перевізників з’являться в наступних PR.
+The database schema and migrations, demo shop, checkout widget, manager dashboard, and carrier simulator are planned for later pull requests.
 
-## Запуск у WSL
+## Run in WSL
 
-Потрібні Python 3.12 і `uv`. З кореня репозиторію виконайте:
+Install Python 3.12 and `uv`, then run these commands from the repository root:
 
 ```bash
 uv sync --locked
 uv run uvicorn parcel_routing.main:app --reload
 ```
 
-`uv sync --locked` створить локальне середовище `.venv`, якщо його ще немає. З іншого термінала перевірте відповідь API:
+`uv sync --locked` creates the local `.venv` environment if needed. From another terminal, check the API response:
 
 ```bash
 curl --fail http://127.0.0.1:8000/health
 ```
 
-`GET /health` повертає HTTP 200 і `{"status":"ok"}` без підключення до БД.
+`GET /health` returns HTTP 200 and `{"status":"ok"}` without connecting to the database.
 
-## Запуск у Docker Compose
+## Run with Docker Compose
 
-Потрібні Docker і плагін Docker Compose. Зупиніть локальний Uvicorn, якщо він займає порт 8000.
+Install Docker with the Compose plugin. Stop the local Uvicorn process if it is using port 8000.
 
 ```bash
 docker compose up --build -d --wait
 curl --fail http://127.0.0.1:8000/health
 ```
 
-Compose запускає сервіси `api` і `db`. З хоста PostgreSQL/PostGIS доступний через `127.0.0.1:55432`. Якщо запускаєте API без контейнера, можете скопіювати `.env.example` у `.env` в корені репозиторію. Для підключення цього API до контейнера з БД використовуйте наведений у файлі `DATABASE_URL`. Типові параметри підключення призначені для одноразового локального середовища розробки.
+Compose starts the `api` and `db` services. PostgreSQL/PostGIS is reachable from the host at `127.0.0.1:55432`. If you run the API on the host, you can copy `.env.example` to `.env` at the repository root and use its `DATABASE_URL` to connect to the database container. The default connection settings are for local development.
 
-Зупиніть контейнери командою `docker compose down`.
+Stop the containers with `docker compose down`.
 
-## Перевірки
+## Run checks
 
 ```bash
 uv run ruff check .
@@ -42,11 +42,10 @@ uv run ruff format --check .
 uv run pytest
 ```
 
-Для інтеграційної перевірки спочатку запустіть `docker compose up -d --wait db`.
-Далі виконайте тест з локальним підключенням до PostGIS:
+For the integration test, start PostGIS with `docker compose up -d --wait db` and run:
 
 ```bash
 TEST_DATABASE_URL=postgresql+psycopg://parcel_routing:parcel_routing_dev@127.0.0.1:55432/parcel_routing uv run pytest
 ```
 
-З `TEST_DATABASE_URL` набір тестів виконує запит до PostGIS через сесію HTTP-запиту. Без цієї змінної тест PostGIS пропускається, а решта працює автономно.
+With `TEST_DATABASE_URL` set, the integration test queries PostGIS through a request-scoped session. With the variable unset, pytest skips the PostGIS test and runs the remaining tests independently.
