@@ -1,0 +1,62 @@
+from datetime import datetime
+from uuid import UUID, uuid4
+
+from geoalchemy2 import Geography
+from geoalchemy2.elements import WKBElement
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from parcel_routing.core.database import Base
+
+
+class Carrier(Base):
+    __tablename__ = "carrier"
+    __table_args__ = (
+        UniqueConstraint("adapter_code", name="uq_carrier_adapter_code"),
+        UniqueConstraint(
+            "delengine_company_id", name="uq_carrier_delengine_company_id"
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    adapter_code: Mapped[str] = mapped_column(Text)
+    delengine_company_id: Mapped[UUID]
+
+
+class PickupPoint(Base):
+    __tablename__ = "pickup_point"
+    __table_args__ = (
+        UniqueConstraint(
+            "source", "carrier_id", "external_id", name="uq_pickup_point_source_id"
+        ),
+        CheckConstraint("max_weight_g > 0", name="ck_pickup_point_positive_weight"),
+        CheckConstraint("max_length_mm > 0", name="ck_pickup_point_positive_length"),
+        CheckConstraint("max_width_mm > 0", name="ck_pickup_point_positive_width"),
+        CheckConstraint("max_height_mm > 0", name="ck_pickup_point_positive_height"),
+        Index("ix_pickup_point_location_gist", "location", postgresql_using="gist"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    carrier_id: Mapped[UUID] = mapped_column(ForeignKey("carrier.id"))
+    source: Mapped[str] = mapped_column(Text)
+    external_id: Mapped[str] = mapped_column(Text)
+    city_katottg: Mapped[str] = mapped_column(Text)
+    point_type: Mapped[str] = mapped_column(Text)
+    number: Mapped[str | None] = mapped_column(Text)
+    address: Mapped[str | None] = mapped_column(Text)
+    active: Mapped[bool]
+    location: Mapped[WKBElement | None] = mapped_column(
+        Geography(geometry_type="POINT", srid=4326, spatial_index=False)
+    )
+    max_weight_g: Mapped[int | None]
+    max_length_mm: Mapped[int | None]
+    max_width_mm: Mapped[int | None]
+    max_height_mm: Mapped[int | None]
+    snapshot_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
