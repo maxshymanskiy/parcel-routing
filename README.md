@@ -2,7 +2,7 @@
 
 Parcel Routing helps small online shops plan deliveries across multiple carriers. The current scaffold includes a FastAPI API, an async SQLAlchemy engine with psycopg, and a local PostgreSQL/PostGIS stack. The API lives in `src/parcel_routing/` and its tests live in `tests/`.
 
-The database schema and migrations, demo shop, checkout widget, manager dashboard, and carrier simulator are planned for later pull requests.
+Alembic manages the database schema. The initial revision enables PostGIS and creates the shop, staff account, and membership tables. The demo shop, checkout widget, manager dashboard, and carrier simulator are planned for later pull requests.
 
 ## Run in WSL
 
@@ -12,6 +12,7 @@ Install Python 3.14, `uv`, and Docker with the Compose plugin. On a fresh checko
 cp .env.example .env
 uv sync --locked
 docker compose up -d --wait db
+uv run alembic upgrade head
 uv run uvicorn parcel_routing.main:app --reload
 ```
 
@@ -33,6 +34,19 @@ Keep `.env` in the repository root. When Uvicorn starts from `src/`, settings fa
 
 Stop the containers with `docker compose down`.
 
+## Database migrations
+
+Run Alembic from the repository root. It uses `APP_CONFIG__DB__URL`, the same setting as the application. For a new database, the migration role needs permission to create the PostGIS extension, or an administrator must enable it before running migrations.
+
+```bash
+uv run alembic heads
+uv run alembic upgrade head
+uv run alembic current
+uv run alembic check
+```
+
+Run `upgrade head` on a fresh database and again on a test database at the previous revision when reviewing a new migration. Check that `heads` reports one revision and `check` reports no pending schema changes. On a disposable database, `uv run alembic downgrade base` removes the application tables and their data. The PostGIS extension stays installed.
+
 ## Run checks
 
 ```bash
@@ -41,10 +55,10 @@ uv run ruff format --check .
 uv run pytest
 ```
 
-For the integration test, start PostGIS with `docker compose up -d --wait db` and pass the local connection URL:
+For integration tests, apply migrations on a local test database and pass its connection URL:
 
 ```bash
 TEST_DATABASE_URL=postgresql+psycopg://parcel_routing:parcel_routing_dev@127.0.0.1:55432/parcel_routing uv run pytest
 ```
 
-With `TEST_DATABASE_URL` set, the integration test queries PostGIS through a request-scoped session. With the variable unset, pytest skips the PostGIS test and runs the remaining tests independently.
+With `TEST_DATABASE_URL` set, the integration tests query PostGIS through a request-scoped session and verify shop and membership constraints. The schema tests roll back their inserts. With the variable unset, pytest skips the integration tests and runs the remaining tests independently.

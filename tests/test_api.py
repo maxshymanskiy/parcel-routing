@@ -16,11 +16,6 @@ pytestmark = pytest.mark.anyio
 DATABASE_URL_SETTING = "APP_CONFIG__DB__URL"
 
 
-@pytest.fixture
-def anyio_backend() -> str:
-    return "asyncio"
-
-
 @pytest.fixture(autouse=True)
 def configure_test_database(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.chdir(tmp_path)
