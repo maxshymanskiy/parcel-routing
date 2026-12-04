@@ -34,15 +34,13 @@ Compose provides PostGIS at `127.0.0.1:55432` by default. Running Uvicorn in WSL
 
 The app requires `APP_CONFIG__DB__URL` in `.env` or the process environment. Set `APP_CONFIG__DB__ECHO=true` to log SQL during development. Compose reads the `POSTGRES_*` variables from the same `.env`. If you change the database name, credentials, or host port, update the connection URL to match.
 
-`get_settings()` loads and validates configuration on its first call, then reuses it for the life of the process. Restart the process after changing `.env`.
-
 Keep `.env` in the repository root. When Uvicorn starts from `src/`, settings fall back to the parent directory if the working directory has no `.env`.
 
 Each Git worktree needs its own `.env`. From the review worktree root, run `cp .env.example .env` if the file is missing. If your local development database is already running, use its connection URL in the review worktree for `alembic check`. For a separate Compose database, set a free `POSTGRES_PORT` and use the same port in `APP_CONFIG__DB__URL`.
 
 Stop the containers with `docker compose down`.
 
-Database-backed FastAPI routes declare `session: SessionDep`. The application lifespan manages the connection pool, and the dependency opens and closes one session per request. Write operations set their own transaction boundaries. Commands such as the DelEngine importer manage their database resources within the command.
+Database-backed FastAPI routes declare `session: SessionDep`. `DatabaseHelper` manages the engine and opens and closes one session per request. Write operations set their own transaction boundaries. The application opens the engine at startup, and the DelEngine importer uses a separate helper for its transaction. Alembic reads its settings when it runs a migration command.
 
 ## Database migrations
 

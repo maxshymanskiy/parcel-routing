@@ -1,5 +1,4 @@
 import os
-from collections.abc import Iterator
 from pathlib import Path
 
 import httpx
@@ -9,8 +8,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from parcel_routing.config import get_settings
-from parcel_routing.db import SessionDep, session_factory
+from parcel_routing.db import SessionDep, db_helper
 from parcel_routing.main import app, lifespan
 
 pytestmark = pytest.mark.anyio
@@ -18,18 +16,11 @@ DATABASE_URL_SETTING = "APP_CONFIG__DB__URL"
 
 
 @pytest.fixture(autouse=True)
-def configure_test_database(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> Iterator[None]:
+def configure_test_database(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv(
         DATABASE_URL_SETTING, "postgresql+psycopg://test:test@127.0.0.1:1/test"
     )
-    get_settings.cache_clear()
-    try:
-        yield
-    finally:
-        get_settings.cache_clear()
 
 
 async def test_health_does_not_connect_to_database() -> None:
@@ -55,13 +46,20 @@ async def test_startup_requires_a_database_url(monkeypatch: pytest.MonkeyPatch) 
     assert error.value.errors()[0]["loc"] == ("db",)
 
 
-def test_settings_are_cached_after_the_first_read(
+async def test_lifespan_loads_current_settings_on_each_start(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    settings = get_settings()
-    monkeypatch.setenv(DATABASE_URL_SETTING, "postgresql+psycopg://test@localhost/test")
-
-    assert get_settings() is settings
+    for port in (55990, 55991):
+        monkeypatch.setenv(
+            DATABASE_URL_SETTING, f"postgresql+psycopg://test@localhost:{port}/test"
+        )
+        async with (
+            app.router.lifespan_context(app),
+            db_helper.session_factory() as session,
+        ):
+            engine = session.bind
+            assert isinstance(engine, AsyncEngine)
+            assert engine.url.port == port
 
 
 async def test_lifespan_uses_configured_database_url_and_disposes_engine(
@@ -80,7 +78,7 @@ async def test_lifespan_uses_configured_database_url_and_disposes_engine(
     monkeypatch.setattr(AsyncEngine, "dispose", track_dispose)
 
     async with app.router.lifespan_context(app):
-        async with session_factory() as session:
+        async with db_helper.session_factory() as session:
             engine = session.bind
         assert isinstance(engine, AsyncEngine)
         assert engine.url.drivername == "postgresql+psycopg"
@@ -88,7 +86,7 @@ async def test_lifespan_uses_configured_database_url_and_disposes_engine(
         assert disposed_engines == []
 
     assert disposed_engines == [engine]
-    async with session_factory() as session:
+    async with db_helper.session_factory() as session:
         assert session.bind is None
 
 
@@ -106,7 +104,7 @@ async def test_lifespan_loads_database_url_from_local_env_file(
     working_directory.mkdir(exist_ok=True)
     monkeypatch.chdir(working_directory)
 
-    async with app.router.lifespan_context(app), session_factory() as session:
+    async with app.router.lifespan_context(app), db_helper.session_factory() as session:
         engine = session.bind
         assert isinstance(engine, AsyncEngine)
         assert engine.url.port == 55991

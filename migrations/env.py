@@ -9,14 +9,14 @@ from sqlalchemy import pool, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-from parcel_routing.config import get_settings
+from parcel_routing.config import Settings
 from parcel_routing.models import Base
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
 try:
-    database_url = get_settings().db.url.get_secret_value()
+    database_url = Settings().db.url.get_secret_value()
 except ValidationError:
     raise CommandError(
         "Set APP_CONFIG__DB__URL in the environment or in this checkout's .env. "
