@@ -1,4 +1,5 @@
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
 import httpx
@@ -8,8 +9,8 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from parcel_routing.config import Settings
-from parcel_routing.db import SessionDep
+from parcel_routing.config import get_settings
+from parcel_routing.db import SessionDep, session_factory
 from parcel_routing.main import app, lifespan
 
 pytestmark = pytest.mark.anyio
@@ -17,11 +18,18 @@ DATABASE_URL_SETTING = "APP_CONFIG__DB__URL"
 
 
 @pytest.fixture(autouse=True)
-def configure_test_database(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def configure_test_database(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> Iterator[None]:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv(
         DATABASE_URL_SETTING, "postgresql+psycopg://test:test@127.0.0.1:1/test"
     )
+    get_settings.cache_clear()
+    try:
+        yield
+    finally:
+        get_settings.cache_clear()
 
 
 async def test_health_does_not_connect_to_database() -> None:
@@ -37,13 +45,23 @@ async def test_health_does_not_connect_to_database() -> None:
     assert response.json() == {"status": "ok"}
 
 
-def test_database_url_must_be_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_startup_requires_a_database_url(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(DATABASE_URL_SETTING)
 
     with pytest.raises(ValidationError) as error:
-        Settings()
+        async with app.router.lifespan_context(app):
+            pytest.fail("The application started without database settings")
 
     assert error.value.errors()[0]["loc"] == ("db",)
+
+
+def test_settings_are_cached_after_the_first_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = get_settings()
+    monkeypatch.setenv(DATABASE_URL_SETTING, "postgresql+psycopg://test@localhost/test")
+
+    assert get_settings() is settings
 
 
 async def test_lifespan_uses_configured_database_url_and_disposes_engine(
@@ -62,12 +80,16 @@ async def test_lifespan_uses_configured_database_url_and_disposes_engine(
     monkeypatch.setattr(AsyncEngine, "dispose", track_dispose)
 
     async with app.router.lifespan_context(app):
-        engine = app.state.database.engine
+        async with session_factory() as session:
+            engine = session.bind
+        assert isinstance(engine, AsyncEngine)
         assert engine.url.drivername == "postgresql+psycopg"
         assert engine.url.port == 59999
         assert disposed_engines == []
 
     assert disposed_engines == [engine]
+    async with session_factory() as session:
+        assert session.bind is None
 
 
 @pytest.mark.parametrize("startup_directory", [".", "src"])
@@ -84,14 +106,25 @@ async def test_lifespan_loads_database_url_from_local_env_file(
     working_directory.mkdir(exist_ok=True)
     monkeypatch.chdir(working_directory)
 
-    async with app.router.lifespan_context(app):
-        engine = app.state.database.engine
+    async with app.router.lifespan_context(app), session_factory() as session:
+        engine = session.bind
+        assert isinstance(engine, AsyncEngine)
         assert engine.url.port == 55991
 
 
-async def test_session_is_cached_per_request() -> None:
+async def test_session_is_shared_and_closed_per_request(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     app_with_sessions = FastAPI(lifespan=lifespan)
     seen_sessions: list[tuple[AsyncSession, AsyncSession]] = []
+    closed_sessions: list[AsyncSession] = []
+    original_close = AsyncSession.close
+
+    async def track_close(session: AsyncSession) -> None:
+        await original_close(session)
+        closed_sessions.append(session)
+
+    monkeypatch.setattr(AsyncSession, "close", track_close)
 
     @app_with_sessions.get("/session")
     async def session_endpoint(
@@ -113,6 +146,7 @@ async def test_session_is_cached_per_request() -> None:
     assert first_request[0] is first_request[1]
     assert second_request[0] is second_request[1]
     assert first_request[0] is not second_request[0]
+    assert closed_sessions == [first_request[0], second_request[0]]
 
 
 async def test_request_session_can_query_postgis(

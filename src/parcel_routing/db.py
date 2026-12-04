@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -16,25 +16,11 @@ def create_database_engine(settings: DatabaseSettings) -> AsyncEngine:
     return create_async_engine(settings.url.get_secret_value(), echo=settings.echo)
 
 
-class DatabaseHelper:
-    def __init__(self, settings: DatabaseSettings) -> None:
-        self.engine = create_database_engine(settings)
-        self.session_factory = async_sessionmaker(
-            self.engine, autoflush=False, expire_on_commit=False
-        )
-
-    async def dispose(self) -> None:
-        await self.engine.dispose()
+session_factory = async_sessionmaker(autoflush=False, expire_on_commit=False)
 
 
-def get_database(request: Request) -> DatabaseHelper:
-    return request.app.state.database
-
-
-async def get_session(
-    database: Annotated[DatabaseHelper, Depends(get_database)],
-) -> AsyncIterator[AsyncSession]:
-    async with database.session_factory() as session:
+async def get_session() -> AsyncIterator[AsyncSession]:
+    async with session_factory() as session:
         yield session
 
 
