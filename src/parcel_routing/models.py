@@ -8,7 +8,6 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     false,
-    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -56,5 +55,5 @@ Index(
     "uq_shop_member_active_shop",
     ShopMember.shop_id,
     unique=True,
-    postgresql_where=text("active"),
+    postgresql_where=ShopMember.active,
 )
