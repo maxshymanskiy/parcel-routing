@@ -9,7 +9,7 @@ from pydantic import SecretStr
 
 from parcel_routing.carrier_simulator.config import SimulatorSettings
 from parcel_routing.carrier_simulator.main import create_app
-from parcel_routing.shipment_registration.adapter import (
+from parcel_routing.modules.orders.shipments.adapter import (
     CarrierSandbox,
     IssuedWaybill,
     MissingWaybill,
@@ -18,7 +18,7 @@ from parcel_routing.shipment_registration.adapter import (
     ShipmentParcel,
     UnknownWaybill,
 )
-from parcel_routing.shipment_registration.wire import (
+from parcel_routing.shared.carrier_protocol import (
     MEEST_PATH,
     NOVA_POSHTA_PATH,
     OPERATION_HEADER,

@@ -12,7 +12,6 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_cabinet import PASSWORD, seed_staff, sign_in
 
-from parcel_routing.batch_planning.models import RouteLock
 from parcel_routing.carrier_simulator.config import SimulatorSettings
 from parcel_routing.carrier_simulator.main import create_app
 from parcel_routing.models import (
@@ -25,16 +24,20 @@ from parcel_routing.models import (
     ShopOrder,
     StaffAccount,
 )
-from parcel_routing.planning.schemas import Assignment
-from parcel_routing.shipment_registration.adapter import CarrierSandbox
-from parcel_routing.shipment_registration.models import ShipmentRegistration
-from parcel_routing.shipment_registration.repository import has_blocking_registrations
-from parcel_routing.shipment_registration.schemas import (
+from parcel_routing.modules.orders.plans.models import RouteLock
+from parcel_routing.modules.orders.service import OrderService
+from parcel_routing.modules.orders.shipments.adapter import CarrierSandbox
+from parcel_routing.modules.orders.shipments.models import ShipmentRegistration
+from parcel_routing.modules.orders.shipments.repository import (
+    has_blocking_registrations,
+)
+from parcel_routing.modules.orders.shipments.schemas import (
     RegisterShipments,
     RegistrationPage,
 )
-from parcel_routing.shipment_registration.service import ShipmentService
-from parcel_routing.shipment_registration.wire import MEEST_PATH
+from parcel_routing.modules.orders.shipments.service import ShipmentService
+from parcel_routing.modules.planning.schemas import Assignment
+from parcel_routing.shared.carrier_protocol import MEEST_PATH
 
 pytestmark = pytest.mark.anyio
 BASE = "/api/v1/cabinet/batches"
@@ -142,9 +145,11 @@ async def test_partial_waybills_and_retry_f37(
     tmp_path: Path,
     password_hash: str,
 ) -> None:
-    from parcel_routing.cabinet.dependencies import CabinetShopDep
     from parcel_routing.dependencies import SessionDep
-    from parcel_routing.shipment_registration.dependencies import get_shipment_service
+    from parcel_routing.modules.auth.dependencies import CabinetShopDep
+    from parcel_routing.modules.orders.shipments.dependencies import (
+        get_shipment_service,
+    )
 
     partner_key = str(uuid4())
     account, shop, _ = await seed_staff(session, partner_key, password_hash)
@@ -292,8 +297,7 @@ async def test_partial_waybills_and_retry_f37(
 async def test_one_active_claim_preserves_late_result_after_cancellation_f37(
     session: AsyncSession, tmp_path: Path, password_hash: str
 ) -> None:
-    from parcel_routing.partner_api.crud import cancel_order
-    from parcel_routing.partner_api.protection import hash_shop_key
+    from parcel_routing.core.security import hash_shop_key
 
     partner_key = uuid4().hex
     account, shop, _ = await seed_staff(session, partner_key, password_hash)
@@ -364,8 +368,8 @@ async def test_one_active_claim_preserves_late_result_after_cancellation_f37(
                 (pending,) = second.registrations
                 assert pending.status == "pending" and posts == 1
                 async with session_factory() as partner:
-                    await cancel_order(
-                        partner, hash_shop_key(partner_key), "LATE-RESULT"
+                    await OrderService(partner).cancel_order(
+                        hash_shop_key(partner_key), "LATE-RESULT"
                     )
             finally:
                 return_response.set()

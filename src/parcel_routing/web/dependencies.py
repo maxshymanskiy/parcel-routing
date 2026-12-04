@@ -3,12 +3,11 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, Query, status
-from sqlalchemy import select
 
-from parcel_routing.config import settings
+from parcel_routing.core.config import settings
 from parcel_routing.dependencies import SessionDep
-from parcel_routing.models import Shop
-from parcel_routing.pickup_points import CITY_KATOTTG_PATTERN
+from parcel_routing.modules.auth.service import AuthService
+from parcel_routing.modules.catalog import CITY_KATOTTG_PATTERN
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,9 +23,7 @@ async def get_widget_config(
     session: SessionDep,
 ) -> WidgetConfig:
     origin = settings.widget_origins.get(shop_id)
-    if origin is None or not await session.scalar(
-        select(Shop.id).where(Shop.id == shop_id, Shop.access_enabled)
-    ):
+    if origin is None or not await AuthService(session).is_enabled(shop_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "WIDGET_UNAVAILABLE")
     return WidgetConfig(shop_id, city_katottg, str(origin).rstrip("/"))
 

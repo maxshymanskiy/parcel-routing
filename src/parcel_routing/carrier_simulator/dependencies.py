@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import Depends, Header, HTTPException, Request
 
-from parcel_routing.shipment_registration.wire import OPERATION_HEADER
+from parcel_routing.shared.carrier_protocol import OPERATION_HEADER
 
 from .config import SimulatorSettings
 from .repository import SimulatorRepository

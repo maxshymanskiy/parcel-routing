@@ -12,8 +12,8 @@ from geoalchemy2 import WKTElement
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from parcel_routing.core.security import hash_shop_key
 from parcel_routing.models import Carrier, PickupPoint, Shop, ShopMember, StaffAccount
-from parcel_routing.partner_api.protection import hash_shop_key
 
 DEMO_SHOP_ID = UUID("2d4edf96-19ea-4ef1-88a2-9b747ca4b273")
 DEMO_NAMESPACE = UUID("b4ef5ad3-cb19-40a8-bdce-231bbadd4c8d")

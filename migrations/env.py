@@ -9,11 +9,10 @@ from sqlalchemy import pool, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-from parcel_routing.batch_planning.models import Base
-from parcel_routing.shipment_registration import models as _shipment_models  # noqa: F401
+from parcel_routing.models import Base
 
 try:
-    from parcel_routing.config import settings
+    from parcel_routing.core.config import settings
 except ValidationError:
     raise CommandError(
         "Set APP_CONFIG__DB__URL in the environment or in this checkout's .env. "

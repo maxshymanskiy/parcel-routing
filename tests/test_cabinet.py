@@ -9,6 +9,7 @@ from fastapi_users.password import PasswordHelper
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from parcel_routing.core.security import hash_shop_key
 from parcel_routing.models import (
     CabinetAccessToken,
     Carrier,
@@ -18,7 +19,7 @@ from parcel_routing.models import (
     ShopMember,
     StaffAccount,
 )
-from parcel_routing.partner_api.protection import OrderDataProtection, hash_shop_key
+from parcel_routing.modules.orders.protection import OrderDataProtection
 
 pytestmark = pytest.mark.anyio
 CABINET = "/api/v1/cabinet"
@@ -163,7 +164,7 @@ async def test_checkout_purchase_appears_only_in_its_cabinet_f06_f32_f34(
     password_hash: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from parcel_routing.partner_api.dependencies import get_order_protection
+    from parcel_routing.modules.orders.dependencies import get_order_protection
 
     protection = OrderDataProtection(Fernet.generate_key().decode("ascii"))
     monkeypatch.setitem(
@@ -253,7 +254,7 @@ async def test_order_preparation_and_repacking_f07(
     password_hash: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from parcel_routing.partner_api.dependencies import get_order_protection
+    from parcel_routing.modules.orders.dependencies import get_order_protection
 
     protection = OrderDataProtection(Fernet.generate_key().decode("ascii"))
     monkeypatch.setitem(

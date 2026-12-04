@@ -1,6 +1,6 @@
 from pydantic import BaseModel, StrictBool
 
-from parcel_routing.partner_api.schemas import (
+from parcel_routing.modules.orders.schemas import (
     ExternalOrderId,
     NonEmptyString,
     OrderContact,

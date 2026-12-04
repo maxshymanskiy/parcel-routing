@@ -3,7 +3,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from parcel_routing.partner_api.schemas import (
+from parcel_routing.modules.orders.schemas import (
     DeliverySelectionMessage,
     OrderCancellation,
     OrderReceipt,

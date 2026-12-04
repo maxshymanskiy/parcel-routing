@@ -9,9 +9,10 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_cabinet import PASSWORD, seed_pickup_point, seed_staff, sign_in
 
-from parcel_routing.batches.crud import OrderAlreadyInBatch, create_batch
-from parcel_routing.batches.schemas import CreateBatch
 from parcel_routing.models import Batch, Carrier, Parcel, PickupPoint, Shop, ShopOrder
+from parcel_routing.modules.orders.batches.exceptions import OrderAlreadyInBatch
+from parcel_routing.modules.orders.batches.schemas import CreateBatch
+from parcel_routing.modules.orders.batches.service import BatchService
 
 pytestmark = pytest.mark.anyio
 BATCHES = "/api/v1/cabinet/batches"
@@ -275,8 +276,8 @@ async def test_same_order_cannot_enter_two_batches_concurrently_f10(
         async with session_factory() as writer:
             try:
                 return (
-                    await create_batch(
-                        writer, shop_id, CreateBatch(order_ids=[order_id])
+                    await BatchService(writer).create_batch(
+                        shop_id, CreateBatch(order_ids=[order_id])
                     )
                 ).id
             except OrderAlreadyInBatch:

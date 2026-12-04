@@ -5,7 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from parcel_routing.shipment_registration.wire import CarrierCode
+from parcel_routing.shared.carrier_protocol import CarrierCode
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sandbox_registration (

@@ -10,7 +10,7 @@ from test_batches import staff_password_hash as staff_password_hash
 from test_cabinet import seed_pickup_point, seed_staff, sign_in
 
 from parcel_routing.models import ShopOrder
-from parcel_routing.partner_api.schemas import DeliveryPayer
+from parcel_routing.modules.orders.schemas import DeliveryPayer
 
 pytestmark = pytest.mark.anyio
 
@@ -43,8 +43,8 @@ async def test_checkout_uses_server_payer_and_protects_contact_f06_f32(
     from parcel_routing.demo_store.config import DemoSettings, settings
     from parcel_routing.demo_store.dependencies import get_partner_client
     from parcel_routing.demo_store.main import app as bookstore_app
-    from parcel_routing.partner_api.dependencies import get_order_protection
-    from parcel_routing.partner_api.protection import OrderDataProtection
+    from parcel_routing.modules.orders.dependencies import get_order_protection
+    from parcel_routing.modules.orders.protection import OrderDataProtection
 
     expected = server_payer or "CUSTOMER"
     assert DemoSettings().delivery_payer == expected

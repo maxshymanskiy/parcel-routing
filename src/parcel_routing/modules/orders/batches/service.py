@@ -1,0 +1,209 @@
+from collections.abc import Sequence
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from parcel_routing.modules.auth.service import AuthService
+from parcel_routing.modules.catalog.service import point_addresses
+
+from ..models import Batch, ShopOrder
+from .exceptions import (
+    BatchClosed,
+    BatchNotFound,
+    BatchOrderNotFound,
+    BatchRevisionConflict,
+    OrderAlreadyHandedOver,
+    OrderAlreadyInBatch,
+    OrderNotReady,
+    OrderRouteLocked,
+)
+from .repository import BatchRepository
+from .schemas import (
+    AddBatchOrders,
+    BatchOrderItem,
+    BatchPage,
+    BatchParcelItem,
+    BatchSnapshot,
+    BatchSummary,
+    ChangeBatchStrategy,
+    CreateBatch,
+)
+
+
+async def lock_shop_for_batch_change(session: AsyncSession, shop_id: UUID) -> None:
+    await AuthService(session).lock_shop_for_changes(shop_id)
+
+
+async def get_batch(
+    session: AsyncSession,
+    shop_id: UUID,
+    batch_id: UUID,
+    *,
+    revision: int | None = None,
+    lock: bool = False,
+    read_lock: bool = False,
+) -> Batch:
+    batch = await BatchRepository(session).find(
+        shop_id, batch_id, lock=lock, read_lock=read_lock
+    )
+    if batch is None:
+        raise BatchNotFound
+    if revision is not None and batch.revision != revision:
+        raise BatchRevisionConflict
+    if lock and not batch.is_open:
+        raise BatchClosed
+    return batch
+
+
+class BatchService:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+        self.repository = BatchRepository(session)
+        self.auth = AuthService(session)
+
+    async def list_batches(self, shop_id: UUID) -> BatchPage:
+        rows = await self.repository.list_open(shop_id)
+        return BatchPage(items=[BatchSummary.model_validate(row) for row in rows])
+
+    async def _snapshot(self, batch: Batch) -> BatchSnapshot:
+        orders = await self.repository.list_orders(batch.id)
+        packing = await self.repository.packing_by_order(
+            [row["order_id"] for row in orders]
+        )
+        addresses = await point_addresses(
+            self.session, {row["pickup_point_id"] for row in orders}
+        )
+        return BatchSnapshot(
+            id=batch.id,
+            strategy=batch.strategy,
+            revision=batch.revision,
+            order_count=len(orders),
+            orders=[
+                BatchOrderItem(
+                    **row,
+                    pickup_point_address=addresses.get(row["pickup_point_id"]),
+                    parcels=[
+                        BatchParcelItem(
+                            id=parcel.id,
+                            number=parcel.number,
+                            weight_g=parcel.weight_g,
+                            length_mm=parcel.length_mm,
+                            width_mm=parcel.width_mm,
+                            height_mm=parcel.height_mm,
+                            handed_over_at=parcel.handed_over_at,
+                        )
+                        for parcel in packing[row["order_id"]]
+                    ],
+                )
+                for row in orders
+            ],
+        )
+
+    async def read_batch(self, shop_id: UUID, batch_id: UUID) -> BatchSnapshot:
+        batch = await get_batch(self.session, shop_id, batch_id, read_lock=True)
+        return await self._snapshot(batch)
+
+    async def _lock_orders(
+        self, shop_id: UUID, order_ids: Sequence[UUID]
+    ) -> list[ShopOrder]:
+        orders = await self.repository.lock_orders(shop_id, order_ids)
+        if len(orders) != len(order_ids):
+            raise BatchOrderNotFound
+        return orders
+
+    async def _attach_orders(
+        self, batch: Batch, orders: list[ShopOrder]
+    ) -> BatchSnapshot:
+        to_attach = [order for order in orders if order.current_batch_id != batch.id]
+        if any(order.current_batch_id is not None for order in to_attach):
+            raise OrderAlreadyInBatch
+        packing = await self.repository.packing_by_order(
+            [order.id for order in to_attach]
+        )
+        if any(
+            order.state != "preparing"
+            or not packing[order.id]
+            or any(parcel.weight_g is None for parcel in packing[order.id])
+            for order in to_attach
+        ):
+            raise OrderNotReady
+        for order in to_attach:
+            order.current_batch_id = batch.id
+        if to_attach:
+            batch.revision += 1
+        return await self._save_snapshot(batch)
+
+    async def _save_snapshot(self, batch: Batch) -> BatchSnapshot:
+        await self.session.flush()
+        result = await self._snapshot(batch)
+        await self.session.commit()
+        return result
+
+    async def create_batch(self, shop_id: UUID, request: CreateBatch) -> BatchSnapshot:
+        await self.auth.lock_shop_for_changes(shop_id)
+        orders = await self._lock_orders(shop_id, request.order_ids)
+        batch = Batch(shop_id=shop_id, strategy=request.strategy)
+        self.session.add(batch)
+        await self.session.flush()
+        return await self._attach_orders(batch, orders)
+
+    async def add_orders(
+        self, shop_id: UUID, batch_id: UUID, request: AddBatchOrders
+    ) -> BatchSnapshot:
+        await self.auth.lock_shop_for_changes(shop_id)
+        orders = await self._lock_orders(shop_id, request.order_ids)
+        batch = await get_batch(
+            self.session, shop_id, batch_id, revision=request.revision, lock=True
+        )
+        return await self._attach_orders(batch, orders)
+
+    async def change_strategy(
+        self, shop_id: UUID, batch_id: UUID, request: ChangeBatchStrategy
+    ) -> BatchSnapshot:
+        await self.auth.lock_shop_for_changes(shop_id)
+        batch = await get_batch(
+            self.session, shop_id, batch_id, revision=request.revision, lock=True
+        )
+        if batch.strategy != request.strategy:
+            batch.strategy = request.strategy
+            batch.revision += 1
+        return await self._save_snapshot(batch)
+
+    async def detach_order(
+        self,
+        order: ShopOrder,
+        *,
+        revision: int | None = None,
+        cancelled: bool = False,
+    ) -> Batch:
+        """Detach an order inside a transaction that already locked the shop and order."""
+        if order.current_batch_id is None:
+            raise BatchOrderNotFound
+        batch = await get_batch(
+            self.session,
+            order.shop_id,
+            order.current_batch_id,
+            revision=revision,
+            lock=True,
+        )
+        if not cancelled and await self.repository.has_handover(order.id):
+            raise OrderAlreadyHandedOver
+        if not cancelled and await self.repository.has_locked_route(order.id):
+            raise OrderRouteLocked
+        order.current_batch_id = None
+        batch.revision += 1
+        return batch
+
+    async def remove_order(
+        self,
+        shop_id: UUID,
+        batch_id: UUID,
+        order_id: UUID,
+        revision: int,
+    ) -> BatchSnapshot:
+        await self.auth.lock_shop_for_changes(shop_id)
+        (order,) = await self._lock_orders(shop_id, [order_id])
+        if order.current_batch_id != batch_id:
+            raise BatchOrderNotFound
+        batch = await self.detach_order(order, revision=revision)
+        return await self._save_snapshot(batch)

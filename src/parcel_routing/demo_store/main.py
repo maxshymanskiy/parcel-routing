@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from parcel_routing.partner_api.schemas import OrderCancellation, OrderSubmission
+from parcel_routing.modules.orders.schemas import OrderCancellation, OrderSubmission
 from parcel_routing.web.pages import ASSETS, render_page
 
 from .config import settings

@@ -6,7 +6,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from parcel_routing.shipment_registration.wire import (
+from parcel_routing.shared.carrier_protocol import (
     MEEST_PATH,
     NOVA_POSHTA_PATH,
     RECONCILIATION_PATH,

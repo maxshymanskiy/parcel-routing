@@ -3,8 +3,8 @@ from uuid import UUID
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from parcel_routing.partner_api.schemas import DeliveryPayer
-from parcel_routing.pickup_points import CITY_KATOTTG_PATTERN
+from parcel_routing.modules.catalog import CITY_KATOTTG_PATTERN
+from parcel_routing.shared.delivery import DeliveryPayer
 from parcel_routing.web.origin import BrowserOrigin
 
 
