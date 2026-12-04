@@ -1,3 +1,5 @@
+from functools import cache
+
 from pydantic import BaseModel, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -17,3 +19,8 @@ class Settings(BaseSettings):
         extra="ignore",
     )
     db: DatabaseSettings
+
+
+@cache
+def get_settings() -> Settings:
+    return Settings()

@@ -2,16 +2,23 @@ from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import Depends, Request
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from parcel_routing.config import DatabaseSettings
 
 
+def create_database_engine(settings: DatabaseSettings) -> AsyncEngine:
+    return create_async_engine(settings.url.get_secret_value(), echo=settings.echo)
+
+
 class DatabaseHelper:
     def __init__(self, settings: DatabaseSettings) -> None:
-        self.engine = create_async_engine(
-            settings.url.get_secret_value(), echo=settings.echo
-        )
+        self.engine = create_database_engine(settings)
         self.session_factory = async_sessionmaker(
             self.engine, autoflush=False, expire_on_commit=False
         )
