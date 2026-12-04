@@ -116,7 +116,6 @@ form.addEventListener("submit", async (event) => {
     pending = {
       external_order_id: "DEMO-" + crypto.randomUUID().toUpperCase(),
       delivery_id: deliveryId,
-      delivery_payer: document.querySelector("#payer").value,
       allow_alternatives: document.querySelector("#allow-alternatives").checked,
       contact: { name, phone },
     };

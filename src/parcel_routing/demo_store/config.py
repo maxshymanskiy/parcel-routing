@@ -3,6 +3,7 @@ from uuid import UUID
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from parcel_routing.partner_api.schemas import DeliveryPayer
 from parcel_routing.pickup_points import CITY_KATOTTG_PATTERN
 from parcel_routing.web.origin import BrowserOrigin
 
@@ -17,6 +18,7 @@ class DemoSettings(BaseSettings):
 
     shop_id: UUID
     shop_key: SecretStr = Field(min_length=1)
+    delivery_payer: DeliveryPayer
     parcel_routing_origin: BrowserOrigin
     city_katottg: str = Field(
         default="UA56060470010041018", pattern=CITY_KATOTTG_PATTERN
