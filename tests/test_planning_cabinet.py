@@ -337,3 +337,123 @@ async def test_changed_split_needs_fresh_approval_after_repacking_f07_f13(
     assert [
         item["parcel_id"] for item in planned_order(fresh, order_id)["assignments"]
     ] == [new_box_id]
+
+
+@pytest.mark.parametrize("kind", ["approved", "required"])
+async def test_record_named_nonbest_pickup_point_f13_f14(
+    transactional_client: httpx.AsyncClient,
+    session: AsyncSession,
+    staff_password_hash: str,
+    kind: str,
+) -> None:
+    client = transactional_client
+    batch, first, second, initial, alternative, _, account = await setup_batch(
+        client, session, staff_password_hash
+    )
+    other_account, other_shop, _ = await seed_staff(
+        session, uuid4().hex, staff_password_hash
+    )
+    operator = await carrier(session, "ukrposhta")
+    named_point = await point(session, operator, 0.004)
+    unoffered_point = await point(session, operator, 0.007)
+    foreign_point = await point(session, operator, 0.02)
+    await prepared_order(session, other_shop, foreign_point, [800])
+
+    path = f"{BATCHES}/{batch['id']}"
+    first_id = str(first.id)
+    initial_id, alternative_id, named_id = map(
+        str, (initial.id, alternative.id, named_point.id)
+    )
+    trial = await calculate(client, path, batch["revision"], order_id=first_id)
+    trial_result = trial["plan"]["trial"]
+    offers = trial_result["single_point_options"]
+    assert [item["point_id"] for item in offers] == [
+        alternative_id,
+        initial_id,
+        named_id,
+    ]
+    assert trial_result["best_single_point"] == {
+        name: value for name, value in offers[0].items() if name != "point_id"
+    }
+    assert [
+        {assignment["point_id"] for assignment in item["assignments"]}
+        for item in offers
+    ] == [{alternative_id}, {initial_id}, {named_id}]
+
+    decisions = f"{path}/orders/{first_id}/decisions"
+    payload = {**request_for(trial), "kind": kind, "choice": "best_single_point"}
+    with_split = await client.post(
+        decisions,
+        json={
+            **payload,
+            "kind": "approved",
+            "choice": "best_split",
+            "point_id": named_id,
+        },
+    )
+    assert with_split.status_code == 422
+    assert (await sign_in(client, other_account)).status_code == 204
+    assert (
+        await client.post(decisions, json={**payload, "point_id": named_id})
+    ).status_code == 404
+    assert (await sign_in(client, account)).status_code == 204
+
+    for hidden_id in (uuid4(), unoffered_point.id, foreign_point.id):
+        refused = await client.post(
+            decisions, json={**payload, "point_id": str(hidden_id)}
+        )
+        assert refused.status_code == 409
+        assert refused.json()["detail"] == "PLAN_CONFLICT"
+
+    recorded = await client.post(decisions, json={**payload, "point_id": named_id})
+    assert recorded.status_code == 200, recorded.text
+    revision = recorded.json()["revision"]
+    assert revision == batch["revision"] + 1
+    plan = await calculate(client, path, revision)
+    updated = planned_order(plan, first_id)
+    allowed_ids = {assignment["point_id"] for assignment in updated["offers"]}
+    chosen_ids = {assignment["point_id"] for assignment in updated["assignments"]}
+    if kind == "required":
+        assert allowed_ids == chosen_ids == {named_id}
+        review = await calculate(client, path, revision, order_id=first_id)
+        assert review["plan"]["trial"]["single_point_options"] == []
+        assert (
+            review["plan"]["trial"]["issues"][0]["code"] == "ALTERNATIVES_NOT_ALLOWED"
+        )
+    else:
+        assert allowed_ids == {initial_id, named_id}
+        assert chosen_ids == {initial_id}
+    assert (
+        planned_order(plan, str(second.id))["assignments"]
+        == planned_order(trial, str(second.id))["assignments"]
+    )
+
+
+async def test_named_approval_cannot_raise_reviewed_buyer_charge_f14_f19(
+    transactional_client: httpx.AsyncClient,
+    session: AsyncSession,
+    staff_password_hash: str,
+) -> None:
+    client = transactional_client
+    batch, first, _, initial, alternative, _, _ = await setup_batch(
+        client, session, staff_password_hash
+    )
+    first.delivery_payer = "CUSTOMER"
+    await session.flush()
+    path = f"{BATCHES}/{batch['id']}"
+    trial = await calculate(client, path, batch["revision"], order_id=str(first.id))
+    offered = trial["plan"]["trial"]["single_point_options"]
+    assert [(option["point_id"], option["customer_kop"]) for option in offered] == [
+        (str(initial.id), 8_000)
+    ]
+    refused = await client.post(
+        f"{path}/orders/{first.id}/decisions",
+        json={
+            **request_for(trial),
+            "kind": "required",
+            "choice": "best_single_point",
+            "point_id": str(alternative.id),
+        },
+    )
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == "PLAN_CONFLICT"

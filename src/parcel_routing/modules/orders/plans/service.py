@@ -126,6 +126,15 @@ class BatchPlanService:
             if plan.trial and request.choice
             else None
         )
+        if request.point_id is not None and plan.trial is not None:
+            option = next(
+                (
+                    offered
+                    for offered in plan.trial.single_point_options
+                    if offered.point_id == request.point_id
+                ),
+                None,
+            )
         if request.kind != "declined" and (option is None or not option.assignments):
             raise PlanningConflict
         order = await self._lock_order(shop_id, batch_id, order_id)
@@ -143,7 +152,9 @@ class BatchPlanService:
                 kind=request.kind,
                 number=last + 1,
                 packing_revision=order.packing_revision,
-                option=option.model_dump(mode="json") if option else None,
+                option=option.model_dump(mode="json", exclude={"point_id"})
+                if option
+                else None,
             )
         )
         if option is not None:

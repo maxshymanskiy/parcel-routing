@@ -116,11 +116,16 @@ class TrialOption(OrderOption):
     ]
 
 
+class SinglePointTrialOption(TrialOption):
+    point_id: UUID
+
+
 class TrialResult(PlanningModel):
     order_id: UUID
     current: TrialOption
     best_single_point: TrialOption | None = None
     best_split: TrialOption | None = None
+    single_point_options: tuple[SinglePointTrialOption, ...] = ()
     issues: tuple[PlanningIssue, ...] = ()
 
 

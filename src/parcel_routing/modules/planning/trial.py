@@ -11,6 +11,7 @@ from .schemas import (
     OrderInput,
     OrderOption,
     PlanningIssue,
+    SinglePointTrialOption,
     Strategy,
     TrialOption,
     TrialResult,
@@ -206,14 +207,12 @@ def preview_order(
             )
             visited.append(point_quotes)
 
-    def best(options: Sequence[OrderOption]) -> TrialOption | None:
+    def ranked(options: Sequence[OrderOption]) -> list[TrialOption]:
         protected = [
             result(option)
             for option in options
             if not current.assignments or option.customer_kop <= current.customer_kop
         ]
-        if not protected:
-            return None
         comparable_times = (
             strategy == "FASTEST"
             and current.days is not None
@@ -224,11 +223,15 @@ def preview_order(
             return option.customer_kop, option.store_batch_kop
 
         if comparable_times:
-            return min(
-                (option for option in protected if option.days is not None),
-                key=lambda option: (option.days, *cheapest(option)),
+            return sorted(
+                protected,
+                key=lambda option: (
+                    option.days is None,
+                    option.days or 0,
+                    *cheapest(option),
+                ),
             )
-        return min(
+        return sorted(
             protected,
             key=lambda option: (
                 *cheapest(option),
@@ -237,11 +240,22 @@ def preview_order(
             ),
         )
 
+    ranked_single = ranked(single_options)
+    ranked_split = ranked(split_options)
+    by_point = {}
+    for option in ranked_single:
+        point_id = option.assignments[0].point_id
+        if point_id not in by_point:
+            by_point[point_id] = SinglePointTrialOption(
+                **option.model_dump(), point_id=point_id
+            )
+
     return TrialResult(
         order_id=order.id,
         current=current_result,
-        best_single_point=best(single_options),
-        best_split=best(split_options),
+        best_single_point=ranked_single[0] if ranked_single else None,
+        best_split=ranked_split[0] if ranked_split else None,
+        single_point_options=tuple(by_point.values()),
         issues=tuple(dict.fromkeys(issues)),
     )
 

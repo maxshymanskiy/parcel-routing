@@ -24,6 +24,7 @@ class ReviewedPlanRequest(RevisionRequest):
 class DecisionRequest(ReviewedPlanRequest):
     kind: DecisionKind
     choice: TrialChoice | None = None
+    point_id: UUID | None = None
 
     @model_validator(mode="after")
     def validate_choice(self) -> DecisionRequest:
@@ -31,6 +32,8 @@ class DecisionRequest(ReviewedPlanRequest):
             raise ValueError("A trial choice is required for an approval")
         if self.kind == "required" and self.choice != "best_single_point":
             raise ValueError("A required point must be a single location")
+        if self.point_id is not None and self.choice != "best_single_point":
+            raise ValueError("A named point requires a single-location approval")
         return self
 
 
