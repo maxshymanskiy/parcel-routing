@@ -2,12 +2,26 @@ import os
 from collections.abc import AsyncIterator
 
 import pytest
+from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
+
+
+@pytest.fixture(scope="session")
+def app() -> FastAPI:
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setenv(
+            "APP_CONFIG__DB__URL",
+            os.getenv("TEST_DATABASE_URL")
+            or "postgresql+psycopg://test@localhost:1/test",
+        )
+        from parcel_routing.main import app
+
+    return app
 
 
 @pytest.fixture

@@ -23,17 +23,6 @@ PICKUP_POINTS_URL = "/api/v1/pickup-points"
 CATALOG_CITY = "UA00000000000000101"
 
 
-@pytest.fixture(scope="module")
-def app() -> FastAPI:
-    with pytest.MonkeyPatch.context() as monkeypatch:
-        monkeypatch.setenv(
-            DATABASE_URL_SETTING, os.getenv("TEST_DATABASE_URL") or TEST_DSN
-        )
-        from parcel_routing.main import app
-
-    return app
-
-
 async def test_health_does_not_connect_to_database(
     app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
