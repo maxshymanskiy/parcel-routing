@@ -9,7 +9,7 @@ from sqlalchemy import pool, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-from parcel_routing.models import Base
+from parcel_routing.batch_planning.models import Base
 
 try:
     from parcel_routing.config import settings
