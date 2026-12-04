@@ -3,18 +3,15 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from parcel_routing.config import Settings
-from parcel_routing.db import DatabaseHelper
+from parcel_routing.db_helper import db_helper
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    database = DatabaseHelper(Settings().db)
-    app.state.database = database
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
-        await database.dispose()
+        await db_helper.engine.dispose()
 
 
 app = FastAPI(lifespan=lifespan)

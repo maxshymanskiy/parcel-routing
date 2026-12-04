@@ -5,20 +5,19 @@ from pathlib import Path
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
-from parcel_routing.config import Settings
-from parcel_routing.db import DatabaseHelper
 from parcel_routing.delengine.parse import load_snapshot
 from parcel_routing.delengine.snapshot import Snapshot, SnapshotError
 from parcel_routing.delengine.store import import_snapshot
 
 
 async def save_snapshot(snapshot: Snapshot) -> int:
-    database = DatabaseHelper(Settings().db)
+    from parcel_routing.db_helper import db_helper
+
     try:
-        async with database.session_factory.begin() as session:
+        async with db_helper.factory_session.begin() as session:
             return await import_snapshot(session, snapshot)
     finally:
-        await database.dispose()
+        await db_helper.engine.dispose()
 
 
 def main(argv: list[str] | None = None) -> None:
