@@ -75,8 +75,9 @@ async def test_lifespan_uses_configured_database_url_and_disposes_engine(
     assert disposed_engines == [engine]
 
 
+@pytest.mark.parametrize("startup_directory", [".", "src"])
 async def test_lifespan_loads_database_url_from_local_env_file(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, startup_directory: str
 ) -> None:
     monkeypatch.delenv(DATABASE_URL_SETTING)
     (tmp_path / ".env").write_text(
@@ -84,6 +85,9 @@ async def test_lifespan_loads_database_url_from_local_env_file(
         "POSTGRES_PORT=55432\n",
         encoding="utf-8",
     )
+    working_directory = tmp_path / startup_directory
+    working_directory.mkdir(exist_ok=True)
+    monkeypatch.chdir(working_directory)
 
     async with app.router.lifespan_context(app):
         engine = app.state.database.engine

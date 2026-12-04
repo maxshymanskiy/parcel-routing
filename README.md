@@ -29,6 +29,8 @@ Compose provides PostGIS at `127.0.0.1:55432` by default. Running Uvicorn in WSL
 
 The app requires `APP_CONFIG__DB__URL` in `.env` or the process environment. Set `APP_CONFIG__DB__ECHO=true` to log SQL during development. Compose reads the `POSTGRES_*` variables from the same `.env`. If you change the database name, credentials, or host port, update the connection URL to match.
 
+Keep `.env` in the repository root. When Uvicorn starts from `src/`, settings fall back to the parent directory if the working directory has no `.env`.
+
 Stop the containers with `docker compose down`.
 
 ## Run checks
