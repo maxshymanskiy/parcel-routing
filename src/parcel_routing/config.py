@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     )
     db: DatabaseSettings
     order_secret_key: SecretStr | None = None
+    cabinet_cookie_secure: bool = True
 
 
 settings = Settings()

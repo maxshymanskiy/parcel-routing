@@ -8,6 +8,7 @@ The shared carrier and pickup point catalog stores external IDs as opaque text a
 
 See [DelEngine catalog import](docs/delengine-import.md) for the offline snapshot format, import command, and verification steps.
 See the [pickup-point API](docs/partner-api.md#list-pickup-points) for browsing active points by city.
+See the [cabinet API](docs/cabinet-api.md) for staff sign-in and the new-order queue.
 
 ## Run in WSL
 

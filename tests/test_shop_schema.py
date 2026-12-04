@@ -49,7 +49,7 @@ async def test_shop_can_have_one_active_member_and_keep_inactive_members_f32(
         shop_id=shop.id, account_id=manager.id, role="manager"
     )
     other_membership = ShopMember(
-        shop_id=other_shop.id, account_id=manager.id, role="manager", active=True
+        shop_id=other_shop.id, account_id=manager.id, role="manager"
     )
     session.add_all([owner_membership, manager_membership, other_membership])
     await session.flush()
@@ -65,8 +65,19 @@ async def test_shop_can_have_one_active_member_and_keep_inactive_members_f32(
     assert error.value.orig.diag.constraint_name == "uq_shop_member_active_shop"
 
     owner_membership.active = False
+    other_membership.active = True
+    await session.flush()
+
+    with pytest.raises(IntegrityError) as error:
+        async with session.begin_nested():
+            manager_membership.active = True
+            await session.flush()
+    assert error.value.orig.diag.constraint_name == "uq_shop_member_active_account"
+
+    other_membership.active = False
     await session.flush()
     manager_membership.active = True
+    await session.flush()
     await session.flush()
 
 
