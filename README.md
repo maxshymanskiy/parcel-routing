@@ -40,7 +40,7 @@ Each Git worktree needs its own `.env`. From the review worktree root, run `cp .
 
 Stop the containers with `docker compose down`.
 
-Database-backed FastAPI routes declare `session: SessionDep`. `DB` creates the engine and its session factory together. The dependency opens and closes one session per request, and write operations set their own transaction boundaries. The API and DelEngine importer each initialize their settings once per process and dispose of their engine when finished. Alembic uses the same settings and its own migration engine.
+Database-backed FastAPI routes import `SessionDep` from `parcel_routing.dependencies` and declare `session: SessionDep`. `DatabaseHelper` creates the engine and its session factory together. The dependency opens and closes one session per request, and write operations set their own transaction boundaries. The API and DelEngine importer each initialize their settings once per process and dispose of their engine when finished. Alembic uses the same settings and its own migration engine.
 
 ## Database migrations
 

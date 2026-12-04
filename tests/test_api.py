@@ -59,7 +59,7 @@ def import_app(
         [
             sys.executable,
             "-c",
-            "import parcel_routing.main as main; print(main.db.engine.url.port)",
+            "import parcel_routing.main as main; print(main.db_helper.engine.url.port)",
         ],
         cwd=cwd,
         env=environment,
@@ -88,7 +88,7 @@ def test_app_requires_a_postgres_dsn(
 async def test_session_factory_binding_and_engine_disposal(
     app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from parcel_routing.db import db
+    from parcel_routing.db_helper import db_helper
 
     original_dispose = AsyncEngine.dispose
     disposed_engines: list[AsyncEngine] = []
@@ -99,15 +99,15 @@ async def test_session_factory_binding_and_engine_disposal(
 
     monkeypatch.setattr(AsyncEngine, "dispose", track_dispose)
 
-    async with db.factory_session() as session:
-        assert session.bind is db.engine
+    async with db_helper.factory_session() as session:
+        assert session.bind is db_helper.engine
 
     async with app.router.lifespan_context(app):
         assert disposed_engines == []
 
-    assert disposed_engines == [db.engine]
-    async with db.factory_session() as session:
-        assert session.bind is db.engine
+    assert disposed_engines == [db_helper.engine]
+    async with db_helper.factory_session() as session:
+        assert session.bind is db_helper.engine
 
 
 @pytest.mark.parametrize("startup_directory", [".", "src"])
@@ -129,7 +129,7 @@ def test_app_loads_database_url_from_local_env_file(
 async def test_session_is_shared_and_closed_per_request(
     app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from parcel_routing.db import SessionDep
+    from parcel_routing.dependencies import SessionDep
 
     app_with_sessions = FastAPI(lifespan=app.router.lifespan_context)
     seen_sessions: list[tuple[AsyncSession, AsyncSession]] = []
@@ -166,7 +166,7 @@ async def test_session_is_shared_and_closed_per_request(
 
 
 async def test_request_session_can_query_postgis(app: FastAPI) -> None:
-    from parcel_routing.db import SessionDep
+    from parcel_routing.dependencies import SessionDep
 
     if not os.getenv("TEST_DATABASE_URL"):
         pytest.skip("set TEST_DATABASE_URL to run the live PostGIS check")

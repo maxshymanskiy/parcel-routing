@@ -11,13 +11,13 @@ from parcel_routing.delengine.store import import_snapshot
 
 
 async def save_snapshot(snapshot: Snapshot) -> int:
-    from parcel_routing.db import db
+    from parcel_routing.db_helper import db_helper
 
     try:
-        async with db.factory_session.begin() as session:
+        async with db_helper.factory_session.begin() as session:
             return await import_snapshot(session, snapshot)
     finally:
-        await db.engine.dispose()
+        await db_helper.engine.dispose()
 
 
 def main(argv: list[str] | None = None) -> None:

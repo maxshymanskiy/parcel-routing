@@ -1,7 +1,5 @@
 from collections.abc import AsyncIterator
-from typing import Annotated
 
-from fastapi import Depends
 from pydantic import PostgresDsn
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -13,9 +11,16 @@ from sqlalchemy.ext.asyncio import (
 from parcel_routing.config import settings
 
 
-class DB:
-    def __init__(self, url: PostgresDsn, echo: bool = False) -> None:
-        self.engine: AsyncEngine = create_async_engine(str(url), echo=echo)
+class DatabaseHelper:
+    def __init__(
+        self,
+        url: PostgresDsn,
+        echo: bool = False,
+    ) -> None:
+        self.engine: AsyncEngine = create_async_engine(
+            url=str(url),
+            echo=echo,
+        )
         self.factory_session = async_sessionmaker(
             bind=self.engine,
             autoflush=False,
@@ -27,5 +32,7 @@ class DB:
             yield session
 
 
-db = DB(url=settings.db.url, echo=settings.db.echo)
-SessionDep = Annotated[AsyncSession, Depends(db.get_session)]
+db_helper = DatabaseHelper(
+    url=settings.db.url,
+    echo=settings.db.echo,
+)
