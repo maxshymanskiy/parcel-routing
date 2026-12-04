@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Кабінет магазину · Parcel Routing</title>
+  <link rel="stylesheet" href="/assets/browser.css">
+  <script src="/assets/cabinet.js" defer></script>
+</head>
+<body class="cabinet-page">
+  <header class="cabinet-header">
+    <div class="page-shell header-content">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">PR</span> Parcel Routing</div>
+      <button id="logout" type="button" class="secondary" hidden>Вийти</button>
+    </div>
+  </header>
+  <main class="page-shell cabinet-main">
+    <p id="cabinet-feedback" class="notice" role="status">Перевіряємо сеанс…</p>
+    <section id="login-panel" class="login-card" aria-labelledby="login-title" hidden>
+      <h1 id="login-title">Кабінет магазину</h1>
+      <form id="login-form" class="form-stack" method="post">
+        <label for="username">Логін
+          <input id="username" name="username" autocomplete="username" required>
+        </label>
+        <label for="password">Пароль
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit">Увійти</button>
+      </form>
+    </section>
+    <section id="queue-panel" aria-labelledby="queue-title" hidden>
+      <div class="section-header">
+        <div>
+          <p class="section-label">Замовлення</p>
+          <h1 id="queue-title">Нові</h1>
+        </div>
+        <button id="refresh-orders" class="secondary" type="button">Оновити список</button>
+      </div>
+      <div class="table-shell" id="orders-table" hidden>
+        <table>
+          <thead><tr><th scope="col">Замовлення</th><th scope="col">Пункт отримання</th><th scope="col">Платник доставки</th><th scope="col">Дозвіл на заміну</th></tr></thead>
+          <tbody id="orders"></tbody>
+        </table>
+      </div>
+      <button id="more-orders" class="secondary" type="button" hidden>Показати ще</button>
+    </section>
+  </main>
+</body>
+</html>

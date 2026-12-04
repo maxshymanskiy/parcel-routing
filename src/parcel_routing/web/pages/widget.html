@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Пункт отримання · Parcel Routing</title>
+  <link rel="stylesheet" href="/assets/browser.css">
+  <script src="/assets/widget.js" defer></script>
+</head>
+<body class="widget-page">
+  <main id="pickup-widget" data-shop="$shop_id" data-city="$city_katottg" data-origin="$shop_origin">
+    <h1>Пункт отримання</h1>
+    <form id="point-search" class="widget-filters" role="search">
+      <label for="query">Номер або адреса
+        <input id="query" type="search" placeholder="Наприклад, Буковинська" maxlength="100">
+      </label>
+      <div class="filter-row">
+        <label for="carrier">Перевізник
+          <select id="carrier">
+            <option value="">Усі перевізники</option>
+            <option value="novaposhta">Нова пошта</option>
+            <option value="meest">Meest</option>
+            <option value="ukrposhta">Укрпошта</option>
+          </select>
+        </label>
+        <label for="point-type">Тип пункту
+          <select id="point-type">
+            <option value="">Усі типи</option>
+            <option value="branch">Відділення</option>
+            <option value="locker">Поштомат</option>
+          </select>
+        </label>
+      </div>
+      <button type="submit" class="secondary">Знайти пункти</button>
+    </form>
+    <p id="point-status" class="notice" role="status"></p>
+    <ul id="point-list" class="point-list" aria-label="Доступні пункти"></ul>
+    <button id="more-points" class="secondary" type="button" hidden>Показати ще</button>
+  </main>
+</body>
+</html>

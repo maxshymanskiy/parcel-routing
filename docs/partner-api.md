@@ -45,8 +45,10 @@ and point. A disabled or unknown shop, or an inactive or unknown point, returns
 `404 Not Found` with `detail: "DELIVERY_SELECTION_UNAVAILABLE"`. No order or
 contact fields are accepted by this endpoint.
 
-The widget is planned to send this message via `postMessage` to the shop's
-registered origin:
+Embed `/widget?shop_id=<shop-uuid>&city_katottg=<code>` in an iframe. The
+service requires an enabled shop with an origin registered in
+`APP_CONFIG__WIDGET_ORIGINS`. The widget sends this message via `postMessage`
+to that exact origin:
 
 ```json
 {"type":"delivery.selected","delivery_id":"demo-selection-17"}
