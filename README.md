@@ -32,7 +32,7 @@ curl --fail http://127.0.0.1:8000/health
 
 Compose provides PostGIS at `127.0.0.1:55432` by default. Running Uvicorn in WSL gives the API and tests the same Python environment and enables local reload.
 
-The app requires `APP_CONFIG__DB__URL` in `.env` or the process environment. Set `APP_CONFIG__DB__ECHO=true` to log SQL during development. Compose reads the `POSTGRES_*` variables from the same `.env`. If you change the database name, credentials, or host port, update the connection URL to match.
+The app requires `APP_CONFIG__DB__URL` in `.env` or the process environment. Use a `postgresql+psycopg://` URL for the bundled async driver. Settings validate the URL with Pydantic's `PostgresDsn`. Set `APP_CONFIG__DB__ECHO=true` to log SQL during development. Compose reads the `POSTGRES_*` variables from the same `.env`. If you change the database name, credentials, or host port, update the connection URL to match.
 
 Keep `.env` in the repository root. When Uvicorn starts from `src/`, settings fall back to the parent directory if the working directory has no `.env`.
 
@@ -40,7 +40,7 @@ Each Git worktree needs its own `.env`. From the review worktree root, run `cp .
 
 Stop the containers with `docker compose down`.
 
-Database-backed FastAPI routes declare `session: SessionDep`. `DatabaseHelper` manages the engine and opens and closes one session per request. Write operations set their own transaction boundaries. The application opens the engine at startup, and the DelEngine importer uses a separate helper for its transaction. Alembic reads its settings when it runs a migration command.
+Database-backed FastAPI routes declare `session: SessionDep`. `DB` creates the engine and its session factory together. The dependency opens and closes one session per request, and write operations set their own transaction boundaries. The API and DelEngine importer each initialize their settings once per process and dispose of their engine when finished. Alembic uses the same settings and its own migration engine.
 
 ## Database migrations
 

@@ -1,9 +1,9 @@
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, Field, PostgresDsn
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class DatabaseSettings(BaseModel):
-    url: SecretStr
+    url: PostgresDsn = Field(repr=False)
     echo: bool = False
 
 
@@ -15,5 +15,9 @@ class Settings(BaseSettings):
         env_prefix="APP_CONFIG__",
         env_nested_delimiter="__",
         extra="ignore",
+        hide_input_in_errors=True,
     )
     db: DatabaseSettings
+
+
+settings = Settings()
