@@ -107,3 +107,18 @@ class PickupPoint(Base):
     max_width_mm: Mapped[int | None]
     max_height_mm: Mapped[int | None]
     snapshot_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ShopOrder(Base):
+    __tablename__ = "shop_order"
+    __table_args__ = (
+        UniqueConstraint("delivery_id", name="uq_shop_order_delivery_id"),
+        CheckConstraint("state = 'draft'", name="ck_shop_order_state"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    shop_id: Mapped[UUID] = mapped_column(ForeignKey("shop.id"))
+    delivery_id: Mapped[UUID] = mapped_column(default=uuid4)
+    initial_pickup_point_id: Mapped[UUID] = mapped_column(ForeignKey("pickup_point.id"))
+    draft_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    state: Mapped[str] = mapped_column(Text, server_default="draft")

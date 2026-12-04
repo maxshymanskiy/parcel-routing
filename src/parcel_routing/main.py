@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from parcel_routing.db_helper import db_helper
+from parcel_routing.delivery_drafts.router import router as delivery_drafts_router
 from parcel_routing.pickup_points.router import router as pickup_points_router
 
 
@@ -17,6 +18,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(lifespan=lifespan)
 app.include_router(pickup_points_router)
+app.include_router(delivery_drafts_router)
 
 
 @app.get("/health")

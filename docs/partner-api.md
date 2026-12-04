@@ -1,8 +1,8 @@
 # Partner API contract 1.0
 
-The pickup-point list is available for the widget (F04). The Python payload
-schemas also cover delivery selection, order submission, and cancellation
-(F04, F06, F29, F34). The draft and order operations described below are planned.
+The pickup-point list and delivery draft creation are available for the widget
+(F04). The Python payload schemas also cover order submission and cancellation
+(F06, F29, F34). The order operations below are planned.
 
 ## List pickup points
 
@@ -31,9 +31,22 @@ the chosen point. The delivery draft continues to use a separate `delivery_id`.
 
 ## Delivery selection in the browser
 
-Embed the delivery widget with the shop's public identifier. When the buyer
-selects a pickup point, the widget creates a delivery draft and sends this
-message via `postMessage` to the shop's registered origin:
+Embed the delivery widget with the shop's public UUID. When the buyer selects
+an active point from the catalog, the widget calls
+`POST /api/v1/delivery-selections` with the shop and point UUIDs:
+
+```json
+{"shop_id":"b613fdb3-60ae-45a6-80ec-c4ef60fd9037","pickup_point_id":"92f64995-c2dd-45fa-b928-d36e5f62b9c8"}
+```
+
+The API returns `201 Created` with an opaque `delivery_id` and an `expires_at`
+timestamp 30 minutes after creation. The UUID identifies a draft for this shop
+and point. A disabled or unknown shop, or an inactive or unknown point, returns
+`404 Not Found` with `detail: "DELIVERY_SELECTION_UNAVAILABLE"`. No order or
+contact fields are accepted by this endpoint.
+
+The widget is planned to send this message via `postMessage` to the shop's
+registered origin:
 
 ```json
 {"type":"delivery.selected","delivery_id":"demo-selection-17"}
