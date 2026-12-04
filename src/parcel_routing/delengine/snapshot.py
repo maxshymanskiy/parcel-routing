@@ -1,9 +1,8 @@
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal
 from uuid import UUID
 
-type PointType = Literal["branch", "locker"]
+from parcel_routing.pickup_points import PointType
 
 
 class SnapshotError(ValueError):
