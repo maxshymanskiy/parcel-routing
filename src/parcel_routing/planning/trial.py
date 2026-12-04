@@ -96,6 +96,8 @@ def preview_order(
     handover_costs: Mapping[str, int],
     strategy: Strategy,
     quote_issues: Mapping[UUID, tuple[PlanningIssue, ...]],
+    *,
+    revalidate: bool = False,
 ) -> TrialResult:
     def comparison_quotes(option: OrderOption) -> dict[str, Quote | None]:
         result = {str(parcel.id): None for parcel in order.parcels}
@@ -136,7 +138,7 @@ def preview_order(
             issues=(PlanningIssue(code="NO_ALLOWED_ASSIGNMENT"),),
         )
     current_result = result(current)
-    if not allow_preview(order):
+    if not allow_preview(order, revalidate=revalidate):
         return TrialResult(
             order_id=order.id,
             current=current_result,
@@ -144,16 +146,18 @@ def preview_order(
         )
 
     origin = points.get(order.initial_point_id)
+    issues = []
+    known_point_ids = {order.initial_point_id}
     if origin is None or origin.distance_m is None:
-        return TrialResult(
-            order_id=order.id,
-            current=current_result,
-            issues=(
-                PlanningIssue(
-                    code="MISSING_COORDINATES", point_id=order.initial_point_id
-                ),
-            ),
+        issues.append(
+            PlanningIssue(code="MISSING_COORDINATES", point_id=order.initial_point_id)
         )
+        if not revalidate:
+            return TrialResult(
+                order_id=order.id, current=current_result, issues=tuple(issues)
+            )
+        known_point_ids.update(order.allowed_point_ids or ())
+        known_point_ids.update((order.required_point_by_parcel or {}).values())
     nearest: set[str] = set()
     previous_points: dict[str, list[PointQuotes]] = {}
     single_options = (
@@ -162,11 +166,12 @@ def preview_order(
         and len({assignment.point_id for assignment in current.assignments}) == 1
         else []
     )
-    single_options.extend(
-        options_for_points(list(quotes[origin.id].values()), order.payer)
-    )
+    for point_id in sorted(known_point_ids):
+        if point_id in quotes:
+            single_options.extend(
+                options_for_points(list(quotes[point_id].values()), order.payer)
+            )
     split_options = []
-    issues = []
     for point in sorted(
         points.values(),
         key=lambda item: (
@@ -176,7 +181,7 @@ def preview_order(
         ),
     ):
         if (
-            point.id == origin.id
+            point.id == order.initial_point_id
             or point.distance_m is None
             or point.distance_m > EXTENDED_RADIUS_M
         ):
@@ -189,7 +194,7 @@ def preview_order(
                 single_options.extend(point_options)
             else:
                 issues.extend(quote_issues[point.id])
-        if len(order.parcels) > 1 and any(point_quotes.values()):
+        if origin is not None and len(order.parcels) > 1 and any(point_quotes.values()):
             visited = previous_points.setdefault(point.carrier_code, [])
             split_options.extend(
                 _split_options(order, quotes[origin.id], point_quotes, visited)
@@ -236,14 +241,13 @@ def preview_order(
     )
 
 
-def allow_preview(order: OrderInput) -> bool:
-    return bool(
-        order.allow_alternatives
-        and not order.locked_assignments
-        and order.required_point_by_parcel is None
-        and (
-            order.allowed_point_ids is None
-            or len(order.allowed_point_ids) != 1
-            or order.allowed_point_ids == (order.initial_point_id,)
-        )
+def allow_preview(order: OrderInput, *, revalidate: bool = False) -> bool:
+    if not order.allow_alternatives or order.locked_assignments:
+        return False
+    if revalidate:
+        return True
+    return order.required_point_by_parcel is None and (
+        order.allowed_point_ids is None
+        or len(order.allowed_point_ids) != 1
+        or order.allowed_point_ids == (order.initial_point_id,)
     )

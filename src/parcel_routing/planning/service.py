@@ -89,14 +89,11 @@ async def _prepare_order(
 
     required_points = order.required_point_by_parcel
     allowed_points = order.allowed_point_ids
+    stale_split = required_points is not None and any(
+        parcel.id not in required_points for parcel in order.parcels
+    )
     if required_points is not None:
-        if any(parcel.id not in required_points for parcel in order.parcels):
-            return PreparedOrder(
-                {}, {}, {}, (), None, (PlanningIssue(code="DECISION_REQUIRES_REVIEW"),)
-            )
-        allowed_points = tuple(
-            dict.fromkeys(required_points[parcel.id] for parcel in order.parcels)
-        )
+        allowed_points = tuple(dict.fromkeys(required_points.values()))
     if allowed_points is None:
         allowed_points = (order.initial_point_id,)
 
@@ -104,7 +101,9 @@ async def _prepare_order(
         session,
         origin_id=order.initial_point_id,
         requested_ids=set(allowed_points),
-        nearby_for=order.parcels if trial and allow_preview(order) else (),
+        nearby_for=order.parcels
+        if trial and allow_preview(order, revalidate=order.decision_needs_revalidation)
+        else (),
     )
     quotes: dict[UUID, PointQuotes] = {}
     quote_issues: dict[UUID, tuple[PlanningIssue, ...]] = {}
@@ -126,7 +125,7 @@ async def _prepare_order(
     if required_points is not None:
         routes = [
             tuple(
-                quotes.get(required_points[parcel.id], {}).get(parcel.id, ())
+                quotes.get(required_points.get(parcel.id), {}).get(parcel.id, ())
                 for parcel in order.parcels
             )
         ]
@@ -185,6 +184,8 @@ async def _prepare_order(
             PlanningIssue(
                 code="DECISION_REQUIRES_REVIEW"
                 if candidates
+                or order.decision_needs_revalidation
+                or stale_split
                 or (
                     order.approved_days is not None
                     and any(all(route) for route in routes)
@@ -298,6 +299,8 @@ async def calculate_plan(
             handover_costs,
             strategy,
             trial_prepared.quote_issues,
+            revalidate=selected_order.decision_needs_revalidation
+            and not trial_prepared.options,
         )
     coverage = [
         PlanningIssue(code="NO_TARIFF_DATA", carrier_code=carrier)

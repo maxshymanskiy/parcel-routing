@@ -67,6 +67,7 @@ class OrderInput(PlanningModel):
     required_point_by_parcel: dict[UUID, UUID] | None = None
     approved_customer_kop: int | None = None
     approved_days: int | None = None
+    decision_needs_revalidation: bool = False
     locked_assignments: tuple[Assignment, ...] = ()
 
 
