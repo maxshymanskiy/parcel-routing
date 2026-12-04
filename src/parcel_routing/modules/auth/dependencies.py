@@ -2,15 +2,20 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import HTTPAuthorizationCredentials
 from fastapi_users import BaseUserManager, FastAPIUsers, UUIDIDMixin
-from fastapi_users.authentication import AuthenticationBackend, CookieTransport
+from fastapi_users.authentication import AuthenticationBackend
 from fastapi_users.authentication.strategy.db import DatabaseStrategy
 from fastapi_users_db_sqlalchemy import SQLAlchemyUserDatabase
 from fastapi_users_db_sqlalchemy.access_token import SQLAlchemyAccessTokenDatabase
 
 from parcel_routing.core.config import settings
-from parcel_routing.core.security import hash_shop_key
+from parcel_routing.core.security import (
+    hash_shop_key,
+    partner_bearer,
+    password_helper,
+    session_cookie,
+)
 from parcel_routing.dependencies import SessionDep
 
 from .exceptions import UnknownShopKey
@@ -20,8 +25,6 @@ from .service import AuthService
 
 SESSION_LIFETIME_SECONDS = 24 * 60 * 60
 SESSION_COOKIE_NAME = "parcel_routing_cabinet"
-
-bearer = HTTPBearer(auto_error=False)
 
 
 class StaffUserDatabase(SQLAlchemyUserDatabase[StaffAccount, UUID]):
@@ -41,7 +44,9 @@ class StaffUserManager(UUIDIDMixin, BaseUserManager[StaffAccount, UUID]):
 
 
 def get_staff_user_manager(session: SessionDep) -> StaffUserManager:
-    return StaffUserManager(StaffUserDatabase(session, StaffAccount))
+    return StaffUserManager(
+        StaffUserDatabase(session, StaffAccount), password_helper=password_helper
+    )
 
 
 def get_database_strategy(
@@ -62,11 +67,11 @@ AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 
 cabinet_backend = AuthenticationBackend(
     name="cabinet-cookie",
-    transport=CookieTransport(
-        cookie_name=SESSION_COOKIE_NAME,
-        cookie_max_age=SESSION_LIFETIME_SECONDS,
-        cookie_path="/api/v1/cabinet",
-        cookie_secure=settings.cabinet_cookie_secure,
+    transport=session_cookie(
+        name=SESSION_COOKIE_NAME,
+        lifetime=SESSION_LIFETIME_SECONDS,
+        path="/api/v1/cabinet",
+        secure=settings.cabinet_cookie_secure,
     ),
     get_strategy=get_database_strategy,
 )
@@ -84,7 +89,9 @@ CabinetShopDep = Annotated[UUID, Depends(get_cabinet_shop)]
 
 
 def get_shop_key_hash(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(partner_bearer)
+    ],
 ) -> str:
     if credentials is None:
         raise UnknownShopKey

@@ -7,12 +7,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID, uuid5
 
-from fastapi_users.password import PasswordHelper
 from geoalchemy2 import WKTElement
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from parcel_routing.core.security import hash_shop_key
+from parcel_routing.core.security import hash_shop_key, password_helper
 from parcel_routing.models import Carrier, PickupPoint, Shop, ShopMember, StaffAccount
 
 DEMO_SHOP_ID = UUID("2d4edf96-19ea-4ef1-88a2-9b747ca4b273")
@@ -61,7 +60,6 @@ class SeedConflict(Exception):
 async def _seed_manager(
     session: AsyncSession, shop_id: UUID, login: str, password: str
 ) -> None:
-    password_helper = PasswordHelper()
     account = await session.scalar(
         select(StaffAccount).where(StaffAccount.login == login)
     )
