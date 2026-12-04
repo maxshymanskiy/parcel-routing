@@ -1,0 +1,143 @@
+# Parcel Routing MVP walkthrough
+
+## Local demo prerequisites
+
+Use a separate PostgreSQL/PostGIS database and synthetic data. The three points
+below have fictional addresses, limits, and coordinates. The simulator issues
+training numbers and has no connection to carrier accounts.
+
+From the repository in WSL, start an isolated database:
+
+~~~bash
+docker run --rm -d --name parcel-routing-mvp-demo \
+  -p 127.0.0.1:55433:5432 \
+  -e POSTGRES_USER=mvp_demo -e POSTGRES_PASSWORD=mvp-demo-local \
+  -e POSTGRES_DB=mvp_demo postgis/postgis:17-3.5
+~~~
+
+Set the following environment values in the application terminals. All example
+credentials are local fixtures. Generate the contact encryption key once and
+reuse it for the duration of the demonstration.
+
+~~~bash
+export APP_CONFIG__DB__URL=postgresql+psycopg://mvp_demo:mvp-demo-local@127.0.0.1:55433/mvp_demo
+export APP_CONFIG__ORDER_SECRET_KEY="$(uv run --locked python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+export APP_CONFIG__CABINET_COOKIE_SECURE=false
+export APP_CONFIG__WIDGET_ORIGINS='{"2d4edf96-19ea-4ef1-88a2-9b747ca4b273":"http://127.0.0.1:8001"}'
+export DEMO_STORE__SHOP_ID=2d4edf96-19ea-4ef1-88a2-9b747ca4b273
+export DEMO_STORE__SHOP_KEY=synthetic-partner-key
+export DEMO_STORE__DELIVERY_PAYER=STORE
+export DEMO_STORE__PARCEL_ROUTING_ORIGIN=http://127.0.0.1:8000
+export PARCEL_ROUTING_DEMO_MANAGER_PASSWORD=local-demo-manager-password
+export CARRIER_SIMULATOR__DATABASE_PATH=/tmp/parcel-routing-mvp-demo-simulator.sqlite
+export CARRIER_SIMULATOR__SHOP_KEYS='{"2d4edf96-19ea-4ef1-88a2-9b747ca4b273":"synthetic-carrier-key"}'
+export CARRIER_SIMULATOR__UKRPOSHTA_BEARER=synthetic-ukrposhta-bearer
+export SHIPMENT_SANDBOX__URL=http://127.0.0.1:8002
+export SHIPMENT_SANDBOX__SHOP_KEYS="$CARRIER_SIMULATOR__SHOP_KEYS"
+export SHIPMENT_SANDBOX__UKRPOSHTA_BEARER="$CARRIER_SIMULATOR__UKRPOSHTA_BEARER"
+~~~
+
+Apply the migrations and seed the demo. Seeding may be repeated with the same
+configuration and refuses conflicting existing shops or accounts.
+
+~~~bash
+uv run --locked alembic upgrade head
+uv run --locked python -m parcel_routing.demo_seed --synthetic
+~~~
+
+Start each app in its own terminal. Then open the [storefront][store],
+[widget demo][widget], or [cabinet][cabinet].
+
+~~~bash
+uv run --locked uvicorn parcel_routing.main:app --host 127.0.0.1 --port 8000
+uv run --locked uvicorn parcel_routing.demo_store.main:app --host 127.0.0.1 --port 8001
+uv run --locked uvicorn parcel_routing.carrier_simulator.main:app --host 127.0.0.1 --port 8002
+~~~
+
+[store]: http://127.0.0.1:8001/
+[widget]: http://127.0.0.1:8001/demo
+[cabinet]: http://127.0.0.1:8000/cabinet
+
+## Buyer and store checkout
+
+**Preconditions.** The store and Parcel Routing run on separate origins. The
+store's configured payer is STORE. The catalog contains the three fixture
+points below. Use a made-up contact name and phone such as "Олена Демо" and
++380000000001.
+
+| Purchase | Initial point | Allow alternatives | Prepared boxes later |
+| --- | --- | --- | --- |
+| First | А · Нова пошта №44 | Yes | 1.2 kg and 1.5 kg, both 20 × 15 × 10 cm |
+| Second | Б · Meest №82 | No | 7 kg, 40 × 25 × 20 cm |
+| Third | В · Укрпошта №33027 | No | 1.1 kg, 20 × 15 × 10 cm |
+
+1. Open the public widget demo and select a point. Expect to see the selection
+   without creating a purchase in the cabinet (F28).
+2. On the storefront, add a book. Enter the sample contact and verify that the
+   submit button stays disabled until a point is selected (F04).
+3. Select point А, enable alternative proposals, and submit. The page says the
+   store pays for delivery. Record the visible order number. Reload and check
+   that the receipt is still shown (F05, F06).
+4. Repeat checkout for points Б and В. Leave the alternative checkbox cleared.
+   Each submission creates a distinct purchase. Leave all three orders active
+   for the manager scenario.
+5. Open the cabinet, sign in as demo-manager, and open «Інтеграція» to find the
+   widget and the server documentation. In «Замовлення» → «Нові», match the
+   three storefront order numbers and points. All three are paid by the shop.
+   Open the first order's contact and check that it matches checkout (F01,
+   F06, F29, F32).
+6. For a separate cancellation check, create a fourth purchase. Cancel it from
+   the storefront and refresh «Нові». Only the three active purchases remain.
+   A cancellation replay is expected to preserve the cancellation (F34).
+
+**Verification status.** The local demo seed was tested independently.
+Browser verification for this walkthrough is pending.
+
+## Manager preparation and planning
+
+**Preconditions.** Complete the three active checkouts above. Stay signed in as
+the demo shop manager. The learning tariff fixture uses 30 UAH for handover to
+А, 0 UAH to Б, and 20 UAH to В. The synthetic distance from А to Б is 743 m,
+which exercises the 1 km fallback for Meest.
+
+1. For each order in «Нові», choose «Взяти в підготовку», add the boxes from the
+   table, and save the measurements. Reload, open «Підготовка», and verify the
+   saved weights and dimensions (F07).
+2. In «Партії», create a batch and select all three orders. The batch contains
+   three whole orders and four boxes. Refresh and verify the membership. A
+   separate repacking check can return an order to «Підготовка» from the batch,
+   save the changed boxes, and add it back as a whole (F10, F24).
+3. Calculate with «Найдешевше». The current plan costs the shop 300 UAH. Review
+   the trial for the first order. Moving both of its boxes to Б costs the shop
+   280 UAH for the whole batch. The buyer still pays zero, and the two-day
+   delivery time does not change. Closing the trial leaves point А in the
+   current plan (F11, F12, F15–F22).
+4. Reopen the trial, record the customer's approval for Б, and calculate again.
+   Point Б is now used for both boxes of the first order, with a total shop cost
+   of 280 UAH. Save a plan version, reload the cabinet, and reopen the version.
+   It retains all four box measurements, tariffs, points and the total (F13,
+   F24–F26).
+5. Lock the routes of the first and third orders. Recalculate if prompted by a
+   changed revision. The locked routes stay fixed and the batch still contains
+   the second order (F23).
+6. Open the learning waybill preview and confirm registration for the first
+   and third orders. The preview shows two of three orders locked. Check that
+   Meest and Ukrposhta issue training numbers for the selected orders. The
+   second order remains without a waybill. Repeat the action and compare the
+   tracking numbers and statuses (F37).
+7. Confirm the handover of the first order's first box. The order remains in
+   «У партіях» with progress 1 of 2 and the recalculation uses only its second
+   box. Confirm the second handover. The order moves to «Відправлені» with 2 of 2.
+   Reload and confirm that the history and plan version remain readable (F40).
+8. Sign out and check that the cabinet displays the login form before opening
+   order or batch data again (F01).
+
+**Verification status.** API regressions passed for batch membership and
+revision conflicts, repacking, cross-shop access, cancellation, and handover.
+The full browser workflow and exact plan and waybill results are pending.
+
+Stop the three app processes and the named demo database container when done:
+
+~~~bash
+docker stop parcel-routing-mvp-demo
+~~~
