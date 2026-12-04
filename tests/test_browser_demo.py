@@ -67,7 +67,7 @@ def demo_app(monkeypatch: pytest.MonkeyPatch) -> FastAPI:
     monkeypatch.setenv("DEMO_STORE__SHOP_ID", DEMO_SHOP_ID)
     monkeypatch.setenv("DEMO_STORE__SHOP_KEY", "test-private-demo-key")
     monkeypatch.setenv("DEMO_STORE__PARCEL_ROUTING_ORIGIN", ROUTING_ORIGIN)
-    monkeypatch.setenv("DEMO_STORE__DELIVERY_PAYER", "CUSTOMER")
+    monkeypatch.delenv("DEMO_STORE__DELIVERY_PAYER", raising=False)
     from parcel_routing.demo_store.main import app
 
     return app
@@ -135,3 +135,4 @@ async def test_bookstore_embeds_widget_without_exposing_its_server_key_f29(
     assert forwarded_payers == ["CUSTOMER"]
     assert 'id="payer"' not in page.text
     assert "delivery_payer" not in script.text
+    assert "Доставку оплачує покупець." in page.text

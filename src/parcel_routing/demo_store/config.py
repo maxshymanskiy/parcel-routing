@@ -18,7 +18,7 @@ class DemoSettings(BaseSettings):
 
     shop_id: UUID
     shop_key: SecretStr = Field(min_length=1)
-    delivery_payer: DeliveryPayer
+    delivery_payer: DeliveryPayer = DeliveryPayer.CUSTOMER
     parcel_routing_origin: BrowserOrigin
     city_katottg: str = Field(
         default="UA56060470010041018", pattern=CITY_KATOTTG_PATTERN
