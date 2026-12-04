@@ -5,7 +5,13 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from uuid import UUID
 
-from .snapshot import CarrierSnapshot, PointSnapshot, PointType, Snapshot, SnapshotError
+from parcel_routing.pickup_points import (
+    ADAPTER_CODE_PATTERN,
+    CITY_KATOTTG_PATTERN,
+    PointType,
+)
+
+from .snapshot import CarrierSnapshot, PointSnapshot, Snapshot, SnapshotError
 
 _BUNDLE_KEYS = {
     "schema_version",
@@ -15,8 +21,8 @@ _BUNDLE_KEYS = {
     "carriers",
 }
 _CARRIER_KEYS = {"adapter_code", "company_id", "department_types", "pages"}
-_ADAPTER_CODE = re.compile(r"[a-z0-9]+(?:[-_][a-z0-9]+)*")
-_KATOTTG = re.compile(r"UA[0-9]{17}")
+_ADAPTER_CODE = re.compile(ADAPTER_CODE_PATTERN)
+_KATOTTG = re.compile(CITY_KATOTTG_PATTERN)
 _NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 _GRAM_IN_KG = Decimal("0.001")
 _MAX_WEIGHT_KG = Decimal("2147483.647")  # Catalog weight is a PostgreSQL integer.

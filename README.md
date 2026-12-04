@@ -7,6 +7,7 @@ Alembic manages the database schema. The initial revision enables PostGIS and cr
 The shared carrier and pickup point catalog stores external IDs as opaque text and keys each point by its source, carrier, and external ID. Locations use `geography(Point,4326)` in longitude, latitude order. Physical limits use grams and millimeters. Display numbers, addresses, coordinates, and limits may be absent. Each point records the source snapshot time.
 
 See [DelEngine catalog import](docs/delengine-import.md) for the offline snapshot format, import command, and verification steps.
+See the [pickup-point API](docs/partner-api.md#list-pickup-points) for browsing active points by city.
 
 ## Run in WSL
 

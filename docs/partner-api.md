@@ -1,8 +1,33 @@
 # Partner API contract 1.0
 
-The Python payload schemas cover delivery selection, order submission, and
-cancellation (F04, F06, F29, F34). The HTTP endpoints and runtime behavior below
-are planned.
+The pickup-point list is available for the widget (F04). The Python payload
+schemas also cover delivery selection, order submission, and cancellation
+(F04, F06, F29, F34). The draft and order operations described below are planned.
+
+## List pickup points
+
+Use `GET /api/v1/pickup-points?city_katottg=UA56060470010041018` to list active
+pickup points in Rivne. The list is public and takes these query parameters.
+
+| Parameter | Meaning |
+| --- | --- |
+| `city_katottg` | Required KATOTTG code in the form `UA` followed by 17 digits. |
+| `carrier_code` | Optional exact catalog code, such as `novaposhta`, `meest`, or `ukrposhta` for the Rivne snapshot. |
+| `point_type` | Optional filter, either `branch` or `locker`. |
+| `q` | Optional case-insensitive substring of the point number or address, up to 100 characters. |
+| `limit` | Page size from 1 to 100, with a default of 50. |
+| `offset` | Number of matching items to skip, with a default of 0. |
+
+The response has `items` and `next_offset`. Items are sorted by carrier code,
+point number as text, and ID. Each item includes its catalog UUID as `id`,
+`carrier_code`, `point_type`, `number`, `address`, `latitude`, and `longitude`.
+The number, address, and coordinates can be null. An active point with missing
+coordinates remains selectable from the list.
+
+For additional pages, send `next_offset` as `offset` with the same filters. A
+null `next_offset` marks the last page. A city or filter without matches returns
+`{"items":[],"next_offset":null}`. The widget uses the catalog UUID to identify
+the chosen point. The delivery draft continues to use a separate `delivery_id`.
 
 ## Delivery selection in the browser
 
