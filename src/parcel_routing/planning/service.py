@@ -45,6 +45,7 @@ class PreparedOrder:
     baseline: OrderOption | None
     issues: tuple[PlanningIssue, ...]
     offers: tuple[Assignment, ...] = ()
+    revalidation_needed: bool = False
 
 
 async def _prepare_order(
@@ -92,6 +93,7 @@ async def _prepare_order(
     stale_split = required_points is not None and any(
         parcel.id not in required_points for parcel in order.parcels
     )
+    changed_decision = order.decision_needs_revalidation or stale_split
     if required_points is not None:
         allowed_points = tuple(dict.fromkeys(required_points.values()))
     if allowed_points is None:
@@ -102,7 +104,7 @@ async def _prepare_order(
         origin_id=order.initial_point_id,
         requested_ids=set(allowed_points),
         nearby_for=order.parcels
-        if trial and allow_preview(order, revalidate=order.decision_needs_revalidation)
+        if trial and allow_preview(order, revalidate=changed_decision)
         else (),
     )
     quotes: dict[UUID, PointQuotes] = {}
@@ -184,8 +186,7 @@ async def _prepare_order(
             PlanningIssue(
                 code="DECISION_REQUIRES_REVIEW"
                 if candidates
-                or order.decision_needs_revalidation
-                or stale_split
+                or changed_decision
                 or (
                     order.approved_days is not None
                     and any(all(route) for route in routes)
@@ -198,7 +199,14 @@ async def _prepare_order(
     ):
         issues.append(PlanningIssue(code="NO_COMPARABLE_TIME"))
     return PreparedOrder(
-        points, quotes, quote_issues, options, baseline, tuple(issues), tuple(offers)
+        points,
+        quotes,
+        quote_issues,
+        options,
+        baseline,
+        tuple(issues),
+        tuple(offers),
+        changed_decision and not options,
     )
 
 
@@ -299,8 +307,7 @@ async def calculate_plan(
             handover_costs,
             strategy,
             trial_prepared.quote_issues,
-            revalidate=selected_order.decision_needs_revalidation
-            and not trial_prepared.options,
+            revalidate=trial_prepared.revalidation_needed,
         )
     coverage = [
         PlanningIssue(code="NO_TARIFF_DATA", carrier_code=carrier)
