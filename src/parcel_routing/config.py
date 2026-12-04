@@ -1,3 +1,4 @@
+from typing import Annotated
 from uuid import UUID
 
 from pydantic import BaseModel, Field, PostgresDsn, SecretStr
@@ -24,6 +25,9 @@ class Settings(BaseSettings):
     db: DatabaseSettings
     order_secret_key: SecretStr | None = None
     cabinet_cookie_secure: bool = True
+    shop_handover_kop: dict[UUID, dict[str, Annotated[int, Field(ge=0)]]] = Field(
+        default_factory=dict
+    )
     widget_origins: dict[UUID, BrowserOrigin] = Field(default_factory=dict)
 
 

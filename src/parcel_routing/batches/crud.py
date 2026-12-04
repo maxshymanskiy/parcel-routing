@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from parcel_routing.batch_planning.models import RouteLock
 from parcel_routing.models import Batch, Parcel, PickupPoint, Shop, ShopOrder
 
 from .schemas import (
@@ -40,6 +41,10 @@ class OrderNotReady(Exception):
 
 class OrderAlreadyInBatch(Exception):
     """An order cannot belong to a second batch."""
+
+
+class OrderRouteLocked(Exception):
+    """Release the route before returning an order to preparation."""
 
 
 class OrderAlreadyHandedOver(Exception):
@@ -268,6 +273,12 @@ async def detach_order(
         .limit(1)
     ):
         raise OrderAlreadyHandedOver
+    if not cancelled and await session.scalar(
+        select(RouteLock.id).where(
+            RouteLock.order_id == order.id, RouteLock.released_at.is_(None)
+        )
+    ):
+        raise OrderRouteLocked
     order.current_batch_id = None
     batch.revision += 1
     return batch

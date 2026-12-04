@@ -35,6 +35,9 @@ class OrderDataProtection:
     def encrypt_contact(self, contact: OrderContact) -> bytes:
         return self._contacts.encrypt(contact.model_dump_json().encode())
 
+    def decrypt_contact(self, ciphertext: bytes) -> OrderContact:
+        return OrderContact.model_validate_json(self._contacts.decrypt(ciphertext))
+
     def fingerprint(self, shop_id: UUID, order: OrderSubmission) -> bytes:
         original = json.dumps(
             [

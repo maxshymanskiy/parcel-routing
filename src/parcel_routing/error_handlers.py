@@ -1,6 +1,12 @@
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
+from parcel_routing.batch_planning.exceptions import (
+    CoverageAcknowledgementRequired,
+    IncompletePlan,
+    PlanningConflict,
+    PlanVersionNotFound,
+)
 from parcel_routing.batches.crud import (
     BatchClosed,
     BatchNotFound,
@@ -9,6 +15,7 @@ from parcel_routing.batches.crud import (
     OrderAlreadyHandedOver,
     OrderAlreadyInBatch,
     OrderNotReady,
+    OrderRouteLocked,
 )
 from parcel_routing.cabinet.crud import (
     InvalidCurrentParcel,
@@ -27,6 +34,14 @@ from parcel_routing.partner_api.crud import (
 )
 
 ERROR_RESPONSES = {
+    OrderRouteLocked: (status.HTTP_409_CONFLICT, "ORDER_LOCKED"),
+    PlanningConflict: (status.HTTP_409_CONFLICT, "PLAN_CONFLICT"),
+    IncompletePlan: (status.HTTP_409_CONFLICT, "INCOMPLETE_PLAN"),
+    CoverageAcknowledgementRequired: (
+        status.HTTP_409_CONFLICT,
+        "COVERAGE_ACKNOWLEDGEMENT_REQUIRED",
+    ),
+    PlanVersionNotFound: (status.HTTP_404_NOT_FOUND, "PLAN_VERSION_NOT_FOUND"),
     BatchNotFound: (status.HTTP_404_NOT_FOUND, "BATCH_NOT_FOUND"),
     BatchOrderNotFound: (status.HTTP_404_NOT_FOUND, "BATCH_ORDER_NOT_FOUND"),
     BatchClosed: (status.HTTP_409_CONFLICT, "BATCH_CLOSED"),
