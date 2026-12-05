@@ -5,11 +5,12 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from parcel_routing.partner_api.schemas import OrderCancellation, OrderSubmission
+from parcel_routing.modules.orders.schemas import OrderCancellation, OrderSubmission
 from parcel_routing.web.pages import ASSETS, render_page
 
 from .config import settings
 from .dependencies import PartnerClientDep
+from .schemas import CheckoutOrder
 
 app = FastAPI(title="Demo bookstore", docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/assets", StaticFiles(directory=ASSETS), name="assets")
@@ -29,13 +30,36 @@ async def storefront() -> HTMLResponse:
         {"shop_id": str(settings.shop_id), "city_katottg": settings.city_katottg}
     )
     return render_page(
-        "store.html", widget_origin=origin, widget_url=f"{origin}/widget?{query}"
+        "store.html",
+        widget_origin=origin,
+        widget_url=f"{origin}/widget?{query}",
+        payer_label=(
+            "Доставку оплачує магазин."
+            if settings.delivery_payer == "STORE"
+            else "Доставку оплачує покупець."
+        ),
+    )
+
+
+@app.get("/demo", response_class=HTMLResponse)
+async def widget_demo() -> HTMLResponse:
+    origin = str(settings.parcel_routing_origin).rstrip("/")
+    query = urlencode(
+        {"shop_id": str(settings.shop_id), "city_katottg": settings.city_katottg}
+    )
+    return render_page(
+        "widget-demo.html", widget_origin=origin, widget_url=f"{origin}/widget?{query}"
     )
 
 
 @app.post("/checkout")
-async def checkout(order: OrderSubmission, client: PartnerClientDep) -> JSONResponse:
-    response = await client.post("/api/v1/orders", json=order.model_dump(mode="json"))
+async def checkout(order: CheckoutOrder, client: PartnerClientDep) -> JSONResponse:
+    submission = OrderSubmission(
+        **order.model_dump(), delivery_payer=settings.delivery_payer
+    )
+    response = await client.post(
+        "/api/v1/orders", json=submission.model_dump(mode="json")
+    )
     return partner_receipt(response)
 
 

@@ -1,0 +1,145 @@
+from collections.abc import Sequence
+from uuid import UUID
+
+from sqlalchemy import RowMapping, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .models import Parcel, ShopOrder
+from .schemas import WorkQueue
+
+
+class OrderRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def queue_rows(
+        self, shop_id: UUID, *, limit: int, offset: int, state: WorkQueue
+    ) -> Sequence[RowMapping]:
+        query = (
+            select(
+                ShopOrder.id.label("order_id"),
+                ShopOrder.external_order_id,
+                ShopOrder.initial_pickup_point_id.label("pickup_point_id"),
+                ShopOrder.delivery_payer,
+                ShopOrder.allow_alternatives,
+            )
+            .where(
+                ShopOrder.shop_id == shop_id,
+                ShopOrder.initial_pickup_point_id.is_not(None),
+            )
+            .order_by(ShopOrder.external_order_id, ShopOrder.id)
+            .offset(offset)
+            .limit(limit + 1)
+        )
+        if state in ("batched", "sent"):
+            counts = (
+                select(
+                    Parcel.order_id,
+                    func.count().label("parcel_count"),
+                    func.count(Parcel.handed_over_at).label("handed_over_count"),
+                )
+                .where(Parcel.active)
+                .group_by(Parcel.order_id)
+                .subquery()
+            )
+            query = (
+                query.add_columns(
+                    ShopOrder.current_batch_id.label("batch_id"),
+                    counts.c.parcel_count,
+                    counts.c.handed_over_count,
+                )
+                .join(counts, ShopOrder.id == counts.c.order_id)
+                .where(
+                    ShopOrder.state == "preparing",
+                    ShopOrder.current_batch_id.is_not(None),
+                )
+            )
+            ready_count = counts.c.handed_over_count
+            total_count = counts.c.parcel_count
+            query = query.where(
+                ready_count == total_count
+                if state == "sent"
+                else ready_count < total_count
+            )
+            return (await self.session.execute(query)).mappings().all()
+
+        query = query.where(
+            ShopOrder.state == state, ShopOrder.current_batch_id.is_(None)
+        )
+        return (await self.session.execute(query)).mappings().all()
+
+    async def lock_work_order(
+        self, shop_id: UUID, order_id: UUID, *, read: bool = False
+    ) -> ShopOrder | None:
+        order = await self.session.scalar(
+            select(ShopOrder)
+            .where(
+                ShopOrder.id == order_id,
+                ShopOrder.shop_id == shop_id,
+                ShopOrder.state != "draft",
+            )
+            .with_for_update(read=read)
+        )
+        return order
+
+    async def current_parcels(self, order_id: UUID) -> list[Parcel]:
+        parcels = await self.session.scalars(
+            select(Parcel)
+            .where(Parcel.order_id == order_id, Parcel.active)
+            .order_by(Parcel.number)
+        )
+        return list(parcels)
+
+    async def lock_by_reference(
+        self, shop_id: UUID, external_order_id: str
+    ) -> ShopOrder | None:
+        return await self.session.scalar(
+            select(ShopOrder)
+            .where(
+                ShopOrder.shop_id == shop_id,
+                ShopOrder.external_order_id == external_order_id,
+            )
+            .with_for_update()
+        )
+
+    async def lock_live_draft(
+        self, shop_id: UUID, delivery_id: str
+    ) -> ShopOrder | None:
+        try:
+            identifier = UUID(delivery_id)
+        except ValueError:
+            return None
+        return await self.session.scalar(
+            select(ShopOrder)
+            .where(
+                ShopOrder.shop_id == shop_id,
+                ShopOrder.delivery_id == identifier,
+                ShopOrder.state == "draft",
+                ShopOrder.draft_expires_at > func.clock_timestamp(),
+            )
+            .with_for_update()
+        )
+
+    async def contact(self, shop_id: UUID, order_id: UUID) -> bytes | None:
+        return await self.session.scalar(
+            select(ShopOrder.contact_ciphertext).where(
+                ShopOrder.id == order_id, ShopOrder.shop_id == shop_id
+            )
+        )
+
+    def add(self, order: ShopOrder) -> None:
+        self.session.add(order)
+
+    async def delete_draft(self, draft: ShopOrder) -> None:
+        await self.session.delete(draft)
+        await self.session.flush()
+
+    async def replace_parcels(
+        self, current: Sequence[Parcel], replacement: Sequence[Parcel]
+    ) -> None:
+        for row in current:
+            row.active = False
+        # Release any current numbers before inserting rows that use them.
+        await self.session.flush()
+        self.session.add_all(replacement)
+        await self.session.flush()

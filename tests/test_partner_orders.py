@@ -12,9 +12,10 @@ from fastapi import FastAPI
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from parcel_routing.core.security import hash_shop_key
 from parcel_routing.models import Carrier, PickupPoint, Shop, ShopOrder
-from parcel_routing.partner_api.protection import OrderDataProtection, hash_shop_key
-from parcel_routing.partner_api.schemas import OrderContact
+from parcel_routing.modules.orders.protection import OrderDataProtection
+from parcel_routing.modules.orders.schemas import OrderContact
 
 pytestmark = pytest.mark.anyio
 ORDERS = "/api/v1/orders"
@@ -77,7 +78,7 @@ async def seed_point(session: AsyncSession) -> PickupPoint:
 
 @pytest.fixture
 def protection(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> OrderDataProtection:
-    from parcel_routing.partner_api.dependencies import get_order_protection
+    from parcel_routing.modules.orders.dependencies import get_order_protection
 
     protector = OrderDataProtection(urlsafe_b64encode(TEST_MASTER_KEY).decode("ascii"))
     monkeypatch.setitem(
@@ -268,7 +269,7 @@ async def test_intake_without_protection_leaves_the_selection_available(
     session: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from parcel_routing.partner_api.dependencies import get_order_protection
+    from parcel_routing.modules.orders.dependencies import get_order_protection
 
     monkeypatch.setitem(app.dependency_overrides, get_order_protection, lambda: None)
     key = str(uuid4())

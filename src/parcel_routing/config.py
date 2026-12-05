@@ -1,30 +1,3 @@
-from uuid import UUID
-
-from pydantic import BaseModel, Field, PostgresDsn, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
-
-from parcel_routing.web.origin import BrowserOrigin
-
-
-class DatabaseSettings(BaseModel):
-    url: PostgresDsn = Field(repr=False)
-    echo: bool = False
-
-
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_depth=1,
-        env_file_encoding="utf-8",
-        env_prefix="APP_CONFIG__",
-        env_nested_delimiter="__",
-        extra="ignore",
-        hide_input_in_errors=True,
-    )
-    db: DatabaseSettings
-    order_secret_key: SecretStr | None = None
-    cabinet_cookie_secure: bool = True
-    widget_origins: dict[UUID, BrowserOrigin] = Field(default_factory=dict)
-
-
-settings = Settings()
+from parcel_routing.core.config import DatabaseSettings as DatabaseSettings
+from parcel_routing.core.config import Settings as Settings
+from parcel_routing.core.config import settings as settings

@@ -20,6 +20,7 @@
         <p class="section-label">Демонстраційна книгарня</p>
         <h1 id="catalog-title">Каталог книжок</h1>
         <p>Додайте книжку до кошика й оберіть пункт отримання в Рівному.</p>
+        <p><a href="/demo">Спробувати віджет доставки</a></p>
       </header>
       <div id="books" class="books"></div>
     </section>
@@ -39,12 +40,7 @@
             <input id="buyer-phone" type="tel" autocomplete="tel" required maxlength="32">
           </label>
         </div>
-        <label for="payer">Хто оплачує доставку
-          <select id="payer">
-            <option value="STORE">Магазин</option>
-            <option value="CUSTOMER">Покупець</option>
-          </select>
-        </label>
+        <p>$payer_label</p>
         <iframe id="delivery-widget" data-url="$widget_url" data-origin="$widget_origin" title="Вибір пункту отримання"></iframe>
         <p id="delivery-status" class="notice" role="status">Оберіть пункт отримання.</p>
         <label class="check-label">

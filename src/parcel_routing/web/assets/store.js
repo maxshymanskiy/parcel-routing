@@ -28,7 +28,14 @@ const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 let deliveryId = null;
 let pending = null;
 let sending = false;
-let lastOrder = null;
+let lastOrder = sessionStorage.getItem("paliturka.lastOrder");
+const lastCancelled = sessionStorage.getItem("paliturka.lastCancelled");
+if (lastOrder) {
+  cancel.hidden = false;
+  feedback.textContent = "Замовлення " + lastOrder + " прийнято.";
+} else if (lastCancelled) {
+  feedback.textContent = "Замовлення " + lastCancelled + " скасовано.";
+}
 
 function changeCart(index, difference) {
   if (pending || sending) return;
@@ -116,7 +123,6 @@ form.addEventListener("submit", async (event) => {
     pending = {
       external_order_id: "DEMO-" + crypto.randomUUID().toUpperCase(),
       delivery_id: deliveryId,
-      delivery_payer: document.querySelector("#payer").value,
       allow_alternatives: document.querySelector("#allow-alternatives").checked,
       contact: { name, phone },
     };
@@ -143,10 +149,17 @@ form.addEventListener("submit", async (event) => {
     }
     const reference = pending.external_order_id;
     lastOrder = result.status === "ACCEPTED" ? reference : null;
+    if (lastOrder) {
+      sessionStorage.setItem("paliturka.lastOrder", lastOrder);
+      sessionStorage.removeItem("paliturka.lastCancelled");
+    } else {
+      sessionStorage.removeItem("paliturka.lastOrder");
+      sessionStorage.setItem("paliturka.lastCancelled", reference);
+    }
     cancel.hidden = !lastOrder;
     feedback.textContent = result.status === "ACCEPTED"
       ? "Замовлення " + reference + " прийнято."
-      : "Замовлення " + reference + " вже скасовано.";
+      : "Замовлення " + reference + " скасовано.";
     pending = deliveryId = null;
     cart.clear();
     form.reset();
@@ -171,7 +184,9 @@ cancel.addEventListener("click", async () => {
     });
     if (!response.ok) throw new Error("cancel");
     feedback.textContent = "Замовлення " + lastOrder + " скасовано.";
+    sessionStorage.setItem("paliturka.lastCancelled", lastOrder);
     lastOrder = null;
+    sessionStorage.removeItem("paliturka.lastOrder");
     cancel.hidden = true;
   } catch {
     feedback.textContent = "Не вдалося скасувати замовлення. Спробуйте ще раз.";

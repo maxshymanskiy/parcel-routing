@@ -5,7 +5,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from uuid import UUID
 
-from parcel_routing.pickup_points import (
+from parcel_routing.modules.catalog import (
     ADAPTER_CODE_PATTERN,
     CITY_KATOTTG_PATTERN,
     PointType,

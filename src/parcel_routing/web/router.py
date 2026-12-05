@@ -1,8 +1,9 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, FastAPI
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 
 from .dependencies import WidgetConfigDep
-from .pages import render_page
+from .pages import ASSETS, render_page
 
 router = APIRouter(include_in_schema=False)
 
@@ -21,3 +22,13 @@ async def widget(config: WidgetConfigDep) -> HTMLResponse:
 @router.get("/cabinet", response_class=HTMLResponse)
 async def cabinet() -> HTMLResponse:
     return render_page("cabinet.html")
+
+
+def register_web(app: FastAPI) -> None:
+    app.include_router(router)
+    app.mount("/assets", StaticFiles(directory=ASSETS), name="assets")
+    app.add_api_route("/health", health, methods=["GET"])
+
+
+async def health() -> dict[str, str]:
+    return {"status": "ok"}

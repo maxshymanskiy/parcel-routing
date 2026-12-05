@@ -11,6 +11,27 @@ See the [pickup-point API](docs/partner-api.md#list-pickup-points) for browsing 
 See the [cabinet API](docs/cabinet-api.md) for staff sign-in and the new-order queue.
 See the [browser checkout demonstration](docs/browser-demo.md) to run the embedded widget, bookstore checkout, and cabinet on two origins.
 
+
+Use the [MVP walkthrough](docs/mvp-scenarios.md) for a synthetic checkout,
+packing, planning, test-waybill, and handover scenario on PostgreSQL/PostGIS.
+
+## Application structure
+
+Core owns settings, SQLAlchemy infrastructure, shared security and HTTP
+error mapping. Business modules own their models, service and dependency
+wiring. Repositories run SQL, and services define transaction boundaries.
+
+- **auth** handles staff sessions, shop access and partner key lookup.
+- **catalog** serves pickup points, spatial search and DelEngine imports.
+- **orders** handles drafts, purchases, packing, batches, decisions, planning
+  history, training waybills and handover. It uses the public auth and
+  catalog services.
+- **planning** chooses routes from catalog data and the versioned training
+  tariff grid.
+- **shared** defines the delivery payer, origin and simulator wire contracts.
+
+The bookstore and carrier simulator have their own ASGI entry points.
+
 ## Run in WSL
 
 Install Python 3.14, `uv`, and Docker with the Compose plugin. On a fresh checkout, copy the sample settings and start PostGIS from the repository root:

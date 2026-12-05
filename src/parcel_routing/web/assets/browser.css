@@ -182,3 +182,11 @@ td { border-top: 1px solid var(--line); }
   .point-list li { align-items: start; }
   .packing-box { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.batch-form { padding: 1rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--paper); }
+.batch-form fieldset { min-width: 0; border: 1px solid var(--line); border-radius: .55rem; }
+.batch-id { overflow-wrap: anywhere; }
+#batch-detail h3 { margin: 0; }
+#integration-panel pre { padding: .8rem; margin: 0; overflow: auto; background: #edf4ef; border-radius: .55rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.batch-issues { margin-block: 0; color: var(--muted); }
+.batch-select { max-width: 18rem; }
