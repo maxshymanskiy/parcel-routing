@@ -24,8 +24,8 @@ and the manager reads the result in the Parcel Routing cabinet.
    APP_CONFIG__CABINET_COOKIE_SECURE=false
    ```
 
-   The bookstore server assigns the delivery payer. Its default is CUSTOMER;
-   set DEMO_STORE__DELIVERY_PAYER=STORE for a shop-paid demonstration.
+   The bookstore server assigns the delivery payer. Its default is CUSTOMER.
+   Set DEMO_STORE__DELIVERY_PAYER=STORE for a shop-paid demonstration.
    Checkout ignores any payer parameter sent by the browser.
 
    The cookie setting applies to local HTTP. The default requires HTTPS.
