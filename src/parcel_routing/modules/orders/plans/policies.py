@@ -1,3 +1,7 @@
+from collections.abc import Sequence
+
+from sqlalchemy import RowMapping
+
 from parcel_routing.modules.planning.schemas import (
     Assignment,
     OrderInput,
@@ -5,16 +9,19 @@ from parcel_routing.modules.planning.schemas import (
     TrialOption,
 )
 
-from ..batches.schemas import BatchOrderItem
+from ..models import Parcel
 from .models import OrderDecision, RouteLock
 
 
 def order_input(
-    order: BatchOrderItem, decision: OrderDecision | None, lock: RouteLock | None
+    order: RowMapping,
+    parcels: Sequence[Parcel],
+    decision: OrderDecision | None,
+    lock: RouteLock | None,
 ) -> OrderInput:
-    parcels = tuple(
-        ParcelInput.model_validate(parcel.model_dump())
-        for parcel in order.parcels
+    measurements = tuple(
+        ParcelInput.model_validate(parcel, from_attributes=True)
+        for parcel in parcels
         if parcel.handed_over_at is None
     )
     approved_points = None
@@ -31,22 +38,23 @@ def order_input(
         elif decision.kind == "required":
             approved_points = points
         else:
-            approved_points = tuple(dict.fromkeys((order.pickup_point_id, *points)))
+            approved_points = tuple(dict.fromkeys((order["pickup_point_id"], *points)))
         approved_price = option.customer_kop
         approved_days = option.days
     return OrderInput(
-        id=order.order_id,
-        external_order_id=order.external_order_id,
-        initial_point_id=order.pickup_point_id,
-        payer=order.delivery_payer,
-        allow_alternatives=order.allow_alternatives,
-        parcels=parcels,
+        id=order["order_id"],
+        external_order_id=order["external_order_id"],
+        initial_point_id=order["pickup_point_id"],
+        payer=order["delivery_payer"],
+        allow_alternatives=order["allow_alternatives"],
+        parcels=measurements,
         allowed_point_ids=approved_points,
         required_point_by_parcel=assignment_points,
         approved_customer_kop=approved_price,
         approved_days=approved_days,
         decision_needs_revalidation=(
-            decision is not None and decision.packing_revision != order.packing_revision
+            decision is not None
+            and decision.packing_revision != order["packing_revision"]
         ),
         locked_assignments=tuple(
             Assignment.model_validate(item) for item in lock.assignments

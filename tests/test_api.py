@@ -13,8 +13,9 @@ from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from parcel_routing.delengine.snapshot import CarrierSnapshot, PointSnapshot, Snapshot
-from parcel_routing.delengine.store import import_snapshot
+from parcel_routing.models import Carrier
+from parcel_routing.modules.catalog.imports import ImportedPoint
+from parcel_routing.modules.catalog.repository import upsert_points
 
 pytestmark = pytest.mark.anyio
 DATABASE_URL_SETTING = "APP_CONFIG__DB__URL"
@@ -209,7 +210,7 @@ async def pickup_points_client(
 @pytest.fixture
 async def pickup_point_carriers(session: AsyncSession) -> tuple[str, str]:
     captured_at = datetime(2026, 12, 3, 21, 1, tzinfo=UTC)
-    branch = PointSnapshot(
+    branch = ImportedPoint(
         "branch", "branch", "044", "вул. Центральна, 10%", True, (26.25, 50.62), None
     )
     locker = replace(
@@ -220,20 +221,32 @@ async def pickup_point_carriers(session: AsyncSession) -> tuple[str, str]:
         coordinates=None,
     )
     inactive = replace(branch, external_id="inactive", number="000", active=False)
-    first = CarrierSnapshot(f"a-fixture-{uuid4()}", uuid4(), (branch, locker, inactive))
-    second = CarrierSnapshot(
-        f"b-fixture-{uuid4()}",
-        uuid4(),
-        (replace(branch, external_id="second-branch", address="вул. Інша, 1"),),
-    )
-    outside_city = replace(
-        first, points=(replace(branch, external_id="outside-city", number="001"),)
-    )
+    first = Carrier(adapter_code=f"a-fixture-{uuid4()}")
+    second = Carrier(adapter_code=f"b-fixture-{uuid4()}")
+    session.add_all([first, second])
+    await session.flush()
 
-    await import_snapshot(session, Snapshot(captured_at, CATALOG_CITY, (first, second)))
-    await import_snapshot(
-        session, Snapshot(captured_at, "UA00000000000000102", (outside_city,))
-    )
+    for carrier, city, points in (
+        (first, CATALOG_CITY, (branch, locker, inactive)),
+        (
+            second,
+            CATALOG_CITY,
+            (replace(branch, external_id="second-branch", address="вул. Інша, 1"),),
+        ),
+        (
+            first,
+            "UA00000000000000102",
+            (replace(branch, external_id="outside-city", number="001"),),
+        ),
+    ):
+        await upsert_points(
+            session,
+            points,
+            source="catalog-fixture",
+            city_katottg=city,
+            carrier_id=carrier.id,
+            captured_at=captured_at,
+        )
     return first.adapter_code, second.adapter_code
 
 

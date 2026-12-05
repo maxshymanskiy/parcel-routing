@@ -9,25 +9,26 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from parcel_routing.delengine.snapshot import (
     CarrierSnapshot,
-    PointSnapshot,
     Snapshot,
     SnapshotError,
 )
-from parcel_routing.delengine.store import POINT_BATCH_SIZE, import_snapshot
+from parcel_routing.delengine.store import import_snapshot
 from parcel_routing.models import Carrier, PickupPoint
+from parcel_routing.modules.catalog.imports import ImportedPoint
+from parcel_routing.modules.catalog.repository import POINT_BATCH_SIZE
 
 pytestmark = pytest.mark.anyio
 CAPTURED_AT = datetime(2026, 12, 3, 21, 1, tzinfo=UTC)
 CITY_KATOTTG = "UA00000000000000001"
 
 
-def _point(external_id: str) -> PointSnapshot:
-    return PointSnapshot(
+def _point(external_id: str) -> ImportedPoint:
+    return ImportedPoint(
         external_id, "branch", "001", "Fixture address", True, None, 5000
     )
 
 
-def _carrier(*points: PointSnapshot) -> CarrierSnapshot:
+def _carrier(*points: ImportedPoint) -> CarrierSnapshot:
     return CarrierSnapshot(f"fixture-{uuid4()}", uuid4(), points)
 
 
@@ -181,3 +182,44 @@ async def test_import_counts_points_across_batches(session: AsyncSession) -> Non
 
     assert await import_snapshot(session, snapshot) == len(points)
     assert await import_snapshot(session, snapshot) == 0
+
+
+async def test_import_links_existing_carrier_without_replacing_demo_points(
+    session: AsyncSession,
+) -> None:
+    carrier = Carrier(adapter_code=f"existing-{uuid4()}")
+    session.add(carrier)
+    await session.flush()
+    existing = PickupPoint(
+        carrier_id=carrier.id,
+        source="synthetic-demo",
+        external_id="fixture",
+        city_katottg="UA56060470010041018",
+        active=True,
+        point_type="branch",
+        snapshot_at=datetime.now(UTC),
+    )
+    session.add(existing)
+    await session.flush()
+    expected_carrier_id = carrier.id
+    expected_point_id = existing.id
+    company_id = uuid4()
+    snapshot = _snapshot(
+        CarrierSnapshot(carrier.adapter_code, company_id, (_point("fixture"),))
+    )
+
+    assert await import_snapshot(session, snapshot) == 1
+    assert await import_snapshot(session, snapshot) == 0
+    await session.refresh(carrier)
+    assert carrier.id == expected_carrier_id
+    assert carrier.delengine_company_id == company_id
+    points = (
+        await session.scalars(
+            select(PickupPoint).where(PickupPoint.carrier_id == carrier.id)
+        )
+    ).all()
+    assert {point.source for point in points} == {"synthetic-demo", "delengine"}
+    assert (
+        next(point.id for point in points if point.source == "synthetic-demo")
+        == expected_point_id
+    )

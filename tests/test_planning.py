@@ -8,8 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from parcel_routing.modules.catalog.models import Carrier, PickupPoint
 from parcel_routing.modules.catalog.schemas import Point
 from parcel_routing.modules.catalog.service import load_points
+from parcel_routing.modules.planning.catalog_inputs import (
+    calculate_catalog_plan as calculate_plan,
+)
 from parcel_routing.modules.planning.schemas import OrderInput, ParcelInput
-from parcel_routing.modules.planning.service import calculate_plan
 from parcel_routing.modules.planning.tariffs import (
     Band,
     Service,

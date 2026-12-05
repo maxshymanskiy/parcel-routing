@@ -1,4 +1,23 @@
-from parcel_routing.modules.catalog.snapshot import CarrierSnapshot as CarrierSnapshot
-from parcel_routing.modules.catalog.snapshot import PointSnapshot as PointSnapshot
-from parcel_routing.modules.catalog.snapshot import Snapshot as Snapshot
-from parcel_routing.modules.catalog.snapshot import SnapshotError as SnapshotError
+from dataclasses import dataclass
+from datetime import datetime
+from uuid import UUID
+
+from parcel_routing.modules.catalog.imports import ImportedPoint
+
+
+class SnapshotError(ValueError):
+    """The snapshot cannot be imported into the catalog."""
+
+
+@dataclass(frozen=True, slots=True)
+class CarrierSnapshot:
+    adapter_code: str
+    company_id: UUID
+    points: tuple[ImportedPoint, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Snapshot:
+    captured_at: datetime
+    city_katottg: str
+    carriers: tuple[CarrierSnapshot, ...]

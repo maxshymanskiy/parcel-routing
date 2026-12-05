@@ -1,3 +1,4 @@
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Annotated, Protocol
 from uuid import UUID
@@ -59,6 +60,8 @@ class PointDetails:
     external_id: str
     point_type: str
     address: str | None
+    active: bool
+    carrier_code: str
 
 
 class ParcelMeasurements(Protocol):
@@ -73,3 +76,11 @@ class ParcelMeasurements(Protocol):
 
     @property
     def height_mm(self) -> int | None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class PointSearch:
+    origin_id: UUID
+    requested_ids: Collection[UUID]
+    nearby_for: Sequence[ParcelMeasurements] = ()
+    radius_m: int | None = None

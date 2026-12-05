@@ -1,5 +1,5 @@
 from collections.abc import Mapping, Sequence
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 from uuid import UUID
 
 from parcel_routing.modules.catalog.schemas import Point
@@ -78,7 +78,7 @@ def _recommendation(
     proposed: OrderOption,
     delta: int | None,
     strategy: Strategy,
-) -> str:
+) -> Literal["RECOMMENDED", "MANAGER_DECISION", "NO_IMPROVEMENT", "INCOMPLETE"]:
     if delta is None:
         return "INCOMPLETE"
     if strategy == "FASTEST" and current.days is not None and proposed.days is not None:
@@ -106,7 +106,9 @@ def preview_order(
     revalidate: bool = False,
 ) -> TrialResult:
     def comparison_quotes(option: OrderOption) -> dict[str, Quote | None]:
-        result = {str(parcel.id): None for parcel in order.parcels}
+        result: dict[str, Quote | None] = {
+            str(parcel.id): None for parcel in order.parcels
+        }
         for assignment in option.assignments:
             result[str(assignment.parcel_id)] = Quote(
                 assignment.carrier_code, assignment.price_kop, assignment.days

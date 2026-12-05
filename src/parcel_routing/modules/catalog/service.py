@@ -1,4 +1,4 @@
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,8 +11,8 @@ from .schemas import (
     PickupPointQuery,
     Point,
     PointDetails,
+    PointSearch,
 )
-from .snapshot import Snapshot
 
 
 class CatalogService:
@@ -61,16 +61,20 @@ async def load_points(
     nearby_for: Sequence[ParcelMeasurements] = (),
     radius_m: int | None = None,
 ) -> dict[UUID, Point]:
-    rows = await repository.fetch_nearby_points(
+    points = await load_candidate_points(
         session,
-        origin_id=origin_id,
-        requested_ids=requested_ids,
-        nearby_for=nearby_for,
-        radius_m=radius_m,
+        {origin_id: PointSearch(origin_id, requested_ids, nearby_for, radius_m)},
     )
-    return {row["id"]: Point(**row) for row in rows}
+    return points.get(origin_id, {})
 
 
-async def import_snapshot(session: AsyncSession, snapshot: Snapshot) -> int:
-    """Import a validated snapshot using the caller's transaction."""
-    return await repository.write_snapshot(session, snapshot)
+async def load_candidate_points(
+    session: AsyncSession, searches: Mapping[UUID, PointSearch]
+) -> dict[UUID, dict[UUID, Point]]:
+    groups: dict[UUID, dict[UUID, Point]] = {}
+    for row in await repository.fetch_candidate_points(session, searches):
+        values = dict(row)
+        order_id = values.pop("order_id")
+        point = Point(**values)
+        groups.setdefault(order_id, {})[point.id] = point
+    return groups

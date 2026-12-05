@@ -10,8 +10,9 @@ from parcel_routing.modules.catalog import (
     CITY_KATOTTG_PATTERN,
     PointType,
 )
+from parcel_routing.modules.catalog.imports import ImportedPoint
 
-from .snapshot import CarrierSnapshot, PointSnapshot, Snapshot, SnapshotError
+from .snapshot import CarrierSnapshot, Snapshot, SnapshotError
 
 _BUNDLE_KEYS = {
     "schema_version",
@@ -150,7 +151,7 @@ def _point(
     settlement_id: UUID,
     types: dict[UUID, PointType],
     location: str,
-) -> PointSnapshot:
+) -> ImportedPoint:
     row = _object(value, location)
     point_id = _text(row.get("uuid"), f"{location}.uuid")
     if not point_id.strip():
@@ -183,7 +184,7 @@ def _point(
     else:
         number = None if raw_number is None else _text(raw_number, f"{location}.number")
     address = row.get("address_uk")
-    return PointSnapshot(
+    return ImportedPoint(
         external_id=point_id,
         point_type=point_type,
         number=number,
@@ -214,7 +215,7 @@ def _carrier(
     pagination = None
     seen_pages: set[int] = set()
     seen_points: set[str] = set()
-    points: list[PointSnapshot] = []
+    points: list[ImportedPoint] = []
     for index, value in enumerate(pages):
         page_location = f"{location}.pages[{index}]"
         page = _object(value, page_location)

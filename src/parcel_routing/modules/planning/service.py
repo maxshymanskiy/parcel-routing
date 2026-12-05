@@ -2,10 +2,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from parcel_routing.modules.catalog.schemas import Point
-from parcel_routing.modules.catalog.service import load_points
 
 from .costs import FixedAssignment, Quote
 from .optimizer import (
@@ -28,7 +25,7 @@ from .schemas import (
     Strategy,
 )
 from .tariffs import TariffCatalog, demo_tariffs, quote_parcel
-from .trial import EXTENDED_RADIUS_M, PointQuotes, allow_preview, preview_order
+from .trial import PointQuotes, preview_order
 
 _COVERAGE_ISSUES = {
     "NO_TARIFF_DATA",
@@ -50,14 +47,26 @@ class PreparedOrder:
     revalidation_needed: bool = False
 
 
-async def _prepare_order(
-    session: AsyncSession,
+def point_selection(order: OrderInput) -> tuple[tuple[UUID, ...], bool]:
+    required_points = order.required_point_by_parcel
+    allowed_points = order.allowed_point_ids
+    stale_split = required_points is not None and any(
+        parcel.id not in required_points for parcel in order.parcels
+    )
+    changed_decision = order.decision_needs_revalidation or stale_split
+    if required_points is not None:
+        allowed_points = tuple(dict.fromkeys(required_points.values()))
+    if allowed_points is None:
+        allowed_points = (order.initial_point_id,)
+    return allowed_points, changed_decision
+
+
+def _prepare_order(
     order: OrderInput,
+    points: dict[UUID, Point],
     tariffs: TariffCatalog,
     handover_costs: Mapping[str, int],
     strategy: Strategy,
-    *,
-    trial: bool,
 ) -> PreparedOrder:
     if order.locked_assignments:
         assignments = {item.parcel_id: item for item in order.locked_assignments}
@@ -91,25 +100,7 @@ async def _prepare_order(
         )
 
     required_points = order.required_point_by_parcel
-    allowed_points = order.allowed_point_ids
-    stale_split = required_points is not None and any(
-        parcel.id not in required_points for parcel in order.parcels
-    )
-    changed_decision = order.decision_needs_revalidation or stale_split
-    if required_points is not None:
-        allowed_points = tuple(dict.fromkeys(required_points.values()))
-    if allowed_points is None:
-        allowed_points = (order.initial_point_id,)
-
-    points = await load_points(
-        session,
-        origin_id=order.initial_point_id,
-        requested_ids=set(allowed_points),
-        nearby_for=order.parcels
-        if trial and allow_preview(order, revalidate=changed_decision)
-        else (),
-        radius_m=EXTENDED_RADIUS_M,
-    )
+    allowed_points, changed_decision = point_selection(order)
     quotes: dict[UUID, PointQuotes] = {}
     quote_issues: dict[UUID, tuple[PlanningIssue, ...]] = {}
     for point in points.values():
@@ -213,9 +204,9 @@ async def _prepare_order(
     )
 
 
-async def calculate_plan(
-    session: AsyncSession,
+def calculate_plan(
     orders: Sequence[OrderInput],
+    points_by_order: Mapping[UUID, dict[UUID, Point]],
     *,
     strategy: Strategy = "MIN_COST",
     handover_costs: Mapping[str, int] | None = None,
@@ -231,13 +222,8 @@ async def calculate_plan(
         raise ValueError("Handover fees must be nonnegative")
     prepared = {}
     for order in orders:
-        prepared[order.id] = await _prepare_order(
-            session,
-            order,
-            tariffs,
-            handover_costs,
-            strategy,
-            trial=order.id == trial_order_id,
+        prepared[order.id] = _prepare_order(
+            order, points_by_order.get(order.id, {}), tariffs, handover_costs, strategy
         )
     selected_options = select_batch(
         orders,

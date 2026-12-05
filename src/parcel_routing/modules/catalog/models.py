@@ -27,7 +27,7 @@ class Carrier(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     adapter_code: Mapped[str] = mapped_column(Text)
-    delengine_company_id: Mapped[UUID]
+    delengine_company_id: Mapped[UUID | None]
 
 
 class PickupPoint(Base):

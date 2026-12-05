@@ -6,7 +6,8 @@ from uuid import UUID
 import pytest
 
 from parcel_routing.delengine.parse import load_snapshot
-from parcel_routing.delengine.snapshot import PointSnapshot, SnapshotError
+from parcel_routing.delengine.snapshot import SnapshotError
+from parcel_routing.modules.catalog.imports import ImportedPoint
 
 COMPANY = "72d4aa96-1a0b-4553-b57f-6e25e00bdabb"
 SETTLEMENT = "3f18daeb-8039-444f-aecc-ffd643f52169"
@@ -94,7 +95,7 @@ def test_snapshot_normalizes_all_pages(bundle, parse):
     assert snapshot.city_katottg == bundle["city_katottg"]
     assert carrier.company_id == UUID(COMPANY)
     assert carrier.adapter_code == "test-carrier"
-    assert carrier.points[0] == PointSnapshot(
+    assert carrier.points[0] == ImportedPoint(
         external_id="point/A1",
         point_type="branch",
         number="01-A",
@@ -104,7 +105,7 @@ def test_snapshot_normalizes_all_pages(bundle, parse):
         max_weight_g=2701,
     )
     assert carrier.points[1].active is False
-    assert carrier.points[2] == PointSnapshot(
+    assert carrier.points[2] == ImportedPoint(
         external_id="point/C3",
         point_type="locker",
         number="8",

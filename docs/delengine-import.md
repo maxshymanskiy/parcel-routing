@@ -33,3 +33,11 @@ uv run --locked python -m parcel_routing.delengine /path/to/snapshot.json
 The command applies all carriers in one transaction and prints the number of point rows inserted or updated. Repeating the same snapshot reports zero changes. Each newer row updates the matching point in place, preserving its internal ID and any existing dimensions. A point missing from the bundle keeps its catalog row and availability. A carrier code and company UUID must keep their original pairing.
 
 For a smoke test on a disposable database, replace the snapshot path with [`tests/fixtures/delengine-snapshot.json`](../tests/fixtures/delengine-snapshot.json). The first run should report two changed points, and the second should report zero. The fixture uses synthetic identifiers and availability.
+
+
+Catalog carriers can exist before their first DelEngine import. The import
+binds an unassigned carrier by its adapter code and rejects conflicting
+company IDs. The Alembic upgrade preserves existing point IDs and clears
+only the known placeholder IDs from older synthetic demo seeds. The
+older schema requires a DelEngine company ID for every carrier. Downgrading
+to it requires addressing carriers without a mapping first.

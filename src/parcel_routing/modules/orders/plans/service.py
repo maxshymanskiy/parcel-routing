@@ -7,14 +7,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from parcel_routing.core.config import settings
 from parcel_routing.modules.auth.service import AuthService
+from parcel_routing.modules.planning.catalog_inputs import calculate_catalog_plan
 from parcel_routing.modules.planning.schemas import (
     PlanResult,
 )
-from parcel_routing.modules.planning.service import calculate_plan
 
 from ..batches.exceptions import BatchOrderNotFound, BatchRevisionConflict
 from ..batches.repository import BatchRepository
-from ..batches.service import BatchService, get_batch
+from ..batches.service import get_batch
 from ..models import ShopOrder
 from ..repository import OrderRepository
 from ..shipments.repository import has_blocking_registrations
@@ -60,30 +60,38 @@ class BatchPlanService:
         revision: int,
         trial_order_id: UUID | None = None,
     ) -> tuple[PlanResult, list[UUID]]:
-        batch = await BatchService(self.session).read_batch(shop_id, batch_id)
-        if batch.revision != revision:
-            raise BatchRevisionConflict
+        batch = await get_batch(
+            self.session, shop_id, batch_id, revision=revision, read_lock=True
+        )
+        strategy = batch.strategy
+        batches = BatchRepository(self.session)
+        rows = await batches.list_orders(batch.id)
+        packing = await batches.packing_by_order([order["order_id"] for order in rows])
         working = [
             order
-            for order in batch.orders
-            if any(parcel.handed_over_at is None for parcel in order.parcels)
+            for order in rows
+            if any(
+                parcel.handed_over_at is None for parcel in packing[order["order_id"]]
+            )
         ]
-        ids = [order.order_id for order in working]
+        ids = [order["order_id"] for order in working]
         if trial_order_id is not None and trial_order_id not in ids:
             raise BatchOrderNotFound
         decisions = await self.repository.latest_decisions(ids)
-        locks = await self.repository.active_locks(batch_id)
+        locks = await self.repository.active_locks(batch.id)
         inputs = [
-            order_input(order, decisions.get(order.order_id), locks.get(order.order_id))
-            for order in working
+            order_input(
+                order, packing[order_id], decisions.get(order_id), locks.get(order_id)
+            )
+            for order, order_id in zip(working, ids, strict=True)
         ]
         locked_ids = [order_id for order_id in ids if order_id in locks]
         # Release the consistent input snapshot before tariff and spatial search.
         await self.session.commit()
-        plan = await calculate_plan(
+        plan = await calculate_catalog_plan(
             self.session,
             inputs,
-            strategy=batch.strategy,
+            strategy=strategy,
             handover_costs=settings.shop_handover_kop.get(shop_id),
             trial_order_id=trial_order_id,
         )

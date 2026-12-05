@@ -1,16 +1,29 @@
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
+from datetime import datetime
 from itertools import batched
 from uuid import UUID
 
 from geoalchemy2 import Geometry
 from geoalchemy2.elements import WKTElement
-from sqlalchemy import RowMapping, and_, cast, func, or_, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import UUID as SqlUUID
+from sqlalchemy import (
+    RowMapping,
+    and_,
+    cast,
+    func,
+    literal,
+    or_,
+    select,
+    union_all,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .imports import ImportedPoint
 from .models import Carrier, PickupPoint
-from .schemas import ParcelMeasurements, PickupPointQuery
-from .snapshot import POINT_BATCH_SIZE, CarrierSnapshot, Snapshot, SnapshotError
+from .schemas import PickupPointQuery, PointSearch
+
+POINT_BATCH_SIZE = 500
 
 
 async def fetch_pickup_points(
@@ -52,62 +65,105 @@ async def fetch_pickup_points(
     return (await session.execute(statement)).mappings().all()
 
 
-async def fetch_nearby_points(
-    session: AsyncSession,
-    *,
-    origin_id: UUID,
-    requested_ids: set[UUID],
-    nearby_for: Sequence[ParcelMeasurements],
-    radius_m: int | None,
-) -> Sequence[RowMapping]:
+def _point_columns(distance):
+    return (
+        PickupPoint.id,
+        Carrier.adapter_code.label("carrier_code"),
+        PickupPoint.point_type,
+        PickupPoint.address,
+        PickupPoint.active,
+        distance.label("distance_m"),
+        PickupPoint.max_weight_g,
+        PickupPoint.max_length_mm,
+        PickupPoint.max_width_mm,
+        PickupPoint.max_height_mm,
+    )
+
+
+def _nearby_query(order_id: UUID, search: PointSearch, radius_m: int):
+    origin_id = search.origin_id
+    nearby_for = search.nearby_for
     origin = (
         select(PickupPoint.location)
         .where(PickupPoint.id == origin_id)
         .scalar_subquery()
     )
     distance = func.ST_Distance(PickupPoint.location, origin)
-    requested = PickupPoint.id.in_(requested_ids | {origin_id})
-    if nearby_for and radius_m is not None:
-        fields = (
-            ("weight_g", PickupPoint.max_weight_g),
-            ("length_mm", PickupPoint.max_length_mm),
-            ("width_mm", PickupPoint.max_width_mm),
-            ("height_mm", PickupPoint.max_height_mm),
-        )
-        parcel_filters = []
-        for parcel in nearby_for:
-            limits = [
-                or_(limit.is_(None), limit >= value)
-                for name, limit in fields
-                if (value := getattr(parcel, name)) is not None
-            ]
-            if not limits:
-                break
-            parcel_filters.append(and_(*limits))
-        nearby = [
-            PickupPoint.active,
-            PickupPoint.location.is_not(None),
-            func.ST_DWithin(PickupPoint.location, origin, radius_m),
+    requested = PickupPoint.id.in_(set(search.requested_ids) | {origin_id})
+    fields = (
+        ("weight_g", PickupPoint.max_weight_g),
+        ("length_mm", PickupPoint.max_length_mm),
+        ("width_mm", PickupPoint.max_width_mm),
+        ("height_mm", PickupPoint.max_height_mm),
+    )
+    parcel_filters = []
+    for parcel in nearby_for:
+        limits = [
+            or_(limit.is_(None), limit >= value)
+            for name, limit in fields
+            if (value := getattr(parcel, name)) is not None
         ]
-        if len(parcel_filters) == len(nearby_for):
-            nearby.append(or_(*parcel_filters))
-        requested = or_(requested, and_(*nearby))
-    query = (
+        if not limits:
+            break
+        parcel_filters.append(and_(*limits))
+    nearby = [
+        PickupPoint.active,
+        PickupPoint.location.is_not(None),
+        func.ST_DWithin(PickupPoint.location, origin, radius_m),
+    ]
+    if len(parcel_filters) == len(nearby_for):
+        nearby.append(or_(*parcel_filters))
+    requested = or_(requested, and_(*nearby))
+    return (
         select(
-            PickupPoint.id,
-            Carrier.adapter_code.label("carrier_code"),
-            PickupPoint.point_type,
-            PickupPoint.address,
-            PickupPoint.active,
-            distance.label("distance_m"),
-            PickupPoint.max_weight_g,
-            PickupPoint.max_length_mm,
-            PickupPoint.max_width_mm,
-            PickupPoint.max_height_mm,
+            literal(order_id, type_=SqlUUID).label("order_id"),
+            *_point_columns(distance),
         )
         .join(Carrier)
         .where(requested)
-        .order_by(distance.nulls_last(), PickupPoint.id)
+    )
+
+
+async def fetch_candidate_points(
+    session: AsyncSession, searches: Mapping[UUID, PointSearch]
+) -> Sequence[RowMapping]:
+    """Load the candidates for a whole plan in one database snapshot."""
+    pairs = []
+    queries = []
+    for order_id, search in searches.items():
+        if search.nearby_for and search.radius_m is not None:
+            queries.append(_nearby_query(order_id, search, search.radius_m))
+        else:
+            pairs.extend(
+                (order_id, search.origin_id, point_id)
+                for point_id in set(search.requested_ids) | {search.origin_id}
+            )
+    if pairs:
+        order_ids, origin_ids, point_ids = zip(*pairs, strict=True)
+        uuid_array = ARRAY(SqlUUID)
+        selected = (
+            func.unnest(
+                literal(list(order_ids), type_=uuid_array),
+                literal(list(origin_ids), type_=uuid_array),
+                literal(list(point_ids), type_=uuid_array),
+            )
+            .table_valued("order_id", "origin_id", "point_id")
+            .render_derived(name="requested_points")
+        )
+        origin = PickupPoint.__table__.alias("origin_point")
+        distance = func.ST_Distance(PickupPoint.location, origin.c.location)
+        queries.append(
+            select(selected.c.order_id, *_point_columns(distance))
+            .select_from(selected)
+            .join(PickupPoint, PickupPoint.id == selected.c.point_id)
+            .join(Carrier, PickupPoint.carrier_id == Carrier.id)
+            .outerjoin(origin, origin.c.id == selected.c.origin_id)
+        )
+    if not queries:
+        return ()
+    candidates = union_all(*queries).subquery()
+    query = select(candidates).order_by(
+        candidates.c.order_id, candidates.c.distance_m.nulls_last(), candidates.c.id
     )
     return (await session.execute(query)).mappings().all()
 
@@ -126,12 +182,18 @@ async def fetch_point_details(
 ) -> Sequence[RowMapping]:
     if not point_ids:
         return ()
-    query = select(
-        PickupPoint.id,
-        PickupPoint.external_id,
-        PickupPoint.point_type,
-        PickupPoint.address,
-    ).where(PickupPoint.id.in_(point_ids))
+    query = (
+        select(
+            PickupPoint.id,
+            PickupPoint.external_id,
+            PickupPoint.point_type,
+            PickupPoint.address,
+            PickupPoint.active,
+            Carrier.adapter_code.label("carrier_code"),
+        )
+        .join(Carrier)
+        .where(PickupPoint.id.in_(point_ids))
+    )
     return (await session.execute(query)).mappings().all()
 
 
@@ -146,31 +208,6 @@ async def fetch_point_addresses(
     return (await session.execute(query)).mappings().all()
 
 
-async def _resolve_carrier(session: AsyncSession, carrier: CarrierSnapshot) -> UUID:
-    create = (
-        insert(Carrier)
-        .values(
-            adapter_code=carrier.adapter_code, delengine_company_id=carrier.company_id
-        )
-        .on_conflict_do_nothing()
-        .returning(Carrier.id)
-    )
-    carrier_id = (await session.execute(create)).scalar_one_or_none()
-    if carrier_id is None:
-        # The insert also handles concurrent creation under either unique key.
-        carrier_id = await session.scalar(
-            select(Carrier.id).where(
-                Carrier.adapter_code == carrier.adapter_code,
-                Carrier.delengine_company_id == carrier.company_id,
-            )
-        )
-    if carrier_id is None:
-        raise SnapshotError(
-            f"Conflicting DelEngine company mapping for {carrier.adapter_code}"
-        )
-    return carrier_id
-
-
 def _location(coordinates: tuple[float, float] | None) -> WKTElement | None:
     if coordinates is None:
         return None
@@ -178,46 +215,51 @@ def _location(coordinates: tuple[float, float] | None) -> WKTElement | None:
     return WKTElement(f"POINT({longitude} {latitude})", srid=4326)
 
 
-async def write_snapshot(session: AsyncSession, snapshot: Snapshot) -> int:
-    """Write the snapshot in the caller's transaction and count changed points."""
+async def upsert_points(
+    session: AsyncSession,
+    points: Sequence[ImportedPoint],
+    *,
+    source: str,
+    carrier_id: UUID,
+    city_katottg: str,
+    captured_at: datetime,
+) -> int:
+    """Write newer records and return the number of changed points."""
     changed = 0
-    # Use a consistent lock order for overlapping imports.
-    for carrier in sorted(snapshot.carriers, key=lambda carrier: carrier.adapter_code):
-        carrier_id = await _resolve_carrier(session, carrier)
-        points = sorted(carrier.points, key=lambda point: point.external_id)
-        for batch in batched(points, POINT_BATCH_SIZE):
-            create = insert(PickupPoint).values(
-                [
-                    {
-                        "carrier_id": carrier_id,
-                        "source": "delengine",
-                        "external_id": point.external_id,
-                        "city_katottg": snapshot.city_katottg,
-                        "point_type": point.point_type,
-                        "number": point.number,
-                        "address": point.address,
-                        "active": point.active,
-                        "location": _location(point.coordinates),
-                        "max_weight_g": point.max_weight_g,
-                        "snapshot_at": snapshot.captured_at,
-                    }
-                    for point in batch
-                ]
-            )
-            incoming = create.excluded
-            upsert = create.on_conflict_do_update(
-                constraint="uq_pickup_point_source_id",
-                set_={
-                    "city_katottg": incoming.city_katottg,
-                    "point_type": incoming.point_type,
-                    "number": incoming.number,
-                    "address": incoming.address,
-                    "active": incoming.active,
-                    "location": incoming.location,
-                    "max_weight_g": incoming.max_weight_g,
-                    "snapshot_at": incoming.snapshot_at,
-                },
-                where=incoming.snapshot_at > PickupPoint.snapshot_at,
-            ).returning(PickupPoint.id)
-            changed += len((await session.scalars(upsert)).all())
+    ordered = sorted(points, key=lambda point: point.external_id)
+    for batch in batched(ordered, POINT_BATCH_SIZE):
+        create = insert(PickupPoint).values(
+            [
+                {
+                    "carrier_id": carrier_id,
+                    "source": source,
+                    "external_id": point.external_id,
+                    "city_katottg": city_katottg,
+                    "point_type": point.point_type,
+                    "number": point.number,
+                    "address": point.address,
+                    "active": point.active,
+                    "location": _location(point.coordinates),
+                    "max_weight_g": point.max_weight_g,
+                    "snapshot_at": captured_at,
+                }
+                for point in batch
+            ]
+        )
+        incoming = create.excluded
+        upsert = create.on_conflict_do_update(
+            constraint="uq_pickup_point_source_id",
+            set_={
+                "city_katottg": incoming.city_katottg,
+                "point_type": incoming.point_type,
+                "number": incoming.number,
+                "address": incoming.address,
+                "active": incoming.active,
+                "location": incoming.location,
+                "max_weight_g": incoming.max_weight_g,
+                "snapshot_at": incoming.snapshot_at,
+            },
+            where=incoming.snapshot_at > PickupPoint.snapshot_at,
+        ).returning(PickupPoint.id)
+        changed += len((await session.scalars(upsert)).all())
     return changed
