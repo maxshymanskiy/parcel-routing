@@ -203,9 +203,12 @@ async function showIntegration() {
   try {
     const integration = await request("/integration");
     const routing = new URL(integration.widget_url);
+    const documentation = element("a", "Відкрити партнерський довідник");
+    documentation.href = "/docs/partner-api.html";
     const receiver = integration.allowed_origin || "Очікує налаштування";
     content.replaceChildren(
       element("h2", "Віджет"),
+      documentation,
       element("p", "Ідентифікатор магазину · " + integration.shop_id),
       element("p", "Дозволений origin · " + receiver),
       element("pre", '<iframe src="' + routing.href + '" title="Вибір пункту доставки"></iframe>'),

@@ -16,3 +16,6 @@ from parcel_routing.modules.orders.plans.models import RouteLock as RouteLock
 from parcel_routing.modules.orders.shipments.models import (
     ShipmentRegistration as ShipmentRegistration,
 )
+from parcel_routing.modules.partner_applications.models import (
+    PartnerApplication as PartnerApplication,
+)

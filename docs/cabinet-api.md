@@ -1,6 +1,6 @@
 # Cabinet access and order preparation
 
-A preapproved shop has one active staff membership. Each staff account can be
+Each staff account can be
 active for one shop. The application uses FastAPI Users for cabinet sessions.
 
 ## Sign in and sign out
@@ -8,23 +8,13 @@ active for one shop. The application uses FastAPI Users for cabinet sessions.
 Send form fields `username` and `password` to
 `POST /api/v1/cabinet/auth/login`. The username is the existing case-sensitive
 staff login. A successful response sets an HTTP-only cookie for the cabinet
-routes. Its browser and database lifetimes are both 24 hours. HTTPS is required
-for the cookie by default. For local HTTP at `127.0.0.1`, set
-`APP_CONFIG__CABINET_COOKIE_SECURE=false` before starting the application.
+routes. Its browser and server-side lifetimes are both 24 hours. The session\ncookie normally requires HTTPS.
 
 `POST /api/v1/cabinet/auth/logout` clears the cookie and deletes the server-side
 session. A copied cookie from a logged-out or expired session returns `401`.
 Disabling a shop or membership blocks access to its queue with `403`.
 
-To prepare a demo account, use an enabled shop and insert its approved staff
-account into `staff_account`, then create an active `shop_member` row with
-the `manager` or `owner` role. Generate the password hash with the library:
-
-```bash
-uv run --locked python -c 'from getpass import getpass; from fastapi_users.password import PasswordHelper; print(PasswordHelper().hash(getpass()))'
-```
-
-## Read the new-order queue
+Open the cabinet with the staff account assigned to your shop.\n\n## Read the new-order queue
 
 `GET /api/v1/cabinet/orders` uses the session cookie to identify the shop. The
 reply returns an `items` array and `next_offset`. Each item has the internal
@@ -66,14 +56,18 @@ box numbers. A changed or removed box keeps its previous measurements in the
 database as an inactive row. Use the IDs returned by the latest snapshot for
 further edits.
 
+Example body for a newly prepared order with revision 0 and one new box:
+
+```json
+{
+  "packing_revision": 0,
+  "parcels": [{"weight_g": 850, "length_mm": 250, "width_mm": 180, "height_mm": 120}]
+}
+```
+
 A stale revision returns `409 PACKING_REVISION_CONFLICT`. Reload the snapshot
 before retrying. An inactive, foreign, or repeated box ID returns
 `422 INVALID_CURRENT_PARCEL`. An order outside the current shop returns 404.
 Cancelling an order removes it from the preparation queue and disables packing
 operations while preserving its history. A partner purchase replay preserves
 current packing data.
-
-Migration `13b7a8a201cc` adds the parcel table and initializes existing orders
-with packing revision 0. The previous schema accepts only the original order
-states. Downgrading requires resolving all orders in preparation and drops
-the packing history.

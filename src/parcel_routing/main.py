@@ -18,6 +18,9 @@ from parcel_routing.modules.orders.router import router as cabinet_router
 from parcel_routing.modules.orders.shipments.router import (
     router as shipment_registration_router,
 )
+from parcel_routing.modules.partner_applications.router import (
+    router as partner_applications_router,
+)
 from parcel_routing.web.router import register_web
 
 
@@ -29,7 +32,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await db_helper.engine.dispose()
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(
+    lifespan=lifespan,
+    docs_url="/api/docs",
+    swagger_ui_oauth2_redirect_url="/api/docs/oauth2-redirect",
+)
 register_error_handlers(app)
 app.include_router(pickup_points_router)
 app.include_router(delivery_drafts_router)
@@ -40,4 +47,5 @@ app.include_router(batches_router)
 app.include_router(batch_planning_router)
 app.include_router(shipment_registration_router)
 app.include_router(cabinet_details_router)
+app.include_router(partner_applications_router)
 register_web(app)

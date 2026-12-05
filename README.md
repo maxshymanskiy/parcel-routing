@@ -1,15 +1,15 @@
 # Parcel Routing
 
-Parcel Routing helps small online shops plan deliveries across multiple carriers. The current scaffold includes a FastAPI API, an async SQLAlchemy engine with psycopg, and a local PostgreSQL/PostGIS stack. The API lives in `src/parcel_routing/` and its tests live in `tests/`.
+Parcel Routing helps small online shops plan deliveries across multiple carriers. The service includes a FastAPI API, an async SQLAlchemy engine with psycopg, and a local PostgreSQL/PostGIS stack. The API lives in `src/parcel_routing/` and its tests live in `tests/`.
 
-Alembic manages the database schema. The initial revision enables PostGIS and creates the shop, staff account, and membership tables. The demo shop, checkout widget, manager dashboard, and carrier simulator are planned for later pull requests.
+Alembic manages the database schema. The initial revision enables PostGIS and creates the shop, staff account, and membership tables. The demo shop, checkout widget, manager dashboard, and carrier simulator run locally with synthetic data.
 
 The shared carrier and pickup point catalog stores external IDs as opaque text and keys each point by its source, carrier, and external ID. Locations use `geography(Point,4326)` in longitude, latitude order. Physical limits use grams and millimeters. Display numbers, addresses, coordinates, and limits may be absent. Each point records the source snapshot time.
 
 See [DelEngine catalog import](docs/delengine-import.md) for the offline snapshot format, import command, and verification steps.
 See the [pickup-point API](docs/partner-api.md#list-pickup-points) for browsing active points by city.
 See the [cabinet API](docs/cabinet-api.md) for staff sign-in and the new-order queue.
-See the [browser checkout demonstration](docs/browser-demo.md) to run the embedded widget, bookstore checkout, and cabinet on two origins.
+See the [browser checkout demonstration](docs/browser-demo.md) for the public widget, bookstore checkout, and cabinet flow.
 
 
 Use the [MVP walkthrough](docs/mvp-scenarios.md) for a synthetic checkout,
@@ -51,6 +51,36 @@ curl --fail http://127.0.0.1:8000/health
 ```
 
 `GET /health` returns HTTP 200 and `{"status":"ok"}` without connecting to the database.
+
+## Partner website
+
+Open the landing page at [localhost:8000](http://127.0.0.1:8000/). It
+shows the quick start and accepts connection requests for review (F30).
+A valid form sends a shop name, website URL, contact email, and optional
+comment to POST /api/v1/partner-applications. The API stores the request as
+pending and returns HTTP 201 with its reference. Validation errors return
+HTTP 422. Shop activation and key issuance belong to F31.
+
+For the live demo link, set APP_CONFIG__DEMO_STORE_ORIGIN to the storefront
+origin and run the bookstore following the [local demo setup](docs/mvp-scenarios.md#local-demo-prerequisites).
+The landing page links to the bookstore's widget demo at that origin's /demo.
+
+Build the VitePress partner documentation from the repository root with
+Node.js 22 and npm.
+
+~~~bash
+npm --prefix docs ci
+npm --prefix docs run build
+~~~
+
+On a system that provides npm through Corepack, use corepack npm@10.9.4 in
+place of npm.
+
+The Markdown in docs is the source of the VitePress pages. The app serves the
+built output publicly at /docs/. Partner requests use the shop's Bearer key,
+and cabinet operations use the signed-in staff session. Set APP_CONFIG__DOCS_DIST
+to the build directory if it is deployed separately. FastAPI's Swagger UI is
+available at /api/docs.
 
 ## Local configuration
 

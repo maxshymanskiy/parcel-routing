@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8f5">
+  <meta name="description" content="Parcel Routing допомагає інтернет-магазинам додати вибір пункту отримання та передавати замовлення на доставку.">
+  <title>Parcel Routing · Доставка, вбудована у ваш магазин</title>
+  <link rel="stylesheet" href="/assets/landing.css">
+  <script src="/assets/landing.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap nav-row">
+      <a class="brand" href="#top" aria-label="Parcel Routing — на початок">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span>Parcel Routing</span>
+      </a>
+      <nav class="main-nav" aria-label="Головна навігація">
+        <a href="#quick-start">Швидкий старт</a>
+        <a href="$demo_url">Демо-книгарня</a>
+        <a href="/docs/">Документація</a>
+        <a href="/cabinet">Кабінет</a>
+      </nav>
+      <a class="button button-small" href="#contact">Обговорити підключення</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">Доставка для інтернет-магазинів</p>
+        <h1 id="hero-title">Вибір пункту доставки <span>у вашому магазині</span></h1>
+        <p class="hero-lede">Додайте вибір пункту отримання на сторінку оформлення. У кабінеті менеджер готує замовлення, порівнює варіанти доставки й формує партії.</p>
+        <div class="hero-actions">
+          <a class="button" href="#contact">Обговорити підключення</a>
+          <a class="text-link" href="$demo_url">Спробувати віджет</a>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-label="Приклад списку пунктів у демо-віджеті">
+        <p class="visual-topline">Вибір пункту в демо-книгарні «Палітурка»</p>
+        <div class="visual-card">
+          <div class="visual-heading"><span class="parcel-icon" aria-hidden="true">⌖</span><div><strong>Пункт отримання</strong><small>Рівне</small></div></div>
+          <div class="visual-search"><span aria-hidden="true">⌕</span><span>Номер або адреса</span></div>
+          <div class="pickup-row"><div><strong>Нова пошта · №44</strong><small>вул. Навчальна, 44</small></div><span class="pickup-select" aria-hidden="true">✓</span></div>
+          <div class="pickup-row"><div><strong>Meest · №82</strong><small>вул. Прикладна, 82</small></div></div>
+          <div class="pickup-row"><div><strong>Укрпошта · №33027</strong><small>вул. Тестова, 27</small></div></div>
+          <p class="visual-footer">Обрано відділення №44</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="how-section wrap" id="quick-start" aria-labelledby="how-title">
+      <div class="section-intro">
+        <h2 id="how-title">Швидкий старт</h2>
+      </div>
+      <div class="steps">
+        <article class="step-card">
+          <span class="step-icon step-icon-widget" aria-hidden="true"><span>⌖</span></span>
+          <p class="step-label">На сторінці оплати</p>
+          <h3>Вбудувати віджет</h3>
+          <p>Вставте iframe з ідентифікатором магазину та кодом міста.</p>
+        </article>
+        <span class="step-connector" aria-hidden="true"></span>
+        <article class="step-card">
+          <span class="step-icon step-icon-id" aria-hidden="true"><span>id</span></span>
+          <p class="step-label">Після вибору покупцем</p>
+          <h3>Отримати delivery_id</h3>
+          <p>Прочитайте ідентифікатор у події <code>delivery.selected</code> і збережіть його разом із покупкою.</p>
+        </article>
+        <span class="step-connector" aria-hidden="true"></span>
+        <article class="step-card">
+          <span class="step-icon step-icon-order" aria-hidden="true"><span>↗</span></span>
+          <p class="step-label">Із бекенду магазину</p>
+          <h3>Передати замовлення</h3>
+          <p>Після оформлення надішліть покупку і <code>delivery_id</code> у <code>POST /api/v1/orders</code>.</p>
+        </article>
+      </div>
+      <div class="flow-note"><span class="flow-note-icon" aria-hidden="true">i</span><p><strong>Ключ інтеграції зберігайте на сервері магазину.</strong></p><a href="/docs/">Читати документацію</a></div>
+    </section>
+
+    <section class="demo-section" aria-labelledby="demo-title">
+      <div class="wrap demo-layout">
+        <div class="demo-copy">
+          <p class="eyebrow">Спробуйте перед інтеграцією</p>
+          <h2 id="demo-title">Побачте вибір пункту у контексті покупки</h2>
+          <p>Оберіть пункт у віджеті. Щоб пройти оформлення покупки, перейдіть до каталогу демо-книгарні.</p>
+          <a class="button button-light" href="$demo_url">Відкрити демо-книгарню</a>
+        </div>
+        <div class="demo-card" aria-hidden="true">
+          <div class="book-illustration"><span class="book-cover"><i>П</i><b>Лісова<br>пісня</b><small>Леся Українка</small></span><span class="book-shadow"></span></div>
+          <div class="demo-order"><span class="order-check">✓</span><div><strong>Книжка у кошику</strong><small>Тепер оберіть пункт отримання</small></div><span class="order-chevron">›</span></div>
+          <div class="demo-location"><span class="location-pin">⌖</span><div><strong>Пункт поруч із вами</strong><small>Доступні варіанти у віджеті</small></div><span class="location-dots">•••</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="contact-section wrap" id="contact" aria-labelledby="contact-title">
+      <div class="contact-aside">
+        <h2 id="contact-title">Обговорімо підключення вашого магазину</h2>
+        <p>Залиште контакти та посилання на магазин, щоб подати заявку на розгляд.</p>
+        <a class="contact-docs" href="/docs/">Приклади запитів до API</a>
+      </div>
+      <div class="form-card">
+        <div class="form-heading"><div><h3>Заявка на підключення</h3><p>Поля з позначкою * обов’язкові</p></div></div>
+        <form id="partner-application-form" action="/api/v1/partner-applications" method="post" novalidate>
+          <div class="field-grid">
+            <div class="field" data-field="shop_name">
+              <label for="shop-name">Назва магазину <span>*</span></label>
+              <input id="shop-name" name="shop_name" autocomplete="organization" required maxlength="255" aria-describedby="shop-name-error">
+              <small class="field-error" id="shop-name-error"></small>
+            </div>
+            <div class="field" data-field="website_url">
+              <label for="website-url">Посилання на сайт <span>*</span></label>
+              <input id="website-url" name="website_url" type="url" inputmode="url" autocomplete="url" placeholder="https://shop.example" required maxlength="2083" aria-describedby="website-url-error">
+              <small class="field-error" id="website-url-error"></small>
+            </div>
+            <div class="field field-wide" data-field="email">
+              <label for="contact-email">Контактний email <span>*</span></label>
+              <input id="contact-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" required maxlength="254" aria-describedby="contact-email-error">
+              <small class="field-error" id="contact-email-error"></small>
+            </div>
+            <div class="field field-wide" data-field="comment">
+              <label for="contact-comment">Коментар <span class="optional">Необов’язково</span></label>
+              <textarea id="contact-comment" name="comment" rows="3" maxlength="2000" aria-describedby="comment-error" placeholder="Наприклад, платформа магазину або бажаний термін інтеграції"></textarea>
+              <small class="field-error" id="comment-error"></small>
+            </div>
+          </div>
+          <p id="form-error" class="form-message form-error" role="alert" tabindex="-1" hidden></p>
+          <p id="form-success" class="form-message form-success" role="status" tabindex="-1" hidden><span class="success-icon" aria-hidden="true">✓</span><span><strong>Заявку прийнято на розгляд.</strong><br><span id="application-reference"></span></span></p>
+          <button id="submit-application" class="button form-submit" type="submit"><span class="submit-label">Надіслати заявку</span><span class="submit-spinner" aria-hidden="true"></span></button>
+          <noscript><p>Увімкніть JavaScript, щоб надіслати заявку через форму.</p></noscript>
+        </form>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap footer-row"><a class="brand footer-brand" href="#top"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span>Parcel Routing</span></a><p>Інтеграція доставки для інтернет-магазинів</p><div><a href="/docs/">Документація</a><a href="/cabinet">Кабінет</a><a href="$demo_url">Демо</a></div></div>
+  </footer>
+</body>
+</html>
