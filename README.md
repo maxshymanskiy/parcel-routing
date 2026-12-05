@@ -22,6 +22,7 @@ error mapping. Business modules own their models, service and dependency
 wiring. Repositories run SQL, and services define transaction boundaries.
 
 - **auth** handles staff sessions, shop access and partner key lookup.
+- **partner_applications** stores onboarding requests and activates approved shops.
 - **catalog** serves pickup points, spatial search and DelEngine imports.
 - **orders** handles drafts, purchases, packing, batches, decisions, planning
   history, training waybills and handover. It uses the public auth and
@@ -104,7 +105,7 @@ shows the quick start and accepts connection requests for review (F30).
 A valid form sends a shop name, website URL, contact email, and optional
 comment to POST /api/v1/partner-applications. The API stores the request as
 pending and returns HTTP 201 with its reference. Validation errors return
-HTTP 422. Shop activation and key issuance belong to F31.
+HTTP 422.
 
 For the live demo link, set APP_CONFIG__DEMO_STORE_ORIGIN to the storefront
 origin and run the bookstore following the [local demo setup](docs/mvp-scenarios.md#local-demo-prerequisites).
@@ -126,6 +127,27 @@ built output publicly at /docs/. Partner requests use the shop's Bearer key,
 and cabinet operations use the signed-in staff session. Set APP_CONFIG__DOCS_DIST
 to the build directory if it is deployed separately. FastAPI's Swagger UI is
 available at /api/docs.
+
+## Partner onboarding (F31)
+
+After migrating, provision a dedicated service operator in an authorized
+server shell. The command prompts for a password.
+
+```bash
+uv run python -m parcel_routing.modules.auth.provision_operator operator@example.com
+```
+
+Sign in at `/service/partners`. Review a connection request, confirm the
+checkout origin, and create an invitation. Use **Відкрити чернетку листа**
+to send the invitation from your email client, or copy the link. The link
+expires after seven days. Creating a new invitation cancels the previous
+one. The link contains a secret, so share it only with the intended owner.
+
+The owner opens the invitation, chooses a password, and signs in at
+`/cabinet` using the application email. Open **Інтеграція** to get the widget
+configuration and create the shop's private API key. The key is shown once.
+Replacing it immediately revokes the previous key. Keep the key in the shop
+server's configuration.
 
 ## Local configuration
 

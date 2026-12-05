@@ -190,3 +190,14 @@ td { border-top: 1px solid var(--line); }
 #integration-panel pre { padding: .8rem; margin: 0; overflow: auto; background: #edf4ef; border-radius: .55rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .batch-issues { margin-block: 0; color: var(--muted); }
 .batch-select { max-width: 18rem; }
+
+.service-shell { max-width: 55rem; }
+.service-shell h1 { font-size: clamp(1.75rem, 5vw, 2.7rem); }
+.service-shell .checkout-card { overflow-wrap: anywhere; }
+.service-shell .section-header { flex-wrap: wrap; }
+.application-meta { display: grid; gap: .3rem; margin: 0; }
+.application-meta div { display: flex; flex-wrap: wrap; gap: .4rem; }
+.application-meta dt { font-weight: 650; }
+.application-meta dd { margin: 0; }
+.secret-field { display: flex; flex-wrap: wrap; gap: .5rem; }
+.secret-field input:not([type="checkbox"]) { flex: 1 1 15rem; width: auto; }

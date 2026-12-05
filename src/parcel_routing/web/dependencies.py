@@ -22,10 +22,14 @@ async def get_widget_config(
     city_katottg: Annotated[str, Query(pattern=CITY_KATOTTG_PATTERN)],
     session: SessionDep,
 ) -> WidgetConfig:
-    origin = settings.widget_origins.get(shop_id)
-    if origin is None or not await AuthService(session).is_enabled(shop_id):
+    auth = AuthService(session)
+    shop = await auth.enabled_shop(shop_id)
+    origin = (
+        auth.widget_origin(shop, settings.widget_origins) if shop is not None else None
+    )
+    if origin is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "WIDGET_UNAVAILABLE")
-    return WidgetConfig(shop_id, city_katottg, str(origin).rstrip("/"))
+    return WidgetConfig(shop_id, city_katottg, origin.rstrip("/"))
 
 
 WidgetConfigDep = Annotated[WidgetConfig, Depends(get_widget_config)]

@@ -19,6 +19,9 @@ from parcel_routing.modules.orders.shipments.router import (
     router as shipment_registration_router,
 )
 from parcel_routing.modules.partner_applications.router import (
+    review_router as partner_review_router,
+)
+from parcel_routing.modules.partner_applications.router import (
     router as partner_applications_router,
 )
 from parcel_routing.web.router import register_web
@@ -48,4 +51,5 @@ app.include_router(batch_planning_router)
 app.include_router(shipment_registration_router)
 app.include_router(cabinet_details_router)
 app.include_router(partner_applications_router)
+app.include_router(partner_review_router)
 register_web(app)

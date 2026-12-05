@@ -1,6 +1,6 @@
 import { createBatchesView } from "./cabinet-batches.js";
 import { attachPlanning } from "./cabinet-planning.js";
-import { action, element, errorMessage } from "./cabinet-shared.js";
+import { action, element, errorMessage, secretField } from "./cabinet-shared.js";
 
 const api = "/api/v1/cabinet";
 const feedback = document.querySelector("#cabinet-feedback");
@@ -40,6 +40,7 @@ const queueTitles = {
   batched: "У партіях",
   sent: "Відправлені",
 };
+const integrationContent = document.querySelector("#integration-content");
 const contactDialog = document.querySelector("#contact-dialog");
 const batches = createBatchesView(request, showContact, attachPlanning);
 let panel = sessionStorage.getItem("parcelRouting.panel") || "orders";
@@ -60,6 +61,7 @@ function showLogin(message = "") {
   logout.hidden = true;
   initialized = false;
   rows.replaceChildren();
+  integrationContent.replaceChildren();
   more.hidden = true;
 }
 
@@ -155,6 +157,7 @@ function setQueue(state) {
 function selectPanel(next) {
   panel = Object.hasOwn(panels, next) ? next : "orders";
   sessionStorage.setItem("parcelRouting.panel", panel);
+  if (panel !== "integration") integrationContent.replaceChildren();
   feedback.textContent = "";
   for (const [id, section] of Object.entries(panels)) section.hidden = id !== panel;
   for (const button of navigation.querySelectorAll("button")) {
@@ -197,11 +200,42 @@ contactDialog.addEventListener("close", () => {
   document.querySelector("#contact-phone").textContent = "";
 });
 
+function integrationKeyControls(integration) {
+  const controls = element("div", "", "form-stack");
+  if (!integration.can_manage_key) return controls;
+  const status = element("p", integration.has_key ? "Приватний ключ активний." : "Приватний ключ ще не створено.");
+  const message = element("p", "", "notice");
+  message.setAttribute("role", "status");
+  const button = action(integration.has_key ? "Замінити API-ключ" : "Створити API-ключ", async () => {
+    if (integration.has_key && !window.confirm("Старий ключ одразу перестане працювати. Замінити його?")) return;
+    button.disabled = true;
+    message.textContent = "";
+    try {
+      const result = await request("/integration/key", "POST", {replace: integration.has_key});
+      if (!controls.isConnected) return;
+      controls.replaceChildren(
+        element("p", "Ключ створено. Скопіюйте його зараз і збережіть у налаштуваннях сервера магазину. Після закриття розділу повторно його переглянути не можна.", "notice"),
+        secretField("Приватний API-ключ", result.key),
+      );
+    } catch (error) {
+      message.textContent = error.detail === "SHOP_KEY_STATE_CHANGED"
+        ? "Стан ключа змінився. Відкрийте розділ «Інтеграція» ще раз."
+        : "Не вдалося створити ключ. Оновіть стан інтеграції перед повтором.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+  controls.append(status, button, message);
+  return controls;
+}
+
 async function showIntegration() {
-  const content = document.querySelector("#integration-content");
-  content.replaceChildren(element("p", "Завантажуємо налаштування…"));
+  const content = integrationContent;
+  const loading = element("p", "Завантажуємо налаштування…");
+  content.replaceChildren(loading);
   try {
     const integration = await request("/integration");
+    if (!loading.isConnected) return;
     const routing = new URL(integration.widget_url);
     const documentation = element("a", "Відкрити партнерський довідник");
     documentation.href = "/docs/partner-api.html";
@@ -214,6 +248,7 @@ async function showIntegration() {
       element("pre", '<iframe src="' + routing.href + '" title="Вибір пункту доставки"></iframe>'),
       element("p", "Сторінка магазину перевіряє джерело iframe та origin " + routing.origin + ". Повідомлення delivery.selected містить delivery_id, чинний 30 хвилин."),
       element("h2", "Події з сервера магазину"),
+      integrationKeyControls(integration),
       element("p", "Приватний ключ інтеграції додавайте в Authorization: Bearer <shop-key> у серверних запитах."),
       element("pre", 'POST ' + routing.origin + '/api/v1/orders\n' + JSON.stringify({
         delivery_id: "ідентифікатор з віджета",
@@ -226,7 +261,7 @@ async function showIntegration() {
       element("p", "Передайте покупку після оформлення. Для повтору використайте той самий номер і ті самі початкові дані. Скасування передавайте за номером магазину."),
     );
   } catch (error) {
-    content.replaceChildren(element("p", errorMessage(error, "Не вдалося завантажити інтеграцію."), "notice"));
+    if (loading.isConnected) content.replaceChildren(element("p", errorMessage(error, "Не вдалося завантажити інтеграцію."), "notice"));
   }
 }
 

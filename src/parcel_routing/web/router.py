@@ -44,6 +44,16 @@ async def cabinet() -> HTMLResponse:
     return render_page("cabinet.html")
 
 
+@router.get("/service/partners", response_class=HTMLResponse)
+async def service_partners() -> HTMLResponse:
+    return render_page("service-partners.html")
+
+
+@router.get("/invite", response_class=HTMLResponse)
+async def partner_invite() -> HTMLResponse:
+    return render_page("partner-invite.html")
+
+
 def register_web(app: FastAPI) -> None:
     app.include_router(router)
     app.mount("/assets", StaticFiles(directory=ASSETS), name="assets")
