@@ -1,11 +1,31 @@
-from fastapi import APIRouter, FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from parcel_routing.core.config import settings
+
 from .dependencies import WidgetConfigDep
+from .documentation import serve_documentation
 from .pages import ASSETS, render_page
 
 router = APIRouter(include_in_schema=False)
+
+
+@router.get("/", response_class=HTMLResponse)
+async def landing() -> HTMLResponse:
+    origin = settings.demo_store_origin
+    demo_url = f"{str(origin).rstrip('/')}/demo" if origin else ""
+    return render_page("landing.html", demo_url=demo_url)
+
+
+@router.get("/docs")
+async def redirect_documentation(request: Request) -> RedirectResponse:
+    return RedirectResponse(request.url_for("documentation", path=""))
+
+
+@router.api_route("/docs/{path:path}", methods=["GET", "HEAD"])
+async def documentation(path: str, request: Request) -> Response:
+    return await serve_documentation(path, request)
 
 
 @router.get("/widget", response_class=HTMLResponse)

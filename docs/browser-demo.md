@@ -1,49 +1,28 @@
 # Browser checkout demonstration
 
-The bookstore and Parcel Routing are separate ASGI applications. The bookstore
-uses the same embedded widget and partner endpoints available to other shops.
-Checkout simulates a purchase. Its server forwards the delivery information,
-and the manager reads the result in the Parcel Routing cabinet.
+The demo bookstore runs separately from Parcel Routing. It embeds the same
+delivery widget that shops use and sends simulated purchases through the
+[Partner API](partner-api.md).
 
-## Run locally
+## Try the widget
 
-1. Set up PostgreSQL/PostGIS and apply the migrations as described in the
-   [project README](../README.md#run-in-wsl). Import the
-   [Rivne catalog](delengine-import.md#import-and-verify). Set the contact
-   encryption key from the [partner API setup](partner-api.md#submit-an-order).
-2. Use the same enabled shop UUID in `DEMO_STORE__SHOP_ID` and in the keys of
-   `APP_CONFIG__WIDGET_ORIGINS`. Set `DEMO_STORE__SHOP_KEY` to that shop's
-   private server key. The allowed origin must match the address of the
-   bookstore, including its port. Put these entries in the gitignored `.env`:
+Open the widget demo from the Parcel Routing landing page and select a
+pickup point. The demo confirms that the bookstore received the delivery ID
+from the iframe. This action creates a delivery draft.
 
-   ```dotenv
-   APP_CONFIG__WIDGET_ORIGINS={"<shop-uuid>":"http://127.0.0.1:8001"}
-   DEMO_STORE__SHOP_ID=<shop-uuid>
-   DEMO_STORE__SHOP_KEY=<private-server-key>
-   DEMO_STORE__PARCEL_ROUTING_ORIGIN=http://127.0.0.1:8000
-   APP_CONFIG__CABINET_COOKIE_SECURE=false
-   ```
+## Try checkout
 
-   The bookstore server assigns the delivery payer. Its default is CUSTOMER.
-   Set DEMO_STORE__DELIVERY_PAYER=STORE for a shop-paid demonstration.
-   Checkout ignores any payer parameter sent by the browser.
+1. Select **До каталогу** in the widget demo, add a book, and open checkout.
+2. Enter synthetic contact details such as `Demo Customer` and `+380000000000`.
+3. Select a pickup point and confirm the purchase. The bookstore displays the
+   receipt after its server forwards the delivery ID with the order.
+4. With access to the demo shop's cabinet, sign in and compare the displayed
+   order number and pickup address with the entry in **Нові**.
+5. Cancel the purchase from the bookstore and refresh the cabinet queue. The
+   order leaves **Нові**.
 
-   The cookie setting applies to local HTTP. The default requires HTTPS.
-   The demonstration uses Rivne by default. For a different catalog, set
-   `DEMO_STORE__CITY_KATOTTG` to its KATOTTG code.
-3. Prepare an active staff account for the shop using the
-   [cabinet setup](cabinet-api.md#sign-in-and-sign-out).
-4. Start each process in its own terminal:
+The buyer can allow delivery alternatives in checkout. The bookstore starts
+with that option disabled. The delivery payer is assigned by the demo server.
 
-   ```bash
-   uv run --locked uvicorn parcel_routing.main:app --host 127.0.0.1 --port 8000
-   uv run --locked uvicorn parcel_routing.demo_store.main:app --host 127.0.0.1 --port 8001
-   ```
-
-Open the bookstore at `http://127.0.0.1:8001/` and the cabinet at
-`http://127.0.0.1:8000/cabinet`. Add a book, enter sample contact details, and
-select a pickup point in the iframe. The bookstore reads `delivery_id` through
-`postMessage` and uses its server key only in the backend forwarding call.
-After checkout, sign in to the cabinet and match the order number and pickup
-address. Cancel from the bookstore and refresh the cabinet queue to check
-that the order has left it.
+For an integration of your own, see [delivery selection in the browser](partner-api.md#delivery-selection-in-the-browser)
+and [order submission](partner-api.md#submit-an-order).

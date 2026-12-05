@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
@@ -25,6 +26,8 @@ class Settings(BaseSettings):
     db: DatabaseSettings
     order_secret_key: SecretStr | None = None
     cabinet_cookie_secure: bool = True
+    demo_store_origin: BrowserOrigin | None = None
+    docs_dist: Path = Path("docs/.vitepress/dist")
     shop_handover_kop: dict[UUID, dict[str, Annotated[int, Field(ge=0)]]] = Field(
         default_factory=dict
     )
