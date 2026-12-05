@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import RowMapping, func, select
+from sqlalchemy import RowMapping, func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import Parcel, ShopOrder
@@ -63,6 +63,23 @@ class OrderRepository:
             )
             return (await self.session.execute(query)).mappings().all()
 
+        if state == "preparing":
+            packing = (
+                select(
+                    func.count().label("parcel_count"),
+                    func.count(Parcel.weight_g).label("weighed_count"),
+                )
+                .where(Parcel.active, Parcel.order_id == ShopOrder.id)
+                .correlate(ShopOrder)
+                .lateral()
+            )
+            query = query.join(packing, true()).add_columns(
+                packing.c.parcel_count,
+                (
+                    (packing.c.parcel_count > 0)
+                    & (packing.c.parcel_count == packing.c.weighed_count)
+                ).label("ready_for_batch"),
+            )
         query = query.where(
             ShopOrder.state == state, ShopOrder.current_batch_id.is_(None)
         )

@@ -77,6 +77,14 @@ async def test_batch_operations_validate_shop_packing_and_revision_f10_f32(
     assert blocked.json()["detail"] == "ORDER_NOT_READY"
     assert await session.scalar(select(func.count()).select_from(Batch)) == 0
     assert (await client.get(BATCHES)).json() == {"items": []}
+    preparing = {
+        item["order_id"]: item
+        for item in (await client.get(f"{ORDERS}?state=preparing")).json()["items"]
+    }
+    assert preparing[str(first.id)]["parcel_count"] == 2
+    assert preparing[str(first.id)]["ready_for_batch"] is True
+    assert preparing[str(incomplete.id)]["ready_for_batch"] is False
+    assert str(foreign.id) not in preparing
 
     created = await client.post(BATCHES, json={"order_ids": [str(first.id)]})
     assert created.status_code == 201

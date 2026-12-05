@@ -41,6 +41,8 @@ from .schemas import (
     OrderSubmission,
     PackingSnapshot,
     PackingUpdate,
+    PreparingOrderItem,
+    PreparingOrderPage,
     TransferOrderItem,
     TransferOrderPage,
     WorkQueue,
@@ -64,7 +66,7 @@ class OrderService:
 
     async def list_work_orders(
         self, shop_id: UUID, *, limit: int, offset: int, state: WorkQueue
-    ) -> NewOrderPage | TransferOrderPage:
+    ) -> NewOrderPage | PreparingOrderPage | TransferOrderPage:
         rows = await self.repository.queue_rows(
             shop_id, limit=limit, offset=offset, state=state
         )
@@ -77,6 +79,11 @@ class OrderService:
             for row in items
         ]
         next_offset = offset + limit if len(rows) > limit else None
+        if state == "preparing":
+            return PreparingOrderPage(
+                items=[PreparingOrderItem.model_validate(row) for row in data],
+                next_offset=next_offset,
+            )
         if state in ("batched", "sent"):
             return TransferOrderPage(
                 items=[TransferOrderItem.model_validate(row) for row in data],

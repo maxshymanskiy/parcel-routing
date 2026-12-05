@@ -25,6 +25,16 @@ class NewOrderPage(BaseModel):
     next_offset: int | None
 
 
+class PreparingOrderItem(NewOrderItem):
+    parcel_count: int
+    ready_for_batch: bool
+
+
+class PreparingOrderPage(BaseModel):
+    items: list[PreparingOrderItem]
+    next_offset: int | None
+
+
 class ParcelMeasurements(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

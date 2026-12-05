@@ -13,6 +13,7 @@ from .schemas import (
     PackingSnapshot,
     PackingUpdate,
     PreparationUpdate,
+    PreparingOrderPage,
     TransferOrderPage,
     WorkQueue,
 )
@@ -27,7 +28,7 @@ async def get_new_orders(
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0, le=2**63 - 1)] = 0,
     state: WorkQueue = "accepted",
-) -> NewOrderPage | TransferOrderPage:
+) -> NewOrderPage | PreparingOrderPage | TransferOrderPage:
     return await service.list_work_orders(
         shop_id, limit=limit, offset=offset, state=state
     )
