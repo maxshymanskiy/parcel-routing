@@ -14,7 +14,9 @@ router = APIRouter(include_in_schema=False)
 @router.get("/", response_class=HTMLResponse)
 async def landing() -> HTMLResponse:
     origin = settings.demo_store_origin
-    demo_url = f"{str(origin).rstrip('/')}/demo" if origin else ""
+    demo_url = (
+        f"{str(origin).rstrip('/')}/demo" if origin else "/docs/browser-demo.html"
+    )
     return render_page("landing.html", demo_url=demo_url)
 
 

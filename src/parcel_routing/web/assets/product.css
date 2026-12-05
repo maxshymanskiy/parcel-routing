@@ -1,0 +1,17 @@
+:root {
+  color-scheme: light;
+  --canvas: #f7f5f1;
+  --paper: #fdfcfb;
+  --ink: #292524;
+  --muted: #6b625b;
+  --line: #e7e0d8;
+  --control-line: #a89d92;
+  --soft: #efeae2;
+  --accent: #8a633a;
+  --primary: #44403c;
+  --primary-dark: #292524;
+  --focus: #85603b;
+  --font-ui: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-code: "Geist Mono", "Cascadia Code", Consolas, monospace;
+  --radius: .55rem;
+}

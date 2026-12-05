@@ -33,12 +33,15 @@ async def test_widget_uses_only_the_configured_parent_origin_f04(
     origin = TypeAdapter(BrowserOrigin).validate_python(STORE_ORIGIN)
     monkeypatch.setitem(settings.widget_origins, shop.id, origin)
     page = await transactional_client.get(
-        "/widget", params=params | {"origin": "https://unregistered.example"}
+        "/widget",
+        params=params | {"origin": "https://unregistered.example", "theme": "dark"},
     )
     assert page.status_code == 200
     assert page.headers["Content-Security-Policy"] == f"frame-ancestors {STORE_ORIGIN}"
     assert f'data-origin="{STORE_ORIGIN}"' in page.text
     assert "unregistered.example" not in page.text
+    assert 'href="/assets/widget.css"' in page.text
+    assert 'href="/assets/browser.css"' not in page.text
 
     shop.access_enabled = False
     await session.flush()

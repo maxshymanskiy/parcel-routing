@@ -4,16 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Пункт отримання · Parcel Routing</title>
-  <link rel="stylesheet" href="/assets/browser.css">
+  <link rel="stylesheet" href="/assets/widget.css">
   <script src="/assets/widget.js" defer></script>
 </head>
 <body class="widget-page">
   <main id="pickup-widget" data-shop="$shop_id" data-city="$city_katottg" data-origin="$shop_origin">
-    <h1>Пункт отримання</h1>
+    <header class="widget-heading">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 10-8 10S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      <h1>Пункт отримання</h1>
+    </header>
     <form id="point-search" class="widget-filters" role="search">
-      <label for="query">Номер або адреса
-        <input id="query" type="search" placeholder="Наприклад, Буковинська" maxlength="100">
-      </label>
+      <div class="widget-search">
+        <label for="query">Номер або адреса
+          <input id="query" type="search" placeholder="Наприклад, Буковинська" maxlength="100">
+        </label>
+        <button class="primary" type="submit">Знайти</button>
+      </div>
       <div class="filter-row">
         <label for="carrier">Перевізник
           <select id="carrier">
@@ -31,9 +37,8 @@
           </select>
         </label>
       </div>
-      <button type="submit" class="secondary">Знайти пункти</button>
     </form>
-    <p id="point-status" class="notice" role="status"></p>
+    <p id="point-status" class="widget-status" role="status"></p>
     <ul id="point-list" class="point-list" aria-label="Доступні пункти"></ul>
     <button id="more-points" class="secondary" type="button" hidden>Показати ще</button>
   </main>

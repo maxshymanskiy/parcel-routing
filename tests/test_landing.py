@@ -32,6 +32,21 @@ async def test_public_landing_links_to_configured_demo_and_application_f30(
     assert "/api/v1/partner-applications" in page.text + script.text
 
 
+async def test_landing_links_to_demo_guide_without_a_storefront(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from parcel_routing.core.config import settings
+
+    monkeypatch.setattr(settings, "demo_store_origin", None)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app), base_url="https://routing.example"
+    ) as client:
+        page = await client.get("/")
+
+    assert page.status_code == 200
+    assert 'href="/docs/browser-demo.html"' in page.text
+
+
 async def test_public_vitepress_build_and_api_auth_f30(
     app: FastAPI, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
