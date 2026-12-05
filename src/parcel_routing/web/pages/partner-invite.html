@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Запрошення до кабінету · Parcel Routing</title>
+  <link rel="stylesheet" href="/assets/browser.css">
+  <script type="module" src="/assets/partner-invite.js"></script>
+</head>
+<body class="cabinet-page">
+  <header class="cabinet-header">
+    <div class="page-shell header-content">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">PR</span> Parcel Routing</a>
+    </div>
+  </header>
+  <main class="page-shell cabinet-main">
+    <section class="login-card form-stack" aria-labelledby="invite-title">
+      <h1 id="invite-title">Запрошення до кабінету</h1>
+      <p id="invite-feedback" class="notice" role="status"></p>
+      <form id="invite-form" class="form-stack" method="post" hidden>
+        <p>Задайте пароль для кабінету магазину. Логіном буде email, указаний у заявці.</p>
+        <label>Пароль
+          <input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+        </label>
+        <p class="muted">Від 12 до 128 символів.</p>
+        <button type="submit">Активувати кабінет</button>
+      </form>
+      <a id="invite-sign-in" href="/cabinet" hidden>Увійти до кабінету</a>
+    </section>
+  </main>
+</body>
+</html>

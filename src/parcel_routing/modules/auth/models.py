@@ -29,7 +29,8 @@ class Shop(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(String(255))
     access_enabled: Mapped[bool] = mapped_column(server_default=false())
-    integration_key_hash: Mapped[str] = mapped_column(Text)
+    integration_key_hash: Mapped[str | None] = mapped_column(Text)
+    widget_origin: Mapped[str | None] = mapped_column(Text)
 
 
 class StaffAccount(Base):
@@ -39,6 +40,7 @@ class StaffAccount(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     login: Mapped[str] = mapped_column(Text)
     password_hash: Mapped[str] = mapped_column(Text)
+    is_service_operator: Mapped[bool] = mapped_column(server_default=false())
     hashed_password: Mapped[str] = synonym("password_hash")
     is_active: ClassVar[bool] = True
     is_superuser: ClassVar[bool] = False

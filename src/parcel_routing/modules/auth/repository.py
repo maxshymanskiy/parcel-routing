@@ -43,3 +43,17 @@ class AuthRepository:
         if lock:
             query = query.with_for_update(read=True)
         return await self.session.scalar(query) is not None
+
+    async def enabled_shop(self, shop_id: UUID) -> Shop | None:
+        return await self.session.scalar(
+            select(Shop).where(Shop.id == shop_id, Shop.access_enabled)
+        )
+
+    async def can_manage_shop_key(self, account_id: UUID, shop_id: UUID) -> bool:
+        query = select(ShopMember.account_id).where(
+            ShopMember.account_id == account_id,
+            ShopMember.shop_id == shop_id,
+            ShopMember.active,
+            ShopMember.role == "owner",
+        )
+        return await self.session.scalar(query) is not None

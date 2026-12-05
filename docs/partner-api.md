@@ -75,7 +75,7 @@ After checkout, the shop server sends `POST /api/v1/orders` with JSON and the
 header `Authorization: Bearer <shop-key>`. The key stays on the shop server and
 identifies the shop to the API.
 
-Use the key provided for the shop. Missing, unrecognized or disabled shop
+Create the key in the [shop cabinet](cabinet-api.md#set-up-a-shop-integration). Missing, unrecognized or disabled shop
 credentials return `401 Unauthorized` with `WWW-Authenticate: Bearer`.
 The integration can return `503 Service Unavailable` when order protection is
 unavailable. Treat a `503` as a temporary failure and retry the same payload.

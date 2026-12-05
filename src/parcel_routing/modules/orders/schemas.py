@@ -139,9 +139,3 @@ class DeliveryDraftCreate(BaseModel):
 class DeliveryDraftReceipt(BaseModel):
     delivery_id: UUID
     expires_at: datetime
-
-
-class IntegrationInfo(BaseModel):
-    shop_id: UUID
-    allowed_origin: str | None
-    widget_url: str
