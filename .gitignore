@@ -11,3 +11,4 @@ __pycache__/
 *.sqlite
 *.sqlite3
 *.egg-info/
+/.vscode

@@ -57,7 +57,7 @@ class SeedConflict(Exception):
     """An existing configuration conflicts with the synthetic fixtures."""
 
 
-async def _seed_manager(
+async def ensure_demo_manager(
     session: AsyncSession, shop_id: UUID, login: str, password: str
 ) -> None:
     account = await session.scalar(
@@ -171,7 +171,7 @@ async def seed_demo(
         ):
             raise SeedConflict("The configured ID belongs to a different shop or key.")
 
-        await _seed_manager(session, shop_id, login, password)
+        await ensure_demo_manager(session, shop_id, login, password)
         for point in POINTS:
             await _seed_point(session, point)
 

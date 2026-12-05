@@ -15,5 +15,20 @@ services:
       timeout: 3s
       retries: 15
 
+  demo:
+    profiles: [demo]
+    build: .
+    init: true
+    env_file: .env
+    environment:
+      CARRIER_SIMULATOR__DATABASE_PATH: /data/carriers.sqlite3
+    ports:
+      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:8001:8001"
+      - "127.0.0.1:8002:8002"
+    volumes:
+      - demo_carriers:/data
+
 volumes:
   pgdata:
+  demo_carriers:

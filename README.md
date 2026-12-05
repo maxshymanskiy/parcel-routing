@@ -52,6 +52,51 @@ curl --fail http://127.0.0.1:8000/health
 
 `GET /health` returns HTTP 200 and `{"status":"ok"}` without connecting to the database.
 
+## Launch the bookstore demo with an existing database
+
+With local PostgreSQL running, keep the existing `APP_CONFIG__DB__URL`,
+`APP_CONFIG__ORDER_SECRET_KEY`, `DEMO_STORE__SHOP_ID`, and `DEMO_STORE__SHOP_KEY`
+in the root `.env`. The database must already contain the enabled bookstore
+and its pickup point catalog. Start the demo container from the repository root:
+
+```bash
+docker compose up --build demo
+```
+
+The image contains the three Python services and the built VitePress docs.
+On Docker Desktop with WSL, the container reaches the existing PostgreSQL
+through `host.docker.internal` using the port and credentials from `.env`.
+Compose publishes the three application ports on `127.0.0.1`.
+
+The launcher applies pending migrations and prepares the bookstore manager.
+Open the [bookstore](http://127.0.0.1:8001/), the
+[manager cabinet](http://127.0.0.1:8000/cabinet), the
+[carrier simulator](http://127.0.0.1:8002/docs), or the
+[partner documentation](http://127.0.0.1:8000/docs/). Use `127.0.0.1` in the
+browser to match the configured widget origins. Press Ctrl+C to stop the demo.
+The `demo_carriers` Docker volume keeps issued test waybills across restarts.
+
+The terminal displays the manager login. If the shop has no active manager,
+the launcher creates `demo-manager` and displays the generated password once.
+Save that password for later logins. To choose credentials for the initial
+account, set `PARCEL_ROUTING_DEMO_MANAGER_LOGIN` and
+`PARCEL_ROUTING_DEMO_MANAGER_PASSWORD` in `.env` before the first launch.
+
+For direct Python execution, run `./demo.py` to start all three services, or
+run each command below in its own terminal:
+
+```bash
+./demo.py api
+./demo.py store
+./demo.py simulator
+```
+
+The simulator stores issued test waybills in `.demo-carriers.sqlite3` by
+default. Set `CARRIER_SIMULATOR__DATABASE_PATH` in `.env` to reuse a different
+SQLite file. To build the partner documentation or start VitePress separately,
+use `npm --prefix docs ci` followed by `npm --prefix docs run build`
+or `npm --prefix docs run dev`.
+
 ## Partner website
 
 Open the landing page at [localhost:8000](http://127.0.0.1:8000/). It
