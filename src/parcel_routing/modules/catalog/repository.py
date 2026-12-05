@@ -182,6 +182,7 @@ async def fetch_point_details(
 ) -> Sequence[RowMapping]:
     if not point_ids:
         return ()
+    location = cast(PickupPoint.location, Geometry())
     query = (
         select(
             PickupPoint.id,
@@ -190,6 +191,8 @@ async def fetch_point_details(
             PickupPoint.address,
             PickupPoint.active,
             Carrier.adapter_code.label("carrier_code"),
+            func.ST_Y(location).label("latitude"),
+            func.ST_X(location).label("longitude"),
         )
         .join(Carrier)
         .where(PickupPoint.id.in_(point_ids))

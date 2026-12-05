@@ -72,7 +72,17 @@ async def test_trial_decisions_and_stale_previews_f12_f13_f14_f24(
     revision = batch["revision"]
     initial_plan = await calculate(client, path, revision)
     assert initial_plan["plan"]["totals"]["store_total_kop"] == 21_000
+    assert initial_plan["map_points"] == []
+    assert initial_plan["initial_tariffs_kop"][first_id] == sum(
+        box["price_kop"] for box in planned_order(initial_plan, first_id)["assignments"]
+    )
     trial = await calculate(client, path, revision, order_id=first_id)
+    map_points = {item["id"]: item for item in trial["map_points"]}
+    assert set(map_points) == {initial_id, alternative_id}
+    assert map_points[initial_id]["longitude"] == pytest.approx(26.25)
+    assert map_points[initial_id]["latitude"] == pytest.approx(50.62)
+    assert map_points[alternative_id]["latitude"] == pytest.approx(50.623)
+    assert trial["initial_tariffs_kop"] == {}
     assert trial["plan"]["trial"]["best_single_point"]["store_delta_kop"] == -2_000
     assert trial["plan"]["trial"]["best_single_point"]["customer_kop"] == 0
     assert {
@@ -113,6 +123,7 @@ async def test_trial_decisions_and_stale_previews_f12_f13_f14_f24(
     assert approved.status_code == 200, approved.text
     assert approved.json() == {"revision": revision + 1}
     renewed = await calculate(client, path, revision + 1)
+    assert renewed["initial_tariffs_kop"] == initial_plan["initial_tariffs_kop"]
     order = planned_order(renewed, first_id)
     assert {item["point_id"] for item in order["assignments"]} == {alternative_id}
     assert {item["point_id"] for item in order["offers"]} == (
@@ -222,7 +233,9 @@ async def test_confirmation_blocks_incomplete_plans_and_requires_cover_ack_f22_f
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client = transactional_client
-    batch, _, _, _, _, shop, _ = await setup_batch(client, session, staff_password_hash)
+    batch, _, second, _, _, shop, _ = await setup_batch(
+        client, session, staff_password_hash
+    )
     path = f"{BATCHES}/{batch['id']}"
     revision = batch["revision"]
 
@@ -231,6 +244,7 @@ async def test_confirmation_blocks_incomplete_plans_and_requires_cover_ack_f22_f
     monkeypatch.setitem(settings.shop_handover_kop, shop.id, {"novaposhta": 3000})
     incomplete = await calculate(client, path, revision)
     assert incomplete["plan"]["totals"]["complete"] is False
+    assert incomplete["initial_tariffs_kop"][str(second.id)] is None
     failed = await client.post(
         f"{path}/plan-versions",
         json={**request_for(incomplete), "acknowledge_coverage": True},

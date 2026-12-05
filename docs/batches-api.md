@@ -46,3 +46,17 @@ A repeated call preserves the existing timestamps, even when it includes new
 boxes. The batch detail includes handed_over_at per box. GET /orders with
 state=batched lists batch orders with boxes still to hand over. With state=sent
 it lists fully handed-over orders. Both views include the counts.
+
+## Compare pickup points and tariffs
+
+`POST /batches/{batch_id}/calculate` accepts the current `revision`. The
+`initial_tariffs_kop` field gives the sum of comparable parcel tariffs at
+each order's original point. A `null` value means a complete original tariff
+is unavailable. The batch summary uses `plan.baseline` to compare total store
+costs, including shared carrier handover fees.
+
+With `order_id`, the calculation returns `map_points` for the original point
+and points in the reviewed options, including coordinates when available.
+Selecting a marker previews the option. The manager can copy a proposal and
+record the buyer's agreement through the existing decision route. Only an
+explicit decision can change the options available to the working plan.

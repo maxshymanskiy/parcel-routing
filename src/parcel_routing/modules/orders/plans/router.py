@@ -12,6 +12,7 @@ from .schemas import (
     CalculateRequest,
     ConfirmPlanRequest,
     DecisionRequest,
+    MapPoint,
     ReviewedPlanRequest,
     VersionDetail,
     VersionSummary,
@@ -26,6 +27,8 @@ class PlanCalculation(BaseModel):
     token: str
     locked_order_ids: list[UUID]
     plan: PlanResult
+    map_points: list[MapPoint]
+    initial_tariffs_kop: dict[UUID, int | None]
 
 
 class BatchRevision(BaseModel):
@@ -39,14 +42,16 @@ async def calculate(
     shop_id: CabinetShopDep,
     service: BatchPlanServiceDep,
 ) -> PlanCalculation:
-    plan, locked_ids = await service.calculate(
-        shop_id, batch_id, request.revision, request.order_id
+    result = await service.calculate(
+        shop_id, batch_id, request.revision, request.order_id, include_display=True
     )
     return PlanCalculation(
         revision=request.revision,
-        token=plan_token(plan),
-        locked_order_ids=locked_ids,
-        plan=plan,
+        token=plan_token(result.plan),
+        locked_order_ids=result.locked_order_ids,
+        plan=result.plan,
+        map_points=result.map_points,
+        initial_tariffs_kop=result.initial_tariffs_kop,
     )
 
 

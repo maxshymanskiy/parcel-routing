@@ -8,7 +8,7 @@ from parcel_routing.modules.catalog.service import load_candidate_points
 
 from .schemas import OrderInput, PlanResult, Strategy
 from .service import calculate_plan, point_selection
-from .tariffs import TariffCatalog
+from .tariffs import TariffCatalog, demo_tariffs, quote_parcel
 from .trial import EXTENDED_RADIUS_M, allow_preview
 
 
@@ -42,3 +42,31 @@ async def calculate_catalog_plan(
         trial_order_id=trial_order_id,
         tariffs=tariffs,
     )
+
+
+async def initial_pickup_tariffs(
+    session: AsyncSession,
+    orders: Sequence[OrderInput],
+    *,
+    handover_costs: Mapping[str, int] | None = None,
+) -> dict[UUID, int | None]:
+    tariffs = demo_tariffs()
+    fees = tariffs.handover_costs if handover_costs is None else handover_costs
+    points = await load_candidate_points(
+        session,
+        {order.id: PointSearch(order.initial_point_id, ()) for order in orders},
+    )
+    totals = {}
+    for order in orders:
+        point = points.get(order.id, {}).get(order.initial_point_id)
+        amounts = []
+        if point is not None:
+            for parcel in order.parcels:
+                offers, _ = quote_parcel(point, parcel, tariffs, fees)
+                if not offers:
+                    break
+                amounts.append(min(offer.price_kop for offer in offers))
+        totals[order.id] = (
+            sum(amounts) if amounts and len(amounts) == len(order.parcels) else None
+        )
+    return totals

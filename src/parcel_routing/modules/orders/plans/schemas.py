@@ -17,6 +17,14 @@ class CalculateRequest(RevisionRequest):
     order_id: UUID | None = None
 
 
+class MapPoint(BaseModel):
+    id: UUID
+    carrier_code: str
+    address: str | None
+    latitude: float | None
+    longitude: float | None
+
+
 class ReviewedPlanRequest(RevisionRequest):
     token: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 

@@ -62,6 +62,8 @@ class PointDetails:
     address: str | None
     active: bool
     carrier_code: str
+    latitude: float | None = None
+    longitude: float | None = None
 
 
 class ParcelMeasurements(Protocol):

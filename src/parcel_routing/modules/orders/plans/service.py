@@ -1,4 +1,5 @@
 import json
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
 from uuid import UUID
@@ -7,7 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from parcel_routing.core.config import settings
 from parcel_routing.modules.auth.service import AuthService
-from parcel_routing.modules.planning.catalog_inputs import calculate_catalog_plan
+from parcel_routing.modules.catalog.service import point_details
+from parcel_routing.modules.planning.catalog_inputs import (
+    calculate_catalog_plan,
+    initial_pickup_tariffs,
+)
 from parcel_routing.modules.planning.schemas import (
     PlanResult,
 )
@@ -30,6 +35,7 @@ from .repository import PlanRepository
 from .schemas import (
     ConfirmPlanRequest,
     DecisionRequest,
+    MapPoint,
     ReviewedPlanRequest,
     VersionDetail,
     VersionSummary,
@@ -46,6 +52,14 @@ def plan_token(plan: PlanResult) -> str:
     return sha256(payload.encode()).hexdigest()
 
 
+@dataclass(frozen=True, slots=True)
+class BatchCalculation:
+    plan: PlanResult
+    locked_order_ids: list[UUID]
+    map_points: list[MapPoint]
+    initial_tariffs_kop: dict[UUID, int | None]
+
+
 class BatchPlanService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -59,7 +73,9 @@ class BatchPlanService:
         batch_id: UUID,
         revision: int,
         trial_order_id: UUID | None = None,
-    ) -> tuple[PlanResult, list[UUID]]:
+        *,
+        include_display: bool = False,
+    ) -> BatchCalculation:
         batch = await get_batch(
             self.session, shop_id, batch_id, revision=revision, read_lock=True
         )
@@ -88,14 +104,49 @@ class BatchPlanService:
         locked_ids = [order_id for order_id in ids if order_id in locks]
         # Release the consistent input snapshot before tariff and spatial search.
         await self.session.commit()
+        handover_costs = settings.shop_handover_kop.get(shop_id)
         plan = await calculate_catalog_plan(
             self.session,
             inputs,
             strategy=strategy,
-            handover_costs=settings.shop_handover_kop.get(shop_id),
+            handover_costs=handover_costs,
             trial_order_id=trial_order_id,
         )
-        return plan, locked_ids
+        map_points = []
+        initial_tariffs = {}
+        if include_display and plan.trial is not None:
+            trial = plan.trial
+            initial_point_id = next(
+                order.initial_point_id for order in inputs if order.id == trial.order_id
+            )
+            options = (
+                trial.current,
+                trial.best_single_point,
+                trial.best_split,
+                *trial.single_point_options,
+            )
+            point_ids = {initial_point_id} | {
+                assignment.point_id
+                for option in options
+                if option is not None
+                for assignment in option.assignments
+            }
+            points = await point_details(self.session, point_ids)
+            map_points = [
+                MapPoint(
+                    id=point.id,
+                    carrier_code=point.carrier_code,
+                    address=point.address,
+                    latitude=point.latitude,
+                    longitude=point.longitude,
+                )
+                for point in points.values()
+            ]
+        elif include_display:
+            initial_tariffs = await initial_pickup_tariffs(
+                self.session, inputs, handover_costs=handover_costs
+            )
+        return BatchCalculation(plan, locked_ids, map_points, initial_tariffs)
 
     async def _reviewed_plan(
         self,
@@ -104,12 +155,12 @@ class BatchPlanService:
         request: ReviewedPlanRequest,
         trial_order_id: UUID | None = None,
     ) -> PlanResult:
-        plan, _ = await self.calculate(
+        result = await self.calculate(
             shop_id, batch_id, request.revision, trial_order_id
         )
-        if plan_token(plan) != request.token:
+        if plan_token(result.plan) != request.token:
             raise BatchRevisionConflict
-        return plan
+        return result.plan
 
     async def _lock_order(
         self, shop_id: UUID, batch_id: UUID, order_id: UUID
