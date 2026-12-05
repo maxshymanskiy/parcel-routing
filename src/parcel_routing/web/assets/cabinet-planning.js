@@ -1,4 +1,24 @@
+import { mountPointMap } from "./cabinet-map.js";
 import { action, checkbox, element, errorMessage } from "./cabinet-shared.js";
+
+const trialDialog = document.querySelector("#trial-dialog");
+const trialTitle = document.querySelector("#trial-title");
+const trialStatus = document.querySelector("#trial-status");
+const trialContent = document.querySelector("#trial-content");
+let activeMap = null;
+let trialSequence = 0;
+
+trialDialog.addEventListener("cancel", (event) => {
+  if (trialContent.inert) event.preventDefault();
+});
+trialDialog.addEventListener("close", () => {
+  if (trialDialog.open) return;
+  trialSequence++;
+  activeMap?.destroy();
+  activeMap = null;
+  trialContent.replaceChildren();
+  trialStatus.textContent = "";
+});
 
 const money = new Intl.NumberFormat("uk-UA", { style: "currency", currency: "UAH" });
 const operators = { novaposhta: "Нова пошта", meest: "Meest", ukrposhta: "Укрпошта" };
@@ -30,6 +50,12 @@ const measurements = {
   length_mm: "довжина",
   width_mm: "ширина",
   height_mm: "висота",
+};
+const recommendations = {
+  RECOMMENDED: "Є підстава запропонувати покупцю",
+  MANAGER_DECISION: "Доплата потребує рішення магазину",
+  NO_IMPROVEMENT: "Переваг за заданою стратегією немає",
+  INCOMPLETE: "Для порівняння бракує даних",
 };
 
 function amount(kop) {
@@ -137,22 +163,25 @@ function planView(plan, { cancelled = [], buttonsFor = null } = {}) {
   return view;
 }
 
-export function attachPlanning({ batch, detail, request, feedback, run, reopen }) {
+export function attachPlanning({ batch, detail, request, feedback, run, showContact, onPlan, onPlanError, reopen }) {
   const path = "/batches/" + batch.id;
   const section = element("section", "", "form-stack batch-form");
   const toolbar = element("div", "", "queue-choices");
   const planning = element("div", "", "form-stack");
   const history = element("div", "", "form-stack");
   const shipments = element("div", "", "form-stack");
-  const trialPanel = element("div", "", "form-stack");
+
   const status = element("p", "", "notice");
+  let initialTariffs = {};
   status.setAttribute("role", "status");
-  section.append(element("h2", "План доставки"), toolbar, status, planning, trialPanel, history, shipments);
+  section.append(element("h2", "План доставки"), toolbar, status, planning, history, shipments);
   detail.append(section);
 
-  function onPlan(data) {
+  function renderPlan(data) {
     if (!section.isConnected) return;
     const { revision, token, plan, locked_order_ids } = data;
+    initialTariffs = data.initial_tariffs_kop;
+    onPlan(batch.id, revision, plan, initialTariffs);
     const buttonsFor = (order) => {
       const buttons = element("div", "", "queue-choices");
       const locked = locked_order_ids.includes(order.order_id);
@@ -165,7 +194,7 @@ export function attachPlanning({ batch, detail, request, feedback, run, reopen }
           feedback.textContent = "Фіксацію знято.";
         })));
       } else {
-        if (entry?.allow_alternatives) buttons.append(action("Порівняти альтернативи", () => run(() => showTrial(order.order_id))));
+        if (entry?.allow_alternatives) buttons.append(action("Порівняти альтернативи", () => showTrial(order.order_id)));
         if (order.assignments.length) buttons.append(action("Зафіксувати маршрут", () => run(async () => {
           await request(path + "/orders/" + order.order_id + "/route-lock", "POST", { revision, token });
           await reopen();
@@ -182,6 +211,7 @@ export function attachPlanning({ batch, detail, request, feedback, run, reopen }
         const acknowledge_coverage = coverage.querySelector("input").checked;
         const stored = await request(path + "/plan-versions", "POST", { revision, token, acknowledge_coverage });
         displayVersion(stored);
+        onPlan(batch.id, stored.revision, stored.plan, initialTariffs, true);
         feedback.textContent = "План збережено.";
       }), ""));
     }
@@ -190,85 +220,178 @@ export function attachPlanning({ batch, detail, request, feedback, run, reopen }
 
   async function calculate() {
     planning.replaceChildren();
-    trialPanel.replaceChildren();
     status.textContent = "Розраховуємо план…";
     try {
       const result = await request(path + "/calculate", "POST", { revision: batch.revision });
-      onPlan(result);
+      renderPlan(result);
       status.textContent = result.plan.orders.length ? "" : "У партії немає коробок для планування.";
     } catch (error) {
-      status.textContent = errorMessage(error, "Не вдалося розрахувати план.");
+      const message = errorMessage(error, "Не вдалося розрахувати план.");
+      status.textContent = message;
+      if (section.isConnected) onPlanError(batch.id, batch.revision, message);
     }
   }
 
   async function showTrial(orderId) {
-    const data = await request(path + "/calculate", "POST", { revision: batch.revision, order_id: orderId });
-    const { revision, token, plan } = data;
-    if (!plan.trial) return;
     const entry = batch.orders.find((order) => order.order_id === orderId);
-    const options = [
-      ["Поточний план", "current"],
-      ["Найкращий один пункт", "best_single_point"],
-      ["Розподіл між двома пунктами", "best_split"],
-    ];
-    const reasons = {
-      RECOMMENDED: "Є підстава запропонувати покупцю",
-      MANAGER_DECISION: "Потребує рішення магазину щодо доплати",
-      NO_IMPROVEMENT: "Переваг за заданою стратегією немає",
-      INCOMPLETE: "Для порівняння бракує даних",
+    if (!entry) return;
+    const sequence = ++trialSequence;
+    activeMap?.destroy();
+    activeMap = null;
+    trialContent.replaceChildren();
+    trialTitle.textContent = "Пункти отримання · " + entry.external_order_id;
+    trialStatus.textContent = "Порівнюємо пункти…";
+    if (!trialDialog.open) trialDialog.showModal();
+
+    try {
+      const data = await request(path + "/calculate", "POST", { revision: batch.revision, order_id: orderId });
+      if (sequence !== trialSequence || !trialDialog.open) return;
+      if (!data.plan.trial) {
+        trialStatus.textContent = "Для цього замовлення порівняння недоступне.";
+        return;
+      }
+      showTrialResults(entry, data, sequence);
+      trialStatus.textContent = "";
+    } catch (error) {
+      if (sequence === trialSequence && trialDialog.open) {
+        trialStatus.textContent = errorMessage(error, "Не вдалося завантажити пункти.");
+      }
+    }
+  }
+
+  function showTrialResults(entry, { revision, token, plan, map_points = [], locked_order_ids }, sequence) {
+    const trial = plan.trial;
+    const points = new Map(map_points.map((point) => [point.id, point]));
+    const initial = points.get(entry.pickup_point_id);
+    const canRecord = entry.allow_alternatives && !locked_order_ids.includes(entry.order_id);
+    const labelForPoint = (point) => {
+      if (!point) return "Адресу не вказано";
+      const carrier = operators[point.carrier_code] || point.carrier_code;
+      if (point.address?.startsWith(carrier)) return point.address;
+      return carrier + " · " + (point.address || "Адресу не вказано");
     };
-    const panel = element("div", "", "form-stack");
-    panel.append(element("h2", "Проба · " + entry.external_order_id), issueList(plan.trial.issues));
-    const decide = (kind, choice, point_id) => run(async () => {
-      await request(path + "/orders/" + orderId + "/decisions", "POST", { revision, token, kind, choice, point_id });
-      await reopen();
-      feedback.textContent = kind === "declined" ? "Відмову збережено. Попередні умови діють." : "Домовленість збережено.";
-    });
-    function trialCard(label, option, key, pointId) {
-      const card = element("article", "", "form-stack batch-form");
-      card.append(element("h3", label));
-      if (!option?.assignments.length) {
-        card.append(element("p", "Варіант недоступний.", "muted"));
-        return card;
-      }
-      card.append(
-        element("p", "Покупець · " + amount(option.customer_kop) + " | " + term(option.days)),
-        element("p", "Магазин за партію · " + amount(option.store_batch_kop) +
-          (option.store_delta_kop === null ? " · неповні дані" : " | Різниця · " + amount(option.store_delta_kop))),
-        assignments(option.assignments),
-      );
-      if (key !== "current") {
-        const buttons = element("div", "", "queue-choices");
-        card.append(element("p", reasons[option.recommendation], "muted"));
-        buttons.append(action("Покупець погодив цей варіант", () => decide("approved", key, pointId)));
-        if (key === "best_single_point") {
-          buttons.append(action("Покупець вимагає лише цей пункт", () => decide("required", key, pointId)));
-        }
-        card.append(buttons);
-      }
-      return card;
+    const options = [
+      { label: "Поточне отримання", option: trial.current, pointIds: [...new Set(trial.current.assignments.map((box) => box.point_id))] },
+    ];
+    if (!options[0].pointIds.includes(entry.pickup_point_id)) {
+      options.unshift({ label: "Початковий пункт", pointIds: [entry.pickup_point_id] });
+    }
+    const bestId = trial.best_single_point?.assignments[0]?.point_id;
+    for (const option of trial.single_point_options) {
+      options.push({
+        label: (option.point_id === bestId ? "Найкращий один пункт · " : "") + labelForPoint(points.get(option.point_id)),
+        option, choice: "best_single_point", pointId: option.point_id, pointIds: [option.point_id],
+      });
+    }
+    if (trial.best_split?.assignments.length) {
+      options.push({
+        label: "Розподіл між двома пунктами", option: trial.best_split, choice: "best_split",
+        pointIds: [...new Set(trial.best_split.assignments.map((box) => box.point_id))],
+      });
     }
 
-    for (const [label, key] of options) panel.append(trialCard(label, plan.trial[key], key));
-    const bestPoint = plan.trial.best_single_point?.assignments[0]?.point_id;
-    const otherOptions = (plan.trial.single_point_options || []).filter((option) => option.point_id !== bestPoint);
-    if (otherOptions.length) {
-      const alternatives = element("details", "", "form-stack");
-      alternatives.append(element("summary", "Інші доступні пункти"));
-      for (const option of otherOptions) {
-        const label = option.assignments[0].point_address || "Адресу не вказано";
-        alternatives.append(trialCard(label, option, "best_single_point", option.point_id));
-      }
-      panel.append(alternatives);
+    const call = action("Контакт покупця", () => showContact(entry));
+    const origin = element("p", "Початковий пункт · " + (initial ? labelForPoint(initial) : entry.pickup_point_address || "Адресу не вказано"), "muted");
+    const layout = element("div", "", "trial-layout");
+    const map = element("div", "", "trial-map-holder");
+    const choices = element("div", "", "trial-choices");
+    choices.setAttribute("role", "group");
+    choices.setAttribute("aria-label", "Варіанти отримання");
+    const selected = element("article", "", "trial-option form-stack");
+    const buttons = options.map((option, index) => action(option.label, () => select(index)));
+    choices.append(...buttons);
+    const mapArea = element("div", "", "form-stack");
+    mapArea.append(map);
+    const comparison = element("div", "", "form-stack");
+    comparison.append(choices, selected);
+    layout.append(mapArea, comparison);
+    trialContent.replaceChildren(origin, call, issueList(trial.issues), layout);
+    activeMap = mountPointMap(map, map_points, entry.pickup_point_id, trialDialog.dataset.mapTiles, (id) => {
+      const index = options.findIndex((option) => option.pointIds.includes(id));
+      if (index >= 0) select(index);
+    });
+    if (activeMap) {
+      mapArea.append(element("p", "Світла позначка — початковий пункт. Натисніть позначку або виберіть пункт зі списку.", "muted"));
     }
-    const decisions = element("div", "", "queue-choices");
-    decisions.append(
-      action("Покупець відмовився", () => decide("declined", null)),
-      action("Закрити пробу", () => trialPanel.replaceChildren()),
-    );
-    panel.append(decisions);
-    trialPanel.replaceChildren(panel);
-    trialPanel.scrollIntoView({ block: "start" });
+
+    async function decide(kind, choice, point_id) {
+      if (trialContent.inert) return;
+      trialContent.inert = true;
+      const close = trialDialog.querySelector("form button");
+      close.disabled = true;
+      trialStatus.textContent = "Зберігаємо відповідь покупця…";
+      try {
+        await request(path + "/orders/" + entry.order_id + "/decisions", "POST", { revision, token, kind, choice, point_id });
+        if (sequence === trialSequence && trialDialog.open) trialDialog.close();
+        await reopen();
+        const message = kind === "declined" ? "Відмову збережено. Попередні умови діють." : "Домовленість збережено.";
+        (detail.closest("dialog").open ? feedback : document.querySelector("#cabinet-feedback")).textContent = message;
+      } catch (error) {
+        if (sequence === trialSequence && trialDialog.open) {
+          trialStatus.textContent = errorMessage(error, "Не вдалося зберегти відповідь.");
+        }
+      } finally {
+        trialContent.inert = false;
+        close.disabled = false;
+      }
+    }
+
+    function select(index) {
+      const { label, option, choice, pointId, pointIds } = options[index];
+      for (const [i, button] of buttons.entries()) button.setAttribute("aria-pressed", String(i === index));
+      activeMap?.select(pointIds);
+      selected.replaceChildren(element("h3", label));
+      if (!option?.assignments.length) {
+        selected.append(element("p", "Для цього пункту бракує розрахованого тарифу.", "muted"));
+        return;
+      }
+
+      const titles = pointIds.map((id) => labelForPoint(points.get(id)));
+      const currentIds = new Set(trial.current.assignments.map((assignment) => assignment.parcel_id));
+      const sameParcels = currentIds.size === option.assignments.length && option.assignments.every((assignment) => currentIds.has(assignment.parcel_id));
+      const customerDelta = sameParcels ? trial.current.customer_kop - option.customer_kop : null;
+      selected.append(
+        element("p", "Покупець · " + amount(option.customer_kop) + " | " + term(option.days)),
+        element("p", "Магазин за партію · " + amount(option.store_batch_kop)),
+      );
+      if (choice) {
+        const distances = [...new Set(option.assignments.map((box) => box.distance_m).filter((distance) => distance > 0))];
+        if (distances.length) selected.append(element("p", "Від початкового пункту по прямій · " + distances.map((distance) => distance + " м").join(", "), "muted"));
+        const difference = (value, who) => value == null ? "Для порівняння (" + who + ") бракує даних."
+          : (value > 0 ? "Економія" : value < 0 ? "Доплата" : "Без різниці") + " (" + who + ")" + (value ? " · " + amount(Math.abs(value)) : "");
+        selected.append(
+          element("p", difference(customerDelta, "покупець"), customerDelta > 0 ? "saving" : "muted"),
+          element("p", difference(option.store_delta_kop === null ? null : -option.store_delta_kop, "магазин"), option.store_delta_kop < 0 ? "saving" : "muted"),
+          element("p", recommendations[option.recommendation], "muted"),
+        );
+        if (canRecord) {
+          const controls = element("div", "", "queue-choices");
+          controls.append(action("Покупець погодився", () => decide("approved", choice, pointId), ""));
+          if (choice === "best_single_point") controls.append(action("Покупець обрав лише цей пункт", () => decide("required", choice, pointId)));
+          const copy = action("Скопіювати пропозицію", async () => {
+            const payment = entry.delivery_payer === "STORE" ? "Доставку оплачує магазин." : "До сплати за доставку: " + amount(option.customer_kop) + ".";
+            const message = "Пропонуємо отримання: " + titles.join("; ") + ". " + payment + " Орієнтовний строк: " + (option.days ?? "невідомий") + (option.days === null ? "." : " дн.");
+            try {
+              await navigator.clipboard.writeText(message);
+              trialStatus.textContent = "Пропозицію скопійовано.";
+            } catch {
+              trialStatus.textContent = message;
+            }
+          });
+          controls.append(copy);
+          selected.append(controls);
+        }
+      }
+      const detail = element("details");
+      detail.append(element("summary", "Коробки, тарифи й відстані"), assignments(option.assignments));
+      selected.append(detail);
+    }
+
+    if (canRecord && options.some((option) => option.choice)) {
+      trialContent.append(action("Покупець відмовився", () => decide("declined", null)));
+    }
+    const best = bestId ? options.findIndex((option) => option.pointId === bestId) : -1;
+    select(best < 0 ? 0 : best);
   }
 
   function displayVersion(version) {
@@ -358,5 +481,6 @@ export function attachPlanning({ batch, detail, request, feedback, run, reopen }
     action("Історія планів", () => run(showVersions)),
     action("Тестові накладні", () => run(async () => shipmentPage(await request(path + "/shipment-registrations")))),
   );
-  if (batch.orders.length) void calculate();
+  if (batch.orders.some((order) => order.parcels.some((parcel) => !parcel.handed_over_at))) void calculate();
+  return { showTrial };
 }

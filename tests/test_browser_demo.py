@@ -54,9 +54,14 @@ async def test_cabinet_shell_and_assets_are_served(app: FastAPI) -> None:
     ) as client:
         page = await client.get("/cabinet")
         script = await client.get("/assets/cabinet.js")
-        css = await client.get("/assets/browser.css")
+        css = await client.get("/assets/cabinet.css")
 
     assert page.status_code == 200
     assert page.headers["Content-Security-Policy"] == "frame-ancestors 'none'"
     assert 'id="login-form"' in page.text
+    assert 'id="cabinet-workspace"' in page.text
+    for panel in ("accepted", "preparing", "batched"):
+        assert f'id="{panel}-panel" class="workspace-panel"' in page.text
+    for dialog in ("batch", "integration", "sent", "trial"):
+        assert f'<dialog id="{dialog}-dialog"' in page.text
     assert script.status_code == css.status_code == 200

@@ -92,6 +92,11 @@ The product image builds the VitePress docs and runs the API without the demo
 repository. Local VitePress commands are `npm --prefix docs ci` and
 `npm --prefix docs run build`.
 
+The cabinet uses local Leaflet assets. Configure an OpenStreetMap-derived tile
+endpoint with `APP_CONFIG__CABINET_MAP_TILES` if needed. The default uses public
+OpenStreetMap tiles on demand when a manager opens the map. Quote details and
+the point list remain usable when map tiles are unavailable.
+
 ## Partner website
 
 Open the landing page at [localhost:8000](http://127.0.0.1:8000/). It

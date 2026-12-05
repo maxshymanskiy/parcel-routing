@@ -43,7 +43,7 @@ async def widget(config: WidgetConfigDep) -> HTMLResponse:
 
 @router.get("/cabinet", response_class=HTMLResponse)
 async def cabinet() -> HTMLResponse:
-    return render_page("cabinet.html")
+    return render_page("cabinet.html", map_tile_url=settings.cabinet_map_tiles)
 
 
 @router.get("/service/partners", response_class=HTMLResponse)

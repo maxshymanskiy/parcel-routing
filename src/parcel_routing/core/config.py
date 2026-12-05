@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     cabinet_cookie_secure: bool = True
     demo_store_origin: BrowserOrigin | None = None
     docs_dist: Path = Path("docs/.vitepress/dist")
+    cabinet_map_tiles: str = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
     shop_handover_kop: dict[UUID, dict[str, Annotated[int, Field(ge=0)]]] = Field(
         default_factory=dict
     )

@@ -3,40 +3,59 @@ import { action, checkbox, element, errorMessage } from "./cabinet-shared.js";
 const list = document.querySelector("#batches-list");
 const detail = document.querySelector("#batch-detail");
 const newButton = document.querySelector("#batch-new");
+const manageButton = document.querySelector("#batch-tools");
+const dialog = document.querySelector("#batch-dialog");
 const feedback = document.querySelector("#batches-feedback");
+const boardFeedback = document.querySelector("#cabinet-feedback");
 const strategies = { MIN_COST: "Найдешевше", FASTEST: "Найшвидше" };
 
-export function createBatchesView(request, showContact, attachPlanning) {
+export function createBatchesView({ request, showContact, attachPlanning, refreshOrderQueue, onSnapshot, onPlan, onPlanError }) {
   let selected = null;
-  let busy = false;
+  let snapshot = null;
+  let planning = null;
+  let running = null;
+
+  function setBusy(busy) {
+    newButton.disabled = list.disabled = busy;
+    manageButton.disabled = busy || snapshot === null;
+    detail.inert = busy;
+    detail.setAttribute("aria-busy", String(busy));
+  }
 
   async function run(operation) {
-    if (busy) return;
-    busy = true;
-    newButton.disabled = true;
-    detail.inert = list.inert = true;
+    if (running) return;
+    const current = Symbol();
+    running = current;
+    setBusy(true);
     feedback.textContent = "";
     try {
       await operation();
     } catch (error) {
-      feedback.textContent = errorMessage(error, "Дію не виконано. Оновіть дані й повторіть.");
+      if (running === current) {
+        list.value = selected || "";
+        const target = dialog.open ? feedback : boardFeedback;
+        target.textContent = errorMessage(error, "Дію не виконано. Оновіть дані й повторіть.");
+      }
     } finally {
-      busy = false;
-      newButton.disabled = false;
-      detail.inert = list.inert = false;
+      if (running === current) {
+        running = null;
+        setBusy(false);
+      }
     }
   }
 
   async function refreshList() {
     const response = await request("/batches");
-    list.replaceChildren();
+    const placeholder = element("option", response.items.length ? "Виберіть партію" : "Партій поки немає");
+    placeholder.value = "";
+    placeholder.disabled = true;
+    list.replaceChildren(placeholder);
     for (const batch of response.items) {
-      const label = "Партія " + batch.id.slice(0, 8) + " · " + batch.order_count;
-      const button = action(label, () => run(() => open(batch.id)));
-      button.setAttribute("aria-pressed", String(selected === batch.id));
-      list.append(button);
+      const option = element("option", "Партія " + batch.id.slice(0, 8) + " · " + batch.order_count);
+      option.value = batch.id;
+      list.append(option);
     }
-    if (!response.items.length) list.append(element("p", "Партій поки немає.", "muted"));
+    list.value = response.items.some((batch) => batch.id === selected) ? selected : "";
     return response.items;
   }
 
@@ -47,18 +66,25 @@ export function createBatchesView(request, showContact, attachPlanning) {
 
   async function open(id) {
     const batch = await request("/batches/" + id);
+    if (![...list.options].some((option) => option.value === id)) await refreshList();
     selected = id;
+    list.value = id;
     sessionStorage.setItem("parcelRouting.batch", id);
-    await refreshList();
     render(batch);
   }
 
   async function load() {
     return run(async () => {
       const items = await refreshList();
-      const remembered = sessionStorage.getItem("parcelRouting.batch");
-      if (items.some((batch) => batch.id === remembered)) await open(remembered);
-      else detail.replaceChildren();
+      const remembered = selected || sessionStorage.getItem("parcelRouting.batch");
+      const current = items.find((batch) => batch.id === remembered) || items[0];
+      if (current) await open(current.id);
+      else {
+        selected = null;
+        snapshot = planning = null;
+        detail.replaceChildren();
+        onSnapshot(null);
+      }
     });
   }
 
@@ -94,7 +120,7 @@ export function createBatchesView(request, showContact, attachPlanning) {
       submit.type = "submit";
       controls.append(submit);
     }
-    controls.append(action("Назад", () => batch ? render(batch) : detail.replaceChildren()));
+    controls.append(action("Назад", () => snapshot ? render(snapshot) : dialog.close()));
     form.append(controls);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -107,6 +133,7 @@ export function createBatchesView(request, showContact, attachPlanning) {
         const created = batch
           ? await request("/batches/" + batch.id + "/orders", "POST", { revision: batch.revision, order_ids })
           : await request("/batches", "POST", { order_ids });
+        refreshOrderQueue();
         selected = created.id;
         sessionStorage.setItem("parcelRouting.batch", selected);
         await refreshList();
@@ -136,6 +163,7 @@ export function createBatchesView(request, showContact, attachPlanning) {
       }
       return run(async () => {
         const progress = await request("/orders/" + order.order_id + "/handover", "POST", { parcel_ids });
+        refreshOrderQueue();
         await open(batch.id);
         feedback.textContent = "Передано " + progress.handed_over_count + " з " + progress.parcel_count + " коробок.";
       });
@@ -144,6 +172,8 @@ export function createBatchesView(request, showContact, attachPlanning) {
   }
 
   function render(batch) {
+    snapshot = batch;
+    onSnapshot(batch);
     const path = "/batches/" + batch.id;
     const char = batch.id.slice(0, 8);
     const title = element("div", "", "section-header");
@@ -161,7 +191,7 @@ export function createBatchesView(request, showContact, attachPlanning) {
     select.value = batch.strategy;
     select.addEventListener("change", () => run(async () => {
       const fresh = await request(path, "PATCH", { revision: batch.revision, strategy: select.value });
-      update(fresh, "Стратегію змінено. Розрахуйте план для поточної партії.");
+      update(fresh, "Стратегію змінено.");
     }));
     strategy.append(select);
     detail.replaceChildren(title, controls, strategy);
@@ -180,6 +210,7 @@ export function createBatchesView(request, showContact, attachPlanning) {
       if (!count) {
         buttons.append(action("Повернути на підготовку", () => run(async () => {
           const updated = await request(path + "/orders/" + order.order_id + "?revision=" + batch.revision, "DELETE");
+          refreshOrderQueue();
           await refreshList();
           update(updated, "Замовлення повернено на підготовку.");
         })));
@@ -187,9 +218,30 @@ export function createBatchesView(request, showContact, attachPlanning) {
       row.append(buttons);
       detail.append(row);
     }
-    if (attachPlanning) attachPlanning({ batch, detail, request, feedback, run, reopen: () => open(batch.id) });
+    planning = attachPlanning({ batch, detail, request, feedback, run, showContact, onPlan, onPlanError, reopen: () => open(batch.id) });
   }
 
-  newButton.addEventListener("click", () => run(() => chooseOrders()));
-  return { load, open: (id) => run(() => open(id)) };
+  newButton.addEventListener("click", () => {
+    detail.replaceChildren();
+    dialog.showModal();
+    void run(() => chooseOrders());
+  });
+  manageButton.addEventListener("click", () => {
+    if (snapshot && !detail.querySelector("section")) render(snapshot);
+    dialog.showModal();
+  });
+  list.addEventListener("change", () => run(() => open(list.value)));
+  return {
+    load,
+    compare: (order) => planning?.showTrial(order.order_id),
+    reset() {
+      running = selected = null;
+      snapshot = planning = null;
+      if (dialog.open) dialog.close();
+      list.replaceChildren();
+      detail.replaceChildren();
+      feedback.textContent = "";
+      setBusy(false);
+    },
+  };
 }
