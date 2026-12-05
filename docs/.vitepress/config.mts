@@ -6,8 +6,25 @@ export default defineConfig({
   description: 'Documentation for integrating Parcel Routing and preparing orders.',
   base: '/docs/',
   srcExclude: ['**/!(index|partner-api|browser-demo|cabinet-api|batches-api).md'],
+  markdown: {
+    theme: { light: 'github-light', dark: 'github-dark' },
+    codeCopyButtonTitle: 'Копіювати код',
+    config(md) {
+      const renderCode = md.renderer.rules.code_inline!
+      md.renderer.rules.code_inline = (tokens, index, options, env, renderer) => {
+        const token = tokens[index]
+        const method = /^(GET|POST|PUT|PATCH|DELETE) \/api\//.exec(token.content)?.[1]
+        if (method) token.attrSet('class', `api-endpoint api-${method.toLowerCase()}`)
+        return renderCode(tokens, index, options, env, renderer)
+      }
+    },
+  },
   themeConfig: {
-    nav: [{ text: 'Документація', link: '/' }],
+    nav: [
+      { text: 'Огляд', link: '/' },
+      { text: 'Партнерський API', link: '/partner-api' },
+      { text: 'Демо', link: '/browser-demo' },
+    ],
     sidebar: [
       {
         text: 'Початок роботи',
@@ -25,7 +42,7 @@ export default defineConfig({
         ],
       },
     ],
-    outline: { label: 'На цій сторінці' },
+    outline: { level: [2, 3], label: 'На цій сторінці' },
     docFooter: { prev: 'Попередня сторінка', next: 'Наступна сторінка' },
     sidebarMenuLabel: 'Меню',
     returnToTopLabel: 'До початку сторінки',

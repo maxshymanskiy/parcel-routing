@@ -1,7 +1,13 @@
+<script setup>
+import IntegrationCards from './.vitepress/theme/IntegrationCards.vue'
+</script>
+
 # Parcel Routing documentation
 
 Integrate pickup-point selection into an online shop, submit purchases from
 the shop server, and prepare orders for handover in the cabinet.
+
+<IntegrationCards />
 
 ## Integrate checkout
 

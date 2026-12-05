@@ -49,12 +49,38 @@ Embed the widget URL from **Інтеграція** in the cabinet. This example 
 synthetic values. Replace the hostname and shop UUID with the provided values
 and use the city code for the checkout.
 
-```html
+::: code-group
+
+```html [Checkout HTML]
 <iframe
+  id="delivery-widget"
   title="Choose a pickup point"
   src="https://routing.example.com/widget?shop_id=11111111-1111-4111-8111-111111111111&amp;city_katottg=UA56060470010041018">
 </iframe>
+<input type="hidden" name="delivery_id" id="delivery-id">
 ```
+
+```js:line-numbers {6-8} [Checkout JavaScript]
+const widget = document.querySelector('#delivery-widget');
+const deliveryId = document.querySelector('#delivery-id');
+const widgetOrigin = new URL(widget.src).origin;
+
+window.addEventListener('message', (event) => {
+  if (event.origin !== widgetOrigin || event.source !== widget.contentWindow) return;
+  if (event.data?.type !== 'delivery.selected') return;
+  if (typeof event.data.delivery_id !== 'string') return;
+  deliveryId.value = event.data.delivery_id;
+});
+```
+
+:::
+
+::: tip Widget appearance
+The standalone widget uses a light theme by default. Its iframe URL also accepts
+`theme=dark`, `accent=44403c` (a six-digit hex color without `#`), `radius=8`
+(0–24 pixels), and `font=system` or `font=serif`. These options apply to the
+iframe document independently of the shop page.
+:::
 
 The widget requires an enabled shop and the exact allowed checkout origin,
 including its port when present. It sends this message via `postMessage`
