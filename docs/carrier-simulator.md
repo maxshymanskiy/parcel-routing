@@ -1,19 +1,10 @@
 # Test waybills (F37)
 
-Run the simulator as a separate process. It keeps issued test numbers in a
-local SQLite file and accepts synthetic credentials. It uses no credentials or
-contact data from the partner order API and makes no external HTTP requests.
-
-```bash
-export CARRIER_SIMULATOR__DATABASE_PATH=/tmp/parcel-routing-carriers.sqlite3
-export CARRIER_SIMULATOR__SHOP_KEYS='{"c82f4fb0-e7f3-4a0c-8821-dbd5662e3c26":"local-shop-a"}'
-export CARRIER_SIMULATOR__UKRPOSHTA_BEARER=local-ecom
-uv run --locked uvicorn parcel_routing.carrier_simulator.main:create_app \
-  --factory --host 127.0.0.1 --port 8002 --no-access-log
-```
-
-Supply one synthetic key per shop UUID. Reuse the SQLite file when restarting.
-The access log is disabled because eCom sends the local shop key in the query.
+The [demo Compose stack](mvp-scenarios.md#local-demo-prerequisites) launches the
+simulator from the independent `parcel-routing-demo` checkout. It keeps
+issued test numbers in SQLite and uses synthetic credentials. Reuse the
+same volume and shop mapping when switching deployments. Access logs for the
+simulator are disabled because eCom sends its local test key in the query.
 
 ## Carrier formats
 
@@ -51,7 +42,8 @@ Use `GET /sandbox/operations/{carrier_code}/{operation_id}` with the shop
 key as Bearer to recover a result after a timeout. This endpoint belongs
 to the simulator. It returns 404 when no number was committed in that account.
 
-Run `uv run --locked pytest -q tests/test_carrier_simulator.py`. The tests cover
+From the `parcel-routing-demo` checkout, run
+`uv run --locked pytest -q tests/test_carrier_simulator.py`. The tests cover
 all three carriers, failed credentials and invalid fields, concurrent replay,
 shop isolation and recovery from a lost HTTP response after reopening SQLite.
 
@@ -86,14 +78,17 @@ lets a later attempt reconcile a stalled operation without changing its ID.
 Route locks with pending, unknown, or issued registrations remain in force.
 After cancellation, the same batch still shows prior registrations. A
 retry can read a committed number for a cancelled order without issuing a
-new number.
+new number. A proxy 404 leaves the outcome unknown. Only the simulator's
+`OPERATION_NOT_FOUND` response authorizes retrying the POST when the order
+is still eligible. A new registration also verifies that its locked pickup
+point remains active and compatible with the selected service.
 
 Alembic revision `9f80e57ac341` creates the registration table. The
 `29176ba5254c` predecessor can be upgraded with existing batches and route
 locks. Downgrading drops Parcel Routing's registration history. The simulator's
 SQLite file is managed separately.
 
-Run `uv run --locked pytest -q tests/test_carrier_simulator.py tests/test_shipment_registrations.py`
+Run `uv run --locked pytest -q tests/test_sandbox_protocol.py tests/test_shipment_registrations.py`
 with `TEST_DATABASE_URL` set to a migrated disposable PostgreSQL database to
 verify partial issuance, rollback of an invalid selection, concurrent claims,
 and recovery when an operation completes after the order is cancelled.

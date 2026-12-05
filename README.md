@@ -2,7 +2,7 @@
 
 Parcel Routing helps small online shops plan deliveries across multiple carriers. The service includes a FastAPI API, an async SQLAlchemy engine with psycopg, and a local PostgreSQL/PostGIS stack. The API lives in `src/parcel_routing/` and its tests live in `tests/`.
 
-Alembic manages the database schema. The initial revision enables PostGIS and creates the shop, staff account, and membership tables. The demo shop, checkout widget, manager dashboard, and carrier simulator run locally with synthetic data.
+Alembic manages the database schema. The initial revision enables PostGIS and creates the shop, staff account, and membership tables. The checkout widget and manager cabinet are product interfaces. The demo bookstore and carrier simulator are separate applications.
 
 The shared carrier and pickup point catalog stores external IDs as opaque text and keys each point by its source, carrier, and external ID. Locations use `geography(Point,4326)` in longitude, latitude order. Physical limits use grams and millimeters. Display numbers, addresses, coordinates, and limits may be absent. Each point records the source snapshot time.
 
@@ -17,21 +17,22 @@ packing, planning, test-waybill, and handover scenario on PostgreSQL/PostGIS.
 
 ## Application structure
 
-Core owns settings, SQLAlchemy infrastructure, shared security and HTTP
-error mapping. Business modules own their models, service and dependency
+Core owns API settings, ORM metadata, shared security and HTTP
+error mapping. The database helper owns the engine and session factory. Business modules own their models, service and dependency
 wiring. Repositories run SQL, and services define transaction boundaries.
 
 - **auth** handles staff sessions, shop access and partner key lookup.
 - **partner_applications** stores onboarding requests and activates approved shops.
-- **catalog** serves pickup points, spatial search and DelEngine imports.
+- **catalog** owns pickup points, spatial search, and writes of normalized points.
+- **delengine** is the offline adapter that validates snapshots and maps provider companies into the catalog.
 - **orders** handles drafts, purchases, packing, batches, decisions, planning
   history, training waybills and handover. It uses the public auth and
   catalog services.
 - **planning** chooses routes from catalog data and the versioned training
   tariff grid.
-- **shared** defines the delivery payer, origin and simulator wire contracts.
+- **shared** defines the delivery payer and the web origin type. The test-waybill wire contract is owned by the shipment adapter.
 
-The bookstore and carrier simulator have their own ASGI entry points.
+The bookstore and carrier simulator live in the independent `parcel-routing-demo` checkout.
 
 ## Run in WSL
 
@@ -55,48 +56,41 @@ curl --fail http://127.0.0.1:8000/health
 
 ## Launch the bookstore demo with an existing database
 
-With local PostgreSQL running, keep the existing `APP_CONFIG__DB__URL`,
-`APP_CONFIG__ORDER_SECRET_KEY`, `DEMO_STORE__SHOP_ID`, and `DEMO_STORE__SHOP_KEY`
-in the root `.env`. The database must already contain the enabled bookstore
-and its pickup point catalog. Start the demo container from the repository root:
+Place the `parcel-routing-demo` repository beside this checkout or set
+`PARCEL_ROUTING_DEMO_CONTEXT` to its location. Keep your existing
+`APP_CONFIG__DB__URL`, `APP_CONFIG__ORDER_SECRET_KEY`, `DEMO_STORE__SHOP_ID`,
+and `DEMO_STORE__SHOP_KEY` in the product `.env`. The database must already
+contain the enabled shop and its pickup point catalog. Start the same Compose
+command from the product checkout.
 
 ```bash
 docker compose up --build demo
 ```
 
-The image contains the three Python services and the built VitePress docs.
-On Docker Desktop with WSL, the container reaches the existing PostgreSQL
-through `host.docker.internal` using the port and credentials from `.env`.
-Compose publishes the three application ports on `127.0.0.1`.
+Compose runs a one-shot setup container followed by the API, the bookstore,
+and the simulator. On Docker Desktop with WSL, setup and API reach the existing
+PostgreSQL through `host.docker.internal`. The bookstore and API use internal
+Compose DNS for server-to-server calls. Only the published loopback addresses
+appear in the browser.
 
-The launcher applies pending migrations and prepares the bookstore manager.
 Open the [bookstore](http://127.0.0.1:8001/), the
 [manager cabinet](http://127.0.0.1:8000/cabinet), the
 [carrier simulator](http://127.0.0.1:8002/docs), or the
-[partner documentation](http://127.0.0.1:8000/docs/). Use `127.0.0.1` in the
-browser to match the configured widget origins. Press Ctrl+C to stop the demo.
-The `demo_carriers` Docker volume keeps issued test waybills across restarts.
+[partner documentation](http://127.0.0.1:8000/docs/). Use `127.0.0.1` to match
+the widget origin. Compose keeps the `demo_carriers` volume and its SQLite path
+so existing training waybills remain available. Stop an old all-in-one demo
+container before switching if it is still using ports 8000–8002.
 
-The terminal displays the manager login. If the shop has no active manager,
-the launcher creates `demo-manager` and displays the generated password once.
-Save that password for later logins. To choose credentials for the initial
-account, set `PARCEL_ROUTING_DEMO_MANAGER_LOGIN` and
-`PARCEL_ROUTING_DEMO_MANAGER_PASSWORD` in `.env` before the first launch.
+Setup applies migrations. If the shop has no active manager, setup creates
+`demo-manager` and logs the generated password once. Set
+`PARCEL_ROUTING_DEMO_MANAGER_LOGIN` and `PARCEL_ROUTING_DEMO_MANAGER_PASSWORD`
+before the first launch to choose credentials. To start from a disposable empty
+database, follow the [synthetic demo setup](docs/mvp-scenarios.md#local-demo-prerequisites). The local
+seed tool is `uv run python tools/demo_seed.py --synthetic`.
 
-For direct Python execution, run `./demo.py` to start all three services, or
-run each command below in its own terminal:
-
-```bash
-./demo.py api
-./demo.py store
-./demo.py simulator
-```
-
-The simulator stores issued test waybills in `.demo-carriers.sqlite3` by
-default. Set `CARRIER_SIMULATOR__DATABASE_PATH` in `.env` to reuse a different
-SQLite file. To build the partner documentation or start VitePress separately,
-use `npm --prefix docs ci` followed by `npm --prefix docs run build`
-or `npm --prefix docs run dev`.
+The product image builds the VitePress docs and runs the API without the demo
+repository. Local VitePress commands are `npm --prefix docs ci` and
+`npm --prefix docs run build`.
 
 ## Partner website
 
@@ -161,7 +155,7 @@ Each Git worktree needs its own `.env`. From the review worktree root, run `cp .
 
 Stop the containers with `docker compose down`.
 
-Database-backed FastAPI routes import `SessionDep` from `parcel_routing.dependencies` and declare `session: SessionDep`. `DatabaseHelper` creates the engine and its session factory together. The dependency opens and closes one session per request, and write operations set their own transaction boundaries. The API and DelEngine importer each initialize their settings once per process and dispose of their engine when finished. Alembic uses the same settings and its own migration engine.
+Database-backed FastAPI routes import `SessionDep` from `parcel_routing.dependencies` and declare `session: SessionDep`. `DatabaseHelper` creates the engine and its session factory together. The dependency opens and closes one session per request, and write operations set their own transaction boundaries. The API, DelEngine importer, and Alembic validate the same database settings. Alembic uses its own migration engine. The importer and Alembic can run without the API's web configuration.
 
 ## Database migrations
 

@@ -5,7 +5,7 @@ import asyncio
 import os
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from uuid import UUID, uuid5
+from uuid import UUID
 
 from geoalchemy2 import WKTElement
 from sqlalchemy import select
@@ -98,7 +98,6 @@ async def _seed_point(session: AsyncSession, point: DemoPoint) -> None:
     if carrier is None:
         carrier = Carrier(
             adapter_code=point.carrier_code,
-            delengine_company_id=uuid5(DEMO_NAMESPACE, point.carrier_code),
         )
         session.add(carrier)
         await session.flush()
@@ -147,33 +146,32 @@ async def seed_demo(
     login: str,
     password: str,
 ) -> None:
-    async with session.begin():
-        key_hash = hash_shop_key(shop_key)
-        shop = await session.get(Shop, shop_id)
-        if shop is None:
-            if await session.scalar(
-                select(Shop.id).where(Shop.integration_key_hash == key_hash)
-            ):
-                raise SeedConflict("Another shop already uses the configured key.")
-            session.add(
-                Shop(
-                    id=shop_id,
-                    name=DEMO_SHOP_NAME,
-                    access_enabled=True,
-                    integration_key_hash=key_hash,
-                )
-            )
-            await session.flush()
-        elif (
-            shop.name != DEMO_SHOP_NAME
-            or shop.integration_key_hash != key_hash
-            or not shop.access_enabled
+    key_hash = hash_shop_key(shop_key)
+    shop = await session.get(Shop, shop_id)
+    if shop is None:
+        if await session.scalar(
+            select(Shop.id).where(Shop.integration_key_hash == key_hash)
         ):
-            raise SeedConflict("The configured ID belongs to a different shop or key.")
+            raise SeedConflict("Another shop already uses the configured key.")
+        session.add(
+            Shop(
+                id=shop_id,
+                name=DEMO_SHOP_NAME,
+                access_enabled=True,
+                integration_key_hash=key_hash,
+            )
+        )
+        await session.flush()
+    elif (
+        shop.name != DEMO_SHOP_NAME
+        or shop.integration_key_hash != key_hash
+        or not shop.access_enabled
+    ):
+        raise SeedConflict("The configured ID belongs to a different shop or key.")
 
-        await ensure_demo_manager(session, shop_id, login, password)
-        for point in POINTS:
-            await _seed_point(session, point)
+    await ensure_demo_manager(session, shop_id, login, password)
+    for point in POINTS:
+        await _seed_point(session, point)
 
 
 async def _run_seed(shop_id: UUID, shop_key: str, login: str, password: str) -> None:
@@ -182,7 +180,7 @@ async def _run_seed(shop_id: UUID, shop_key: str, login: str, password: str) -> 
     if any(host["host"] not in LOCAL_HOSTS for host in settings.url.hosts()):
         raise SeedConflict("Synthetic fixtures require a local PostgreSQL endpoint.")
     try:
-        async with db_helper.factory_session() as session:
+        async with db_helper.factory_session.begin() as session:
             await seed_demo(
                 session,
                 shop_id=shop_id,

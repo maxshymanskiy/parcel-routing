@@ -6,6 +6,7 @@ Use a separate PostgreSQL/PostGIS database and synthetic data. The three points
 below have fictional addresses, limits, and coordinates. The simulator issues
 training numbers and has no connection to carrier accounts.
 
+If the product checkout has no `.env`, copy `.env.example` to `.env`.
 From the repository in WSL, start an isolated database:
 
 ~~~bash
@@ -15,44 +16,25 @@ docker run --rm -d --name parcel-routing-mvp-demo \
   -e POSTGRES_DB=mvp_demo postgis/postgis:17-3.5
 ~~~
 
-Set the following environment values in the application terminals. All example
-credentials are local fixtures. Generate the contact encryption key once and
-reuse it for the duration of the demonstration.
+Keep the independent `parcel-routing-demo` checkout beside the product.
+Override its location with `PARCEL_ROUTING_DEMO_CONTEXT` if needed. Set the
+following values from the product checkout. The credentials are synthetic and
+local. Reuse the generated contact encryption key for the demonstration.
 
 ~~~bash
 export APP_CONFIG__DB__URL=postgresql+psycopg://mvp_demo:mvp-demo-local@127.0.0.1:55433/mvp_demo
 export APP_CONFIG__ORDER_SECRET_KEY="$(uv run --locked python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
-export APP_CONFIG__CABINET_COOKIE_SECURE=false
-export APP_CONFIG__WIDGET_ORIGINS='{"2d4edf96-19ea-4ef1-88a2-9b747ca4b273":"http://127.0.0.1:8001"}'
 export DEMO_STORE__SHOP_ID=2d4edf96-19ea-4ef1-88a2-9b747ca4b273
 export DEMO_STORE__SHOP_KEY=synthetic-partner-key
-export DEMO_STORE__DELIVERY_PAYER=STORE
-export DEMO_STORE__PARCEL_ROUTING_ORIGIN=http://127.0.0.1:8000
 export PARCEL_ROUTING_DEMO_MANAGER_PASSWORD=local-demo-manager-password
-export CARRIER_SIMULATOR__DATABASE_PATH=/tmp/parcel-routing-mvp-demo-simulator.sqlite
-export CARRIER_SIMULATOR__SHOP_KEYS='{"2d4edf96-19ea-4ef1-88a2-9b747ca4b273":"synthetic-carrier-key"}'
-export CARRIER_SIMULATOR__UKRPOSHTA_BEARER=synthetic-ukrposhta-bearer
-export SHIPMENT_SANDBOX__URL=http://127.0.0.1:8002
-export SHIPMENT_SANDBOX__SHOP_KEYS="$CARRIER_SIMULATOR__SHOP_KEYS"
-export SHIPMENT_SANDBOX__UKRPOSHTA_BEARER="$CARRIER_SIMULATOR__UKRPOSHTA_BEARER"
+export PARCEL_ROUTING_DEMO_SEED_SYNTHETIC=1
+docker compose -p parcel-routing-mvp-demo up --build --wait demo
 ~~~
 
-Apply the migrations and seed the demo. Seeding may be repeated with the same
-configuration and refuses conflicting existing shops or accounts.
-
-~~~bash
-uv run --locked alembic upgrade head
-uv run --locked python -m parcel_routing.demo_seed --synthetic
-~~~
-
-Start each app in its own terminal. Then open the [storefront][store],
-[widget demo][widget], or [cabinet][cabinet].
-
-~~~bash
-uv run --locked uvicorn parcel_routing.main:app --host 127.0.0.1 --port 8000
-uv run --locked uvicorn parcel_routing.demo_store.main:app --host 127.0.0.1 --port 8001
-uv run --locked uvicorn parcel_routing.carrier_simulator.main:create_app --factory --host 127.0.0.1 --port 8002
-~~~
+The setup container migrates the database and creates the synthetic bookstore,
+manager, and catalog on first launch. Compose starts the API, bookstore, and
+sandbox as separate containers. Open the [storefront][store],
+[widget demo][widget], or [cabinet][cabinet]. Use `demo-manager` to sign in.
 
 [store]: http://127.0.0.1:8001/
 [widget]: http://127.0.0.1:8001/demo
@@ -180,8 +162,9 @@ to the existing F14 request and trial response.
 
 ![Two issued training waybills](browser-mvp-waybills.jpg)
 
-Stop the three app processes and the named demo database container when done:
+Stop the demonstration containers and disposable database when done.
 
 ~~~bash
+docker compose -p parcel-routing-mvp-demo --profile demo down
 docker stop parcel-routing-mvp-demo
 ~~~

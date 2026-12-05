@@ -14,15 +14,19 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY src/ ./src/
 RUN uv sync --locked --no-dev --no-editable
 
-FROM python:3.14-slim
+FROM python:3.14-slim AS runtime
 WORKDIR /app
-ENV PYTHONUNBUFFERED=1 \
-    PARCEL_ROUTING_DEMO_CONTAINER=1 \
-    CARRIER_SIMULATOR__DATABASE_PATH=/data/carriers.sqlite3
+ENV PYTHONUNBUFFERED=1
 COPY --from=python-build /app/.venv/ /app/.venv/
 COPY --from=docs-build /docs/.vitepress/dist/ ./docs/.vitepress/dist/
-COPY alembic.ini demo.py ./
+COPY alembic.ini ./
 COPY migrations/ ./migrations/
-RUN mkdir /data && chown 1000:1000 /data
 USER 1000:1000
-CMD ["/app/.venv/bin/python", "/app/demo.py"]
+CMD ["/app/.venv/bin/python", "-m", "uvicorn", "parcel_routing.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+FROM runtime AS demonstration
+COPY demo.py ./
+COPY tools/demo_seed.py ./tools/
+CMD ["/app/.venv/bin/python", "/app/demo.py", "api"]
+
+FROM runtime AS product

@@ -15,19 +15,90 @@ services:
       timeout: 3s
       retries: 15
 
-  demo:
+  demo-setup:
     profiles: [demo]
-    build: .
-    init: true
-    env_file: .env
+    build: &product-build
+      context: .
+      target: demonstration
+    command: ["/app/.venv/bin/python", "/app/demo.py", "prepare"]
     environment:
-      CARRIER_SIMULATOR__DATABASE_PATH: /data/carriers.sqlite3
+      <<: &demo-product-environment
+        APP_CONFIG__DB__URL: "${APP_CONFIG__DB__URL:-}"
+        APP_CONFIG__ORDER_SECRET_KEY: "${APP_CONFIG__ORDER_SECRET_KEY:-}"
+        DEMO_STORE__SHOP_ID: "${DEMO_STORE__SHOP_ID:-}"
+      DEMO_STORE__SHOP_KEY: "${DEMO_STORE__SHOP_KEY:-}"
+      PARCEL_ROUTING_DEMO_MANAGER_LOGIN: "${PARCEL_ROUTING_DEMO_MANAGER_LOGIN:-demo-manager}"
+      PARCEL_ROUTING_DEMO_MANAGER_PASSWORD: "${PARCEL_ROUTING_DEMO_MANAGER_PASSWORD:-}"
+      PARCEL_ROUTING_DEMO_SEED_SYNTHETIC: "${PARCEL_ROUTING_DEMO_SEED_SYNTHETIC:-0}"
+
+  api:
+    profiles: [demo]
+    build: *product-build
+    init: true
+    depends_on:
+      demo-setup:
+        condition: service_completed_successfully
+    environment:
+      <<: *demo-product-environment
+      APP_CONFIG__DB__ECHO: "${APP_CONFIG__DB__ECHO:-false}"
+      APP_CONFIG__WIDGET_ORIGINS: "${APP_CONFIG__WIDGET_ORIGINS:-}"
+      APP_CONFIG__SHOP_HANDOVER_KOP: "${APP_CONFIG__SHOP_HANDOVER_KOP:-}"
+      SHIPMENT_SANDBOX__URL: http://carrier-simulator:8002
+      SHIPMENT_SANDBOX__SHOP_KEYS: "${CARRIER_SIMULATOR__SHOP_KEYS:-}"
+      SHIPMENT_SANDBOX__UKRPOSHTA_BEARER: "${CARRIER_SIMULATOR__UKRPOSHTA_BEARER:-local-simulator-ukrposhta}"
     ports:
       - "127.0.0.1:8000:8000"
-      - "127.0.0.1:8001:8001"
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  carrier-simulator:
+    profiles: [demo]
+    build: &demo-build
+      context: "${PARCEL_ROUTING_DEMO_CONTEXT:-../parcel-routing-demo}"
+    init: true
+    command: ["/demo/.venv/bin/python", "-m", "uvicorn", "parcel_routing_demo.carrier_simulator.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8002", "--no-access-log"]
+    environment:
+      CARRIER_SIMULATOR__DATABASE_PATH: /data/carriers.sqlite3
+      CARRIER_SIMULATOR__DEMO_SHOP_ID: "${DEMO_STORE__SHOP_ID:-}"
+      CARRIER_SIMULATOR__SHOP_KEYS: "${CARRIER_SIMULATOR__SHOP_KEYS:-}"
+      CARRIER_SIMULATOR__UKRPOSHTA_BEARER: "${CARRIER_SIMULATOR__UKRPOSHTA_BEARER:-local-simulator-ukrposhta}"
+    ports:
       - "127.0.0.1:8002:8002"
     volumes:
       - demo_carriers:/data
+    healthcheck:
+      test: ["CMD", "/demo/.venv/bin/python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8002/openapi.json', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  demo:
+    profiles: [demo]
+    build: *demo-build
+    init: true
+    command: ["/demo/.venv/bin/python", "-m", "uvicorn", "parcel_routing_demo.bookstore.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    depends_on:
+      api:
+        condition: service_healthy
+      carrier-simulator:
+        condition: service_healthy
+    environment:
+      DEMO_STORE__SHOP_ID: "${DEMO_STORE__SHOP_ID:-}"
+      DEMO_STORE__SHOP_KEY: "${DEMO_STORE__SHOP_KEY:-}"
+      DEMO_STORE__PARCEL_ROUTING_ORIGIN: http://127.0.0.1:8000
+      DEMO_STORE__PARCEL_ROUTING_API_ORIGIN: http://api:8000
+      DEMO_STORE__CITY_KATOTTG: "${DEMO_STORE__CITY_KATOTTG:-UA56060470010041018}"
+      DEMO_STORE__DELIVERY_PAYER: "${DEMO_STORE__DELIVERY_PAYER:-STORE}"
+    ports:
+      - "127.0.0.1:8001:8001"
+    healthcheck:
+      test: ["CMD", "/demo/.venv/bin/python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8001/demo', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
 
 volumes:
   pgdata:
