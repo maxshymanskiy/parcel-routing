@@ -27,7 +27,7 @@ wiring. Repositories run SQL, and services define transaction boundaries.
   history, training waybills and handover. It uses the public auth and
   catalog services.
 - **planning** chooses routes from catalog data and the versioned training
-  tariff grid. It does not reserve shipments.
+  tariff grid.
 - **shared** defines the delivery payer, origin and simulator wire contracts.
 
 The bookstore and carrier simulator have their own ASGI entry points.

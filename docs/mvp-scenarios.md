@@ -88,14 +88,17 @@ points below. Use a made-up contact name and phone such as "Олена Демо"
    F06, F29, F32).
 6. For a separate cancellation check, create a fourth purchase. Cancel it from
    the storefront and refresh «Нові». Only the three active purchases remain.
-   A cancellation replay is expected to preserve the cancellation (F34).
+   Reload the storefront to check the cancellation receipt. A cancellation
+   replay is expected to preserve the cancellation (F34).
 
 **Verification status.** Passed in the browser with the synthetic catalog.
 The public demo returned a selection. Three active orders and one cancelled
 order were submitted through the embedded widget. The receipt survived a
 reload, the cabinet displayed the configured payer and contact, and its
 new-order queue excluded the cancelled purchase. Invalid sign-in showed an
-error and the valid session opened the integration instructions.
+error and the valid session opened the integration instructions. The full
+checkout was repeated after the refactor with both the CUSTOMER default and
+the configured STORE payer. The cabinet showed the expected payer.
 
 ## Manager preparation and planning
 
@@ -133,7 +136,11 @@ which exercises the 1 km fallback for Meest.
    «У партіях» with progress 1 of 2 and the recalculation uses only its second
    box. Confirm the second handover. The order moves to «Відправлені» with 2 of 2.
    Reload and confirm that the history and plan version remain readable (F40).
-8. Sign out and check that the cabinet displays the login form before opening
+8. For F14, add a separate order to a separate batch. Open the trial and
+   expand **Інші доступні пункти**. Select **Покупець вимагає лише цей пункт**
+   on a priced alternative. Both strategies honor that point. Reload to check
+   that the selected point remains mandatory.
+9. Sign out and check that the cabinet displays the login form before opening
    order or batch data again (F01).
 
 **Verification status.** API regressions passed for batch membership and
@@ -145,6 +152,33 @@ and the approved 280 UAH version survived reload. Two of three orders
 received Meest and Ukrposhta waybills and their numbers survived a retry.
 Removing a route with an issued waybill was refused. Partial and full
 handover were visible in the working queue and sent history, respectively.
+These checks were repeated after the refactor. The browser also verified
+that a second tab could not overwrite revised packing or confirm a stale
+plan, that a box exceeding the point limits prevented confirmation, and
+that a named mandatory point persisted after reload.
+
+
+## Requirement verification
+
+The final suite passed 151 tests on a separate PostgreSQL 17/PostGIS 3.5
+test database migrated to Alembic head 9f80e57ac341. Ruff, JavaScript syntax,
+schema comparison, and the wheel build passed. The pre-refactor HTTP contract
+was preserved across 23 paths. The named-point selection adds optional fields
+to the existing F14 request and trial response.
+
+| Requirements | Observed behavior |
+| --- | --- |
+| F01, F32 | Browser sign-in, invalid credential feedback, and logout. API tests check the 24-hour session, membership, and shop isolation. |
+| F04–F06, F28–F29, F34 | Browser widget, draft selection from a separate origin, demo purchase, private contact view, setup instructions, and cancellation. API tests check expiration, repeated events, and forged browser payer values. |
+| F07, F10 | Browser preparation, measured boxes, stale packing protection, readiness feedback, and return from a batch. API tests check concurrent attachment and rollback. |
+| F11–F14 | Browser trial shows a point 743 m away, separate split and single-point results, and a recorded mandatory point. Service and API tests cover radius boundaries, missing tariffs, protected prices, and approval renewal after repacking. |
+| F15–F22 | Browser shows measured packages, simulated tariffs, delivery terms, fees, totals, the independent baseline, both strategies, and reasons for an incomplete plan. Planner tests verify numerical comparisons and buyer price protection. |
+| F23–F26 | Browser route locks, stale revision feedback, immutable plan versions, and retry. API tests verify full allocation, explicit acknowledgement of incomplete coverage, cancellation history, and shop isolation. |
+| F37, F40 | Browser waybill preview, grouped issue, the same numbers after reload and retry, and partial and complete handover. Simulator and API tests cover all three training adapters and recovery after a lost response. |
+
+![Approved delivery plan with a total of 280 UAH](browser-mvp-plan.jpg)
+
+![Two issued training waybills](browser-mvp-waybills.jpg)
 
 Stop the three app processes and the named demo database container when done:
 
