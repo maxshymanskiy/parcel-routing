@@ -8,13 +8,35 @@ active for one shop. The application uses FastAPI Users for cabinet sessions.
 Send form fields `username` and `password` to
 `POST /api/v1/cabinet/auth/login`. The username is the existing case-sensitive
 staff login. A successful response sets an HTTP-only cookie for the cabinet
-routes. Its browser and server-side lifetimes are both 24 hours. The session\ncookie normally requires HTTPS.
+routes. Its browser and server-side lifetimes are both 24 hours. The session
+cookie normally requires HTTPS.
 
 `POST /api/v1/cabinet/auth/logout` clears the cookie and deletes the server-side
 session. A copied cookie from a logged-out or expired session returns `401`.
 Disabling a shop or membership blocks access to its queue with `403`.
 
-Open the cabinet with the staff account assigned to your shop.\n\n## Read the new-order queue
+Open the cabinet with the staff account assigned to your shop.
+
+## Set up a shop integration
+
+Once your request is approved, use the email invitation to set your password.
+The link is single-use and expires after seven days. Use the email from your
+application to sign in to the cabinet.
+
+Open **Інтеграція** to find the shop ID, approved checkout origin and widget URL.
+The active shop owner can create a private API key here. Copy it into the shop
+server's secret configuration while it is visible. Replacing a key immediately
+revokes the previous credential.
+
+`GET /api/v1/cabinet/integration` reports the widget configuration, plus
+`has_key` and `can_manage_key`. The owner can call
+`POST /api/v1/cabinet/integration/key` with `{"replace":false}` to create an
+initial key or `{"replace":true}` to replace an existing key. The response
+contains `key` and is served with `Cache-Control: no-store`. A stale request
+returns `409 SHOP_KEY_STATE_CHANGED`. See the [Partner API](partner-api.md)
+for the server-side order flow.
+
+## Read the new-order queue
 
 `GET /api/v1/cabinet/orders` uses the session cookie to identify the shop. The
 reply returns an `items` array and `next_offset`. Each item has the internal

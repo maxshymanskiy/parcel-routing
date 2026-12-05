@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Заявки на підключення · Parcel Routing</title>
+  <link rel="stylesheet" href="/assets/browser.css">
+  <script type="module" src="/assets/service-partners.js"></script>
+</head>
+<body class="cabinet-page">
+  <header class="cabinet-header">
+    <div class="page-shell header-content">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">PR</span> Parcel Routing</a>
+      <button id="service-logout" type="button" class="secondary" hidden>Вийти</button>
+    </div>
+  </header>
+  <main class="page-shell cabinet-main service-shell">
+    <p id="service-feedback" class="notice" role="status">Перевіряємо сеанс…</p>
+    <section id="service-login" class="login-card" aria-labelledby="service-title" hidden>
+      <h1 id="service-title">Вхід для операторів</h1>
+      <form id="service-login-form" class="form-stack" method="post">
+        <label>Логін <input name="username" autocomplete="username" required></label>
+        <label>Пароль <input name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Увійти</button>
+      </form>
+    </section>
+    <section id="service-applications" class="form-stack" aria-labelledby="applications-title" hidden>
+      <div class="section-header">
+        <h1 id="applications-title">Заявки на підключення</h1>
+        <button id="service-refresh" class="secondary" type="button">Оновити</button>
+      </div>
+      <div id="service-list" class="form-stack"></div>
+      <button id="service-more" class="secondary" type="button" hidden>Показати ще</button>
+    </section>
+  </main>
+</body>
+</html>

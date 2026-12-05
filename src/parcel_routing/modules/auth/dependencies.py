@@ -3,50 +3,30 @@ from uuid import UUID
 
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials
-from fastapi_users import BaseUserManager, FastAPIUsers, UUIDIDMixin
+from fastapi_users import FastAPIUsers
 from fastapi_users.authentication import AuthenticationBackend
 from fastapi_users.authentication.strategy.db import DatabaseStrategy
-from fastapi_users_db_sqlalchemy import SQLAlchemyUserDatabase
 from fastapi_users_db_sqlalchemy.access_token import SQLAlchemyAccessTokenDatabase
 
 from parcel_routing.core.config import settings
 from parcel_routing.core.security import (
     hash_shop_key,
     partner_bearer,
-    password_helper,
     session_cookie,
 )
 from parcel_routing.dependencies import SessionDep
 
-from .exceptions import UnknownShopKey
+from .exceptions import ServiceAccessUnavailable, UnknownShopKey
 from .models import CabinetAccessToken, StaffAccount
-from .repository import AuthRepository
 from .service import AuthService
+from .users import StaffUserManager, staff_user_manager
 
 SESSION_LIFETIME_SECONDS = 24 * 60 * 60
 SESSION_COOKIE_NAME = "parcel_routing_cabinet"
 
 
-class StaffUserDatabase(SQLAlchemyUserDatabase[StaffAccount, UUID]):
-    async def get_by_email(self, email: str) -> StaffAccount | None:
-        # FastAPI Users passes the OAuth2 username to this adapter's lookup.
-        account = await AuthRepository(self.session).staff_by_login(email)
-        if (
-            account is None
-            or await AuthService(self.session).find_active_shop(account.id) is None
-        ):
-            return None
-        return account
-
-
-class StaffUserManager(UUIDIDMixin, BaseUserManager[StaffAccount, UUID]):
-    pass
-
-
 def get_staff_user_manager(session: SessionDep) -> StaffUserManager:
-    return StaffUserManager(
-        StaffUserDatabase(session, StaffAccount), password_helper=password_helper
-    )
+    return staff_user_manager(session, cabinet_only=True)
 
 
 def get_database_strategy(
@@ -99,3 +79,12 @@ def get_shop_key_hash(
 
 
 ShopKeyHashDep = Annotated[str, Depends(get_shop_key_hash)]
+
+
+async def get_service_operator(account: StaffDep) -> StaffAccount:
+    if not account.is_service_operator:
+        raise ServiceAccessUnavailable
+    return account
+
+
+ServiceOperatorDep = Annotated[StaffAccount, Depends(get_service_operator)]

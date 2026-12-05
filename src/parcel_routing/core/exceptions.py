@@ -3,6 +3,9 @@ from fastapi.responses import JSONResponse
 
 from parcel_routing.modules.auth.exceptions import (
     CabinetAccessUnavailable,
+    ServiceAccessUnavailable,
+    ShopKeyManagementUnavailable,
+    ShopKeyStateChanged,
     UnknownShopKey,
 )
 from parcel_routing.modules.orders.batches.exceptions import (
@@ -38,8 +41,29 @@ from parcel_routing.modules.orders.plans.exceptions import (
 from parcel_routing.modules.orders.shipments.exceptions import (
     ShipmentSelectionUnavailable,
 )
+from parcel_routing.modules.partner_applications.exceptions import (
+    ApplicationNotFound,
+    ApplicationStateChanged,
+    InvalidInvitePassword,
+    InviteUnavailable,
+    OwnerLoginUnavailable,
+)
 
 ERROR_RESPONSES = {
+    ApplicationNotFound: (status.HTTP_404_NOT_FOUND, "APPLICATION_NOT_FOUND"),
+    ApplicationStateChanged: (status.HTTP_409_CONFLICT, "APPLICATION_STATE_CHANGED"),
+    InvalidInvitePassword: (
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "INVALID_INVITE_PASSWORD",
+    ),
+    InviteUnavailable: (status.HTTP_410_GONE, "INVITE_UNAVAILABLE"),
+    OwnerLoginUnavailable: (status.HTTP_409_CONFLICT, "OWNER_LOGIN_UNAVAILABLE"),
+    ServiceAccessUnavailable: (status.HTTP_403_FORBIDDEN, "SERVICE_ACCESS_UNAVAILABLE"),
+    ShopKeyManagementUnavailable: (
+        status.HTTP_403_FORBIDDEN,
+        "SHOP_KEY_MANAGEMENT_UNAVAILABLE",
+    ),
+    ShopKeyStateChanged: (status.HTTP_409_CONFLICT, "SHOP_KEY_STATE_CHANGED"),
     CabinetAccessUnavailable: (status.HTTP_403_FORBIDDEN, "CABINET_ACCESS_UNAVAILABLE"),
     OrderContactNotFound: (status.HTTP_404_NOT_FOUND, "ORDER_CONTACT_NOT_FOUND"),
     OrderContactUnavailable: (
