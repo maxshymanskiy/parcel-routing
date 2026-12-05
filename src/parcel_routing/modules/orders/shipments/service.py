@@ -14,6 +14,7 @@ from parcel_routing.modules.orders.batches.service import (
     lock_shop_for_batch_change,
 )
 from parcel_routing.modules.planning.schemas import Assignment
+from parcel_routing.modules.planning.tariffs import demo_tariffs
 
 from . import repository
 from .adapter import (
@@ -85,7 +86,17 @@ async def _prepare_registration(
         status="pending",
     )
     point = (await point_details(session, [first.point_id])).get(first.point_id)
-    if point is None:
+    compatible_services = demo_tariffs().carriers.get(first.carrier_code, ())
+    if (
+        point is None
+        or not point.active
+        or point.carrier_code != first.carrier_code
+        or not any(
+            service.code == first.service_code
+            and point.point_type in service.point_types
+            for service in compatible_services
+        )
+    ):
         registration.status = "rejected"
         registration.error_code = "PICKUP_POINT_UNAVAILABLE"
         return registration

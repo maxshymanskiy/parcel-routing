@@ -6,7 +6,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, SecretStr
 
-from parcel_routing.shared.carrier_protocol import (
+from .sandbox_protocol import (
     MEEST_PATH,
     NOVA_POSHTA_PATH,
     OPERATION_HEADER,
@@ -265,7 +265,16 @@ class CarrierSandbox:
         except httpx.RequestError:
             return UnknownWaybill("SANDBOX_UNAVAILABLE")
         if response.status_code == 404:
-            return MissingWaybill()
+            try:
+                payload = response.json()
+            except ValueError:
+                payload = None
+            if (
+                isinstance(payload, dict)
+                and payload.get("detail") == "OPERATION_NOT_FOUND"
+            ):
+                return MissingWaybill()
+            return UnknownWaybill("INVALID_SANDBOX_RESPONSE")
         if not response.is_success:
             return _failure(response)
         try:

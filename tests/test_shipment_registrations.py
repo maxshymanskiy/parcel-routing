@@ -1,6 +1,5 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from uuid import UUID, uuid4
 
 import httpx
@@ -12,8 +11,6 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_cabinet import PASSWORD, seed_staff, sign_in
 
-from parcel_routing.carrier_simulator.config import SimulatorSettings
-from parcel_routing.carrier_simulator.main import create_app
 from parcel_routing.models import (
     Batch,
     Carrier,
@@ -31,13 +28,18 @@ from parcel_routing.modules.orders.shipments.models import ShipmentRegistration
 from parcel_routing.modules.orders.shipments.repository import (
     has_blocking_registrations,
 )
+from parcel_routing.modules.orders.shipments.sandbox_protocol import (
+    MEEST_PATH,
+    NOVA_POSHTA_PATH,
+    OPERATION_HEADER,
+    RECONCILIATION_PATH,
+)
 from parcel_routing.modules.orders.shipments.schemas import (
     RegisterShipments,
     RegistrationPage,
 )
 from parcel_routing.modules.orders.shipments.service import ShipmentService
 from parcel_routing.modules.planning.schemas import Assignment
-from parcel_routing.shared.carrier_protocol import MEEST_PATH
 
 pytestmark = pytest.mark.anyio
 BASE = "/api/v1/cabinet/batches"
@@ -120,7 +122,11 @@ async def add_order(
                 point_id=point.id,
                 point_address=point.address,
                 carrier_code=carrier_code,
-                service_code=f"{carrier_code}-branch",
+                service_code={
+                    "novaposhta": "NP-BRANCH",
+                    "meest": "MEEST-BRANCH",
+                    "ukrposhta": "UP-BRANCH",
+                }[carrier_code],
                 category="Demo small box",
                 price_kop=6500,
                 days=2,
@@ -142,7 +148,6 @@ async def test_partial_waybills_and_retry_f37(
     session: AsyncSession,
     transactional_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
     password_hash: str,
 ) -> None:
     from parcel_routing.dependencies import SessionDep
@@ -186,26 +191,25 @@ async def test_partial_waybills_and_retry_f37(
     url = f"{BASE}/{batch.id}/shipment-registrations"
     sandbox_key = SecretStr("synthetic-shop-key")
     bearer = SecretStr("synthetic-ecom")
-    config = SimulatorSettings(
-        database_path=tmp_path / "sim.sqlite3",
-        shop_keys={shop.id: sandbox_key},
-        ukrposhta_bearer=bearer,
-    )
-    simulator = httpx.ASGITransport(app=create_app(config))
     transmitted: list[str] = []
-    stored_meest_number = None
+    stored_meest_number = "TEST-ME-RECOVERED"
+    meest_operation = None
 
     async def lose_meest_response(request: httpx.Request) -> httpx.Response:
-        nonlocal stored_meest_number
-        if request.method == "POST":
-            transmitted.append(request.url.path)
-        result = await simulator.handle_async_request(request)
+        nonlocal meest_operation
+        if request.method == "GET":
+            assert request.url.path == f"{RECONCILIATION_PATH}/meest/{meest_operation}"
+            return httpx.Response(200, json={"tracking_number": stored_meest_number})
+        transmitted.append(request.url.path)
         if request.url.path == MEEST_PATH:
-            await result.aread()
-            stored_meest_number = result.json()["result"]["barCode"]
-            await result.aclose()
-            raise httpx.ReadTimeout("Synthetic failure after SQLite commit")
-        return result
+            meest_operation = request.headers[OPERATION_HEADER]
+            raise httpx.ReadTimeout(
+                "Synthetic response loss after the sandbox recorded the operation"
+            )
+        assert request.url.path == NOVA_POSHTA_PATH
+        return httpx.Response(
+            200, json={"success": True, "data": [{"IntDocNumber": "TEST-NP-ISSUED"}]}
+        )
 
     async def sandbox_service(shop_id: CabinetShopDep, session: SessionDep):
         async with httpx.AsyncClient(
@@ -295,7 +299,7 @@ async def test_partial_waybills_and_retry_f37(
 
 
 async def test_one_active_claim_preserves_late_result_after_cancellation_f37(
-    session: AsyncSession, tmp_path: Path, password_hash: str
+    session: AsyncSession, password_hash: str
 ) -> None:
     from parcel_routing.core.security import hash_shop_key
 
@@ -328,28 +332,23 @@ async def test_one_active_claim_preserves_late_result_after_cancellation_f37(
 
     key = SecretStr("concurrent-test-shop-key")
     bearer = SecretStr("local-bearer")
-    config = SimulatorSettings(
-        database_path=tmp_path / "carrier-sandbox.sqlite3",
-        shop_keys={shop_id: key},
-        ukrposhta_bearer=bearer,
-    )
-    simulator = httpx.ASGITransport(app=create_app(config))
     response_ready = asyncio.Event()
     return_response = asyncio.Event()
     posts = 0
 
-    async def wait_after_sqlite_commit(request: httpx.Request) -> httpx.Response:
+    async def wait_for_response(request: httpx.Request) -> httpx.Response:
         nonlocal posts
-        response = await simulator.handle_async_request(request)
-        if request.method == "POST":
-            posts += 1
-            response_ready.set()
-            await return_response.wait()
-        return response
+        assert request.method == "POST" and request.url.path == NOVA_POSHTA_PATH
+        posts += 1
+        response_ready.set()
+        await return_response.wait()
+        return httpx.Response(
+            200, json={"success": True, "data": [{"IntDocNumber": "TEST-NP-LATE"}]}
+        )
 
     try:
         async with httpx.AsyncClient(
-            transport=httpx.MockTransport(wait_after_sqlite_commit),
+            transport=httpx.MockTransport(wait_for_response),
             base_url="http://local-sandbox",
         ) as http:
             sandbox = CarrierSandbox(http, key, bearer)
@@ -398,3 +397,64 @@ async def test_one_active_claim_preserves_late_result_after_cancellation_f37(
         await session.execute(delete(PickupPoint).where(PickupPoint.id == point_id))
         await session.execute(delete(Carrier).where(Carrier.id == carrier_id))
         await session.commit()
+
+
+@pytest.mark.parametrize("change", [{"active": False}, {"point_type": "locker"}])
+async def test_new_waybill_rechecks_the_locked_pickup_point_f23_f37(
+    app: FastAPI,
+    transactional_client: httpx.AsyncClient,
+    session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    password_hash: str,
+    change: dict,
+) -> None:
+    from parcel_routing.dependencies import SessionDep
+    from parcel_routing.modules.auth.dependencies import CabinetShopDep
+    from parcel_routing.modules.orders.shipments.dependencies import (
+        get_shipment_service,
+    )
+
+    account, shop, _ = await seed_staff(session, uuid4().hex, password_hash)
+    batch = Batch(shop_id=shop.id, revision=2)
+    session.add(batch)
+    await session.flush()
+    order, _ = await add_order(
+        session,
+        batch=batch,
+        author_id=account.id,
+        carrier_code="novaposhta",
+        external_number="CHANGED-POINT",
+        parcel_count=1,
+    )
+    point = await session.get(PickupPoint, order.initial_pickup_point_id)
+    for field, value in change.items():
+        setattr(point, field, value)
+    await session.flush()
+
+    def fail_on_http(_request: httpx.Request) -> httpx.Response:
+        pytest.fail(
+            "A changed pickup point must be reviewed before sending a new request"
+        )
+
+    async def sandbox_service(shop_id: CabinetShopDep, session: SessionDep):
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(fail_on_http), base_url="http://sandbox"
+        ) as http:
+            yield ShipmentService(
+                session,
+                shop_id,
+                CarrierSandbox(http, SecretStr("key"), SecretStr("bearer")),
+            )
+
+    monkeypatch.setitem(app.dependency_overrides, get_shipment_service, sandbox_service)
+    assert (await sign_in(transactional_client, account)).status_code == 204
+    response = await transactional_client.post(
+        f"{BASE}/{batch.id}/shipment-registrations",
+        json={"revision": 2, "order_ids": [str(order.id)]},
+    )
+    assert response.status_code == 200, response.text
+    (registration,) = response.json()["registrations"]
+    assert (registration["status"], registration["error_code"]) == (
+        "rejected",
+        "PICKUP_POINT_UNAVAILABLE",
+    )
