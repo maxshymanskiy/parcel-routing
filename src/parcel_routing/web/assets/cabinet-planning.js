@@ -23,7 +23,7 @@ const issues = {
   NO_ALLOWED_ASSIGNMENT: "Бракує допустимого призначення",
   DECISION_REQUIRES_REVIEW: "Умови покупця потребують уточнення",
   NO_COMPARABLE_TIME: "Невідомий порівнюваний строк. Спробуйте «Найдешевше».",
-  ALTERNATIVES_NOT_ALLOWED: "Покупець не дозволив пропонувати альтернативи.",
+  ALTERNATIVES_NOT_ALLOWED: "Для замовлення зараз недоступні альтернативи.",
 };
 const measurements = {
   weight_g: "вага",
@@ -219,35 +219,47 @@ export function attachPlanning({ batch, detail, request, feedback, run, reopen }
     };
     const panel = element("div", "", "form-stack");
     panel.append(element("h2", "Проба · " + entry.external_order_id), issueList(plan.trial.issues));
-    const decide = (kind, choice) => run(async () => {
-      await request(path + "/orders/" + orderId + "/decisions", "POST", { revision, token, kind, choice });
+    const decide = (kind, choice, point_id) => run(async () => {
+      await request(path + "/orders/" + orderId + "/decisions", "POST", { revision, token, kind, choice, point_id });
       await reopen();
       feedback.textContent = kind === "declined" ? "Відмову збережено. Попередні умови діють." : "Домовленість збережено.";
     });
-    for (const [label, key] of options) {
-      const option = plan.trial[key];
+    function trialCard(label, option, key, pointId) {
       const card = element("article", "", "form-stack batch-form");
       card.append(element("h3", label));
       if (!option?.assignments.length) {
         card.append(element("p", "Варіант недоступний.", "muted"));
-      } else {
-        card.append(
-          element("p", "Покупець · " + amount(option.customer_kop) + " | " + term(option.days)),
-          element("p", "Магазин за партію · " + amount(option.store_batch_kop) +
-            (option.store_delta_kop === null ? " · неповні дані" : " | Різниця · " + amount(option.store_delta_kop))),
-          assignments(option.assignments),
-        );
-        if (key !== "current") {
-          const buttons = element("div", "", "queue-choices");
-          card.append(element("p", reasons[option.recommendation], "muted"));
-          buttons.append(action("Покупець погодив цей варіант", () => decide("approved", key)));
-          if (key === "best_single_point") {
-            buttons.append(action("Покупець вимагає лише цей пункт", () => decide("required", key)));
-          }
-          card.append(buttons);
-        }
+        return card;
       }
-      panel.append(card);
+      card.append(
+        element("p", "Покупець · " + amount(option.customer_kop) + " | " + term(option.days)),
+        element("p", "Магазин за партію · " + amount(option.store_batch_kop) +
+          (option.store_delta_kop === null ? " · неповні дані" : " | Різниця · " + amount(option.store_delta_kop))),
+        assignments(option.assignments),
+      );
+      if (key !== "current") {
+        const buttons = element("div", "", "queue-choices");
+        card.append(element("p", reasons[option.recommendation], "muted"));
+        buttons.append(action("Покупець погодив цей варіант", () => decide("approved", key, pointId)));
+        if (key === "best_single_point") {
+          buttons.append(action("Покупець вимагає лише цей пункт", () => decide("required", key, pointId)));
+        }
+        card.append(buttons);
+      }
+      return card;
+    }
+
+    for (const [label, key] of options) panel.append(trialCard(label, plan.trial[key], key));
+    const bestPoint = plan.trial.best_single_point?.assignments[0]?.point_id;
+    const otherOptions = (plan.trial.single_point_options || []).filter((option) => option.point_id !== bestPoint);
+    if (otherOptions.length) {
+      const alternatives = element("details", "", "form-stack");
+      alternatives.append(element("summary", "Інші доступні пункти"));
+      for (const option of otherOptions) {
+        const label = option.assignments[0].point_address || "Адресу не вказано";
+        alternatives.append(trialCard(label, option, "best_single_point", option.point_id));
+      }
+      panel.append(alternatives);
     }
     const decisions = element("div", "", "queue-choices");
     decisions.append(
