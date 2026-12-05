@@ -177,10 +177,9 @@ async def seed_demo(
 
 
 async def _run_seed(shop_id: UUID, shop_key: str, login: str, password: str) -> None:
-    from parcel_routing.config import settings
-    from parcel_routing.db_helper import db_helper
+    from parcel_routing.db_helper import db_helper, settings
 
-    if any(host["host"] not in LOCAL_HOSTS for host in settings.db.url.hosts()):
+    if any(host["host"] not in LOCAL_HOSTS for host in settings.url.hosts()):
         raise SeedConflict("Synthetic fixtures require a local PostgreSQL endpoint.")
     try:
         async with db_helper.factory_session() as session:

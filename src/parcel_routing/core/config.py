@@ -2,15 +2,10 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, Field, PostgresDsn, SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from parcel_routing.shared.origin import BrowserOrigin
-
-
-class DatabaseSettings(BaseModel):
-    url: PostgresDsn = Field(repr=False)
-    echo: bool = False
 
 
 class Settings(BaseSettings):
@@ -21,9 +16,9 @@ class Settings(BaseSettings):
         env_prefix="APP_CONFIG__",
         env_nested_delimiter="__",
         extra="ignore",
+        env_ignore_empty=True,
         hide_input_in_errors=True,
     )
-    db: DatabaseSettings
     order_secret_key: SecretStr | None = None
     cabinet_cookie_secure: bool = True
     demo_store_origin: BrowserOrigin | None = None
