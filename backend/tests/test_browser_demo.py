@@ -50,25 +50,6 @@ async def test_widget_uses_only_the_configured_parent_origin_f04(
     assert (await transactional_client.get("/widget", params=params)).status_code == 404
 
 
-async def test_legacy_cabinet_shell_and_assets_are_served(app: FastAPI) -> None:
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app), base_url=ROUTING_ORIGIN
-    ) as client:
-        page = await client.get("/cabinet/legacy")
-        script = await client.get("/assets/cabinet.js")
-        css = await client.get("/assets/cabinet.css")
-
-    assert page.status_code == 200
-    assert page.headers["Content-Security-Policy"] == "frame-ancestors 'none'"
-    assert 'id="login-form"' in page.text
-    assert 'id="cabinet-workspace"' in page.text
-    for panel in ("accepted", "preparing", "batched"):
-        assert f'id="{panel}-panel" class="workspace-panel"' in page.text
-    for dialog in ("batch", "integration", "sent", "trial"):
-        assert f'<dialog id="{dialog}-dialog"' in page.text
-    assert script.status_code == css.status_code == 200
-
-
 async def test_cabinet_serves_the_react_build_for_client_routes(
     app: FastAPI, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -104,7 +85,7 @@ async def test_cabinet_serves_the_react_build_for_client_routes(
     assert "export" not in escape.text
 
 
-async def test_cabinet_without_a_build_points_to_the_legacy_page(
+async def test_cabinet_without_a_build_explains_how_to_build_it(
     app: FastAPI, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from parcel_routing.core.config import settings
@@ -116,4 +97,4 @@ async def test_cabinet_without_a_build_points_to_the_legacy_page(
         page = await client.get("/cabinet/")
 
     assert page.status_code == 503
-    assert 'href="/cabinet/legacy"' in page.text
+    assert "npm run build" in page.text

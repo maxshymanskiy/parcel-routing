@@ -22,8 +22,7 @@ async def serve_cabinet(path: str, request: Request) -> Response:
             '<!doctype html><html lang="uk"><title>Кабінет</title>'
             "<body><h1>Кабінет тимчасово недоступний</h1>"
             "<p>Зберіть фронтенд: <code>npm run build</code> у каталозі "
-            '<code>frontend</code>, або відкрийте <a href="/cabinet/legacy">'
-            "попередню версію</a>.</p></body></html>",
+            "<code>frontend</code>.</p></body></html>",
             status_code=503,
             headers=PAGE_HEADERS,
         )

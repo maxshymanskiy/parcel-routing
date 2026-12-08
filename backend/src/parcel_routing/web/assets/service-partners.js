@@ -1,4 +1,4 @@
-import { element, secretField } from "./cabinet-shared.js";
+import { element, secretField } from "./dom.js";
 
 const api = "/api/v1/cabinet";
 const applicationsApi = api + "/service/partner-applications";

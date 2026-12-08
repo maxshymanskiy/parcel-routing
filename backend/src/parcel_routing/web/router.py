@@ -61,12 +61,6 @@ async def widget_preview(
     )
 
 
-@router.get("/cabinet/legacy", response_class=HTMLResponse)
-async def legacy_cabinet() -> HTMLResponse:
-    """Keep the previous cabinet reachable until the React rework is accepted."""
-    return render_page("cabinet.html", map_tile_url=settings.cabinet_map_tiles)
-
-
 @router.api_route("/cabinet", methods=["GET", "HEAD"])
 @router.api_route("/cabinet/{path:path}", methods=["GET", "HEAD"])
 async def cabinet(request: Request, path: str = "") -> Response:
