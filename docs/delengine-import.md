@@ -23,16 +23,16 @@ The importer verifies the page counts and row identities before connecting to Po
 
 ## Import and verify
 
-Set `APP_CONFIG__DB__URL` in `.env` to the target database (see `.env.example`). Apply migrations, then run the command from the repository root:
+Set `APP_CONFIG__DB__URL` in `.env` to the target database (see `.env.example`). Apply migrations, then run the command from the `backend/` directory:
 
 ```bash
 uv run --locked alembic upgrade head
-uv run --locked python -m parcel_routing.delengine /path/to/snapshot.json
+uv run --locked python -m tools.delengine /path/to/snapshot.json
 ```
 
 The command applies all carriers in one transaction and prints the number of point rows inserted or updated. Repeating the same snapshot reports zero changes. Each newer row updates the matching point in place, preserving its internal ID and any existing dimensions. A point missing from the bundle keeps its catalog row and availability. A carrier code and company UUID must keep their original pairing.
 
-For a smoke test on a disposable database, replace the snapshot path with [`tests/fixtures/delengine-snapshot.json`](../tests/fixtures/delengine-snapshot.json). The first run should report two changed points, and the second should report zero. The fixture uses synthetic identifiers and availability.
+For a smoke test on a disposable database, replace the snapshot path with [`backend/tests/fixtures/delengine-snapshot.json`](../backend/tests/fixtures/delengine-snapshot.json). The first run should report two changed points, and the second should report zero. The fixture uses synthetic identifiers and availability.
 
 
 Catalog carriers can exist before their first DelEngine import. The import

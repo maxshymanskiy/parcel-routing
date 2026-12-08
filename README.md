@@ -7,8 +7,9 @@ into batches, and gets a delivery plan that keeps the total cost of the batch
 as low as possible.
 
 The service is a FastAPI application with PostgreSQL/PostGIS, a checkout
-widget, and a React manager cabinet. A demo bookstore and a carrier simulator
-live in the separate `parcel-routing-demo` repository.
+widget, and a React manager cabinet. A demo bookstore, a carrier simulator,
+and the demo setup scripts live in [`demo/`](demo/README.md); they are not
+part of the product.
 
 ![Manager cabinet board](docs/screenshots/cabinet-board.jpg)
 
@@ -53,7 +54,7 @@ creates an API key in the cabinet under **Інтеграція**.
 
 ## Run with Docker
 
-Clone `parcel-routing-demo` next to this repository, then create `.env`:
+Create `.env`:
 
 ```bash
 cp .env.example .env
@@ -101,11 +102,13 @@ through the full scenario step by step.
 
 | Path | Contents |
 | --- | --- |
-| `src/parcel_routing/modules/orders` | Orders, packing, batches, plans, waybills, handover |
-| `src/parcel_routing/modules/planning` | Route choice and tariff grids |
-| `src/parcel_routing/modules/catalog` | Carriers, pickup points, spatial search |
-| `src/parcel_routing/modules/auth` | Staff sessions, shop access, partner keys |
-| `src/parcel_routing/modules/partner_applications` | Connection requests and shop activation |
+| `backend/src/parcel_routing/modules/orders` | Orders, packing, batches, plans, waybills, handover |
+| `backend/src/parcel_routing/modules/planning` | Route choice and tariff grids |
+| `backend/src/parcel_routing/modules/catalog` | Carriers, pickup points, spatial search |
+| `backend/src/parcel_routing/modules/auth` | Staff sessions, shop access, partner keys |
+| `backend/src/parcel_routing/modules/partner_applications` | Connection requests and shop activation |
 | `frontend/` | React manager cabinet |
 | `docs/` | Integration documentation (VitePress) |
-| `tests/` | pytest suite |
+| `demo/` | Demo bookstore, carrier simulator, demo setup (not the product) |
+| `backend/` | FastAPI service: `src/`, `tests/`, `migrations/` |
+| `backend/tools/` | Maintenance commands outside the service package (DelEngine import) |

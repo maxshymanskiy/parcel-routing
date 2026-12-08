@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Палітурка · Демокнигарня</title>
+  <link rel="stylesheet" href="/assets/browser.css">
+  <script src="/assets/store.js" defer></script>
+</head>
+<body class="store-page">
+  <header class="store-header">
+    <div class="page-shell header-content">
+      <a href="/" class="brand"><span class="book-mark" aria-hidden="true">П</span> Палітурка</a>
+      <a class="cart-link" href="#checkout-title">Кошик <span id="cart-count">0</span></a>
+    </div>
+  </header>
+  <main class="page-shell store-shell">
+    <section aria-labelledby="catalog-title">
+      <header class="catalog-header">
+        <p class="section-label">Демонстраційна книгарня</p>
+        <h1 id="catalog-title">Каталог книжок</h1>
+        <p>Додайте книжку до кошика й оберіть пункт отримання в Рівному.</p>
+        <p><a href="/demo">Спробувати віджет доставки</a></p>
+      </header>
+      <div id="books" class="books" data-catalog="$catalog"></div>
+    </section>
+    <section class="checkout-card" aria-labelledby="checkout-title">
+      <div class="section-header">
+        <h2 id="checkout-title">Оформлення</h2>
+        <strong id="cart-total">0 грн</strong>
+      </div>
+      <p id="cart-empty" class="muted">Кошик порожній.</p>
+      <ul id="cart-items" class="cart-items" aria-label="Книжки в кошику"></ul>
+      <form id="checkout-form" class="form-stack" method="post" hidden>
+        <div class="filter-row">
+          <label for="buyer-name">Ім’я
+            <input id="buyer-name" autocomplete="name" required maxlength="120">
+          </label>
+          <label for="buyer-phone">Телефон
+            <input id="buyer-phone" type="tel" autocomplete="tel" required maxlength="32">
+          </label>
+        </div>
+        <p>$payer_label</p>
+        <iframe id="delivery-widget" data-url="$widget_url" data-origin="$widget_origin" title="Вибір пункту отримання"></iframe>
+        <p id="delivery-status" class="notice" role="status">Оберіть пункт отримання.</p>
+        <label class="check-label">
+          <input id="allow-alternatives" type="checkbox">
+          Дозволити менеджеру запропонувати інший пункт
+        </label>
+        <button type="submit" id="place-order" disabled>Оформити демо-замовлення</button>
+      </form>
+      <p id="checkout-feedback" class="notice" role="status"></p>
+      <button id="cancel-order" type="button" class="secondary" hidden>Скасувати демо-замовлення</button>
+    </section>
+  </main>
+</body>
+</html>
