@@ -101,11 +101,11 @@ through the full scenario step by step.
 
 | Path | Contents |
 | --- | --- |
-| `src/parcel_routing/modules/orders` | Orders, packing, batches, plans, waybills, handover |
-| `src/parcel_routing/modules/planning` | Route choice and tariff grids |
-| `src/parcel_routing/modules/catalog` | Carriers, pickup points, spatial search |
-| `src/parcel_routing/modules/auth` | Staff sessions, shop access, partner keys |
-| `src/parcel_routing/modules/partner_applications` | Connection requests and shop activation |
+| `backend/src/parcel_routing/modules/orders` | Orders, packing, batches, plans, waybills, handover |
+| `backend/src/parcel_routing/modules/planning` | Route choice and tariff grids |
+| `backend/src/parcel_routing/modules/catalog` | Carriers, pickup points, spatial search |
+| `backend/src/parcel_routing/modules/auth` | Staff sessions, shop access, partner keys |
+| `backend/src/parcel_routing/modules/partner_applications` | Connection requests and shop activation |
 | `frontend/` | React manager cabinet |
 | `docs/` | Integration documentation (VitePress) |
-| `tests/` | pytest suite |
+| `backend/` | FastAPI service: `src/`, `tests/`, `migrations/` |

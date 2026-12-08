@@ -23,7 +23,7 @@ local. Reuse the generated contact encryption key for the demonstration.
 
 ~~~bash
 export APP_CONFIG__DB__URL=postgresql+psycopg://mvp_demo:mvp-demo-local@127.0.0.1:55433/mvp_demo
-export APP_CONFIG__ORDER_SECRET_KEY="$(uv run --locked python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+export APP_CONFIG__ORDER_SECRET_KEY="$(uv run --directory backend --locked python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
 export DEMO_STORE__SHOP_ID=2d4edf96-19ea-4ef1-88a2-9b747ca4b273
 export DEMO_STORE__SHOP_KEY=synthetic-partner-key
 export PARCEL_ROUTING_DEMO_MANAGER_PASSWORD=local-demo-manager-password

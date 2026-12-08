@@ -7,6 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class RegistrationSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
+        env_file_depth=1,
         env_file_encoding="utf-8",
         env_prefix="SHIPMENT_SANDBOX__",
         extra="ignore",

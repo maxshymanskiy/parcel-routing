@@ -20,7 +20,7 @@ services:
     build: &product-build
       context: .
       target: demonstration
-    command: ["/app/.venv/bin/python", "/app/demo.py", "prepare"]
+    command: ["/app/backend/.venv/bin/python", "/app/demo.py", "prepare"]
     environment:
       <<: &demo-product-environment
         APP_CONFIG__DB__URL: "${APP_CONFIG__DB__URL:-}"
@@ -49,7 +49,7 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
-      test: ["CMD", "/app/.venv/bin/python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      test: ["CMD", "/app/backend/.venv/bin/python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2)"]
       interval: 3s
       timeout: 3s
       retries: 15

@@ -83,7 +83,7 @@ new number. A proxy 404 leaves the outcome unknown. Only the simulator's
 is still eligible. A new registration also verifies that its locked pickup
 point remains active and compatible with the selected service.
 
-Run `uv run --locked pytest -q tests/test_sandbox_protocol.py tests/test_shipment_registrations.py`
+From `backend/`, run `uv run --locked pytest -q tests/test_sandbox_protocol.py tests/test_shipment_registrations.py`
 with `TEST_DATABASE_URL` set to a migrated disposable PostgreSQL database to
 verify partial issuance, rollback of an invalid selection, concurrent claims,
 and recovery when an operation completes after the order is cancelled.

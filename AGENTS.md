@@ -2,7 +2,7 @@
 
 ## Structure and coursework requirements
 
-The modular FastAPI application lives in `src/parcel_routing/`, with `main.py` as the ASGI entry point. Tests live in `tests/`. The app uses async SQLAlchemy with psycopg for PostgreSQL/PostGIS. See [README.md](README.md) for WSL and Compose commands.
+The modular FastAPI application lives in `backend/src/parcel_routing/`, with `main.py` as the ASGI entry point. Tests live in `backend/tests/`, migrations in `backend/migrations/`. The React cabinet is in `frontend/` and the VitePress documentation in `docs/`. The app uses async SQLAlchemy with psycopg for PostgreSQL/PostGIS. See [README.md](README.md) for WSL and Compose commands.
 
 As features are added, group code by business capability. Keep routes focused on HTTP input and output, keep parcel planning in a separate Python module, and put carrier registration behind adapters that call the simulator over HTTP.
 
@@ -14,9 +14,9 @@ The coursework documents live in `coursework/requirements/` in the surrounding w
 
 Write repository documentation, code comments, and docstrings in English. The partner documentation served at `/docs/` (the pages built by VitePress from `docs/`) is written in Ukrainian. Write user-facing frontend text in Ukrainian, including navigation, button labels, and interface messages.
 
-Use four spaces, `snake_case` for Python modules and functions, and `PascalCase` for classes. Follow the Ruff configuration in `pyproject.toml`. Write pytest tests in descriptive `test_*.py` files and reference feature IDs where useful. Use `coursework/requirements/three-parcels.json` in the surrounding workspace as a planning example. When changing the corresponding flows, test store isolation (F32) and verify that registration retries preserve issued tracking numbers (F37).
+Use four spaces, `snake_case` for Python modules and functions, and `PascalCase` for classes. Follow the Ruff configuration in `backend/pyproject.toml`. Write pytest tests in descriptive `test_*.py` files and reference feature IDs where useful. Use `coursework/requirements/three-parcels.json` in the surrounding workspace as a planning example. When changing the corresponding flows, test store isolation (F32) and verify that registration retries preserve issued tracking numbers (F37).
 
-Each PR author writes and runs tests for the change. Run `uv run ruff check .`, `uv run ruff format --check .`, and `uv run pytest` before submitting.
+Each PR author writes and runs tests for the change. From `backend/`, run `uv run ruff check .`, `uv run ruff format --check .`, and `uv run pytest` before submitting.
 
 ## Database migrations
 
