@@ -16,7 +16,7 @@ Write repository documentation, code comments, and docstrings in English. The pa
 
 Use four spaces, `snake_case` for Python modules and functions, and `PascalCase` for classes. Follow the Ruff configuration in `backend/pyproject.toml`. Write pytest tests in descriptive `test_*.py` files and reference feature IDs where useful. Use `coursework/requirements/three-parcels.json` in the surrounding workspace as a planning example. When changing the corresponding flows, test store isolation (F32) and verify that registration retries preserve issued tracking numbers (F37).
 
-Each PR author writes and runs tests for the change. From `backend/`, run `uv run ruff check .`, `uv run ruff format --check .`, and `uv run pytest` before submitting.
+Each PR author writes and runs tests for the change. From `backend/`, run `uv run ruff check .`, `uv run ruff format --check .`, and `uv run pytest` before submitting. GitHub Actions (`.github/workflows/ci.yml`) repeats these checks with a PostGIS service, runs `alembic check`, tests `demo/sandbox`, builds the cabinet and docs, and builds the Docker images on every pull request.
 
 ## Database migrations
 
