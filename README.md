@@ -92,7 +92,24 @@ The product image builds the VitePress docs and runs the API without the demo
 repository. Local VitePress commands are `npm --prefix docs ci` and
 `npm --prefix docs run build`.
 
-The cabinet uses local Leaflet assets. Configure an OpenStreetMap-derived tile
+## Manager cabinet
+
+The cabinet at `/cabinet` is a React application in `frontend/` (Vite,
+TypeScript, TanStack Query, dnd-kit and Leaflet). The product image builds it;
+locally, build it once with Node.js 22 so the API can serve `frontend/dist`:
+
+```bash
+npm --prefix frontend ci
+npm --prefix frontend run build
+```
+
+For live reload, run the API on port 8000 and start `npm --prefix frontend run dev`,
+then open http://127.0.0.1:5173/cabinet/. Vite proxies `/api`, `/assets` and
+`/docs` to the API; set `CABINET_API_ORIGIN` to use another API address. Set
+`APP_CONFIG__CABINET_DIST` if the build is deployed elsewhere. The previous
+cabinet stays at `/cabinet/legacy` until the rework is accepted.
+
+The cabinet map uses Leaflet. Configure an OpenStreetMap-derived tile
 endpoint with `APP_CONFIG__CABINET_MAP_TILES` if needed. The default uses public
 OpenStreetMap tiles on demand when a manager opens the map. Quote details and
 the point list remain usable when map tiles are unavailable.
@@ -183,6 +200,7 @@ To draft a new revision, run `uv run --locked alembic revision --autogenerate -m
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest
+npm --prefix frontend run typecheck
 ```
 
 For integration tests, apply migrations on a local test database and pass its connection URL:
