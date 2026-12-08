@@ -70,6 +70,12 @@ export interface BatchSummary {
   order_count: number;
 }
 
+export interface BatchListItem extends BatchSummary {
+  locked_count: number;
+  parcel_count: number;
+  handed_over_count: number;
+}
+
 export interface Batch extends BatchSummary {
   orders: BatchOrder[];
 }
@@ -153,7 +159,31 @@ export interface Calculation {
   plan: Plan;
   locked_order_ids: string[];
   initial_tariffs_kop: Record<string, number | null>;
+  /** The same batch if every parcel went to the point its buyer chose. */
+  initial_totals: PlanTotals | null;
   map_points?: MapPoint[];
+}
+
+export type TrialChoice = "best_single_point" | "best_split";
+
+export interface Suggestion {
+  order_id: string;
+  external_order_id: string;
+  /** INITIAL_UNAVAILABLE: the buyer's point cannot take the parcels, so this is a replacement, not a saving. */
+  reason: "SAVING" | "INITIAL_UNAVAILABLE";
+  choice: TrialChoice;
+  token: string;
+  current: TrialOption;
+  proposed: TrialOption;
+  customer_saving_kop: number;
+  store_saving_kop: number | null;
+}
+
+export interface SuggestionPage {
+  revision: number;
+  checked_count: number;
+  items: Suggestion[];
+  skipped: { order_id: string; external_order_id: string; reason: "LOCKED" | "NOT_ALLOWED" | "DECIDED" | "DECLINED" }[];
 }
 
 export interface PlanVersionSummary {

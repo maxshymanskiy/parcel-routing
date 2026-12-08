@@ -16,13 +16,14 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { errorMessage } from "../api/client";
 import { useBatch, useBatches, useOrders, usePlan, useRefreshWork, useWorkingBatch } from "../api/queries";
-import type { OrderBase, PreparingOrder, Stage } from "../api/types";
-import { amount, batchName, boxes, change, linesSummary, payer, tone } from "../format";
+import type { BatchOrder, OrderBase, PreparingOrder, Stage } from "../api/types";
+import { batchName, boxes, change, linesSummary, payer, tone } from "../format";
 import { Icon } from "../ui/Icon";
 import { useToast } from "../ui/Toast";
 import { useOrderActions } from "../workbench/actions";
+import { EconomyTiles } from "../workbench/EconomyTiles";
 import { NewBatchDialog } from "../workbench/NewBatchDialog";
-import { orderDeltas, pendingOrders, sum } from "../workbench/plan";
+import { orderDeltas, pendingOrders } from "../workbench/plan";
 import { useWorkbench } from "../workbench/Workbench";
 
 type BoardStage = Exclude<Stage, "sent">;
@@ -30,6 +31,7 @@ interface CardOrder extends OrderBase {
   parcel_count?: number;
   ready_for_batch?: boolean;
   handed_over_count?: number;
+  locked?: boolean;
 }
 interface Drag {
   order: CardOrder;
@@ -49,6 +51,7 @@ function refusal({ order, stage }: Drag, to: BoardStage): string | null {
   if (stage === "accepted" && to === "batched") return "Спершу почніть пакування й збережіть виміри.";
   if (stage === "preparing" && to === "batched" && !order.ready_for_batch) return "Бракує ваги коробок — відкрийте пакування.";
   if (stage === "batched" && to === "preparing" && (order.handed_over_count ?? 0) > 0) return "Передане замовлення не повертається на підготовку.";
+  if (stage === "batched" && to === "preparing" && order.locked) return "Маршрут зафіксовано. Зніміть фіксацію на сторінці партії.";
   return null;
 }
 
@@ -94,8 +97,9 @@ export function Board() {
         ...order,
         parcel_count: order.parcels.length,
         handed_over_count: order.parcels.filter((parcel) => parcel.handed_over_at).length,
+        locked: plan.data?.locked_order_ids.includes(order.order_id) ?? false,
       })),
-    [batch.data],
+    [batch.data, plan.data],
   );
 
   const source: Record<BoardStage, CardOrder[]> = {
@@ -151,7 +155,6 @@ export function Board() {
   }
 
   const pendingBoxes = batched.reduce((total, order) => total + (order.parcel_count ?? 0) - (order.handed_over_count ?? 0), 0);
-  const savings = sum(batched.map((order) => deltas.get(order.order_id)));
   const readyCount = source.preparing.filter((order) => order.ready_for_batch).length;
   const counts: Record<BoardStage, string> = {
     accepted: (accepted.data?.items.length ?? 0) + (accepted.data?.hasMore ? "+" : ""),
@@ -165,21 +168,12 @@ export function Board() {
       <section className="kpis" aria-label="Підсумок">
         <Kpi label="Нові" value={counts.accepted} note="чекають на пакування" />
         <Kpi label="Підготовка" value={counts.preparing} note={`готові до партії: ${readyCount}`} />
-        <Kpi label="У робочій партії" value={String(batched.length)} note={`до передачі: ${boxes(pendingBoxes)}`} />
         <Kpi
-          label="Тарифи партії"
-          value={plan.data ? amount(plan.data.plan.totals.store_total_kop) : "—"}
-          note={
-            plan.data
-              ? savings.total == null
-                ? "різниця невідома"
-                : `${change(savings.total)} до початкових${savings.partial ? " (частково)" : ""}`
-              : plan.isFetching
-                ? "розраховуємо…"
-                : "з’явиться після розрахунку"
-          }
-          tone={plan.data ? tone(savings.total) : ""}
+          label="У робочій партії"
+          value={String(batched.length)}
+          note={`до передачі: ${boxes(pendingBoxes)}${batched.some((order) => order.locked) ? ` · зафіксовано ${batched.filter((order) => order.locked).length}` : ""}`}
         />
+        <EconomyTiles calculation={plan.data} loading={plan.isFetching} onSuggest={batch.data ? () => workbench.suggest(batch.data!) : undefined} />
       </section>
 
       <div className="board-toolbar">
@@ -270,6 +264,7 @@ export function Board() {
                       delta={stage === "batched" && plan.data ? deltas.get(order.order_id) ?? null : undefined}
                       onOpen={() => workbench.details({ order, stage, batchId: stage === "batched" ? working?.id : undefined })}
                       onPack={() => void workbench.pack(order, stage)}
+                      onHandover={() => workbench.handover(order as BatchOrder)}
                     />
                   ))}
                 </ul>
@@ -290,12 +285,12 @@ export function Board() {
   );
 }
 
-function Kpi({ label, value, note, tone = "" }: { label: string; value: string; note: string; tone?: string }) {
+function Kpi({ label, value, note }: { label: string; value: string; note: string }) {
   return (
     <article className="kpi">
       <p className="kpi-label">{label}</p>
       <p className="kpi-value">{value}</p>
-      <p className={`kpi-note ${tone}`}>{note}</p>
+      <p className="kpi-note">{note}</p>
     </article>
   );
 }
@@ -345,9 +340,10 @@ interface CardProps {
   delta?: number | null;
   onOpen: () => void;
   onPack: () => void;
+  onHandover: () => void;
 }
 
-function OrderCard({ order, stage, pending, address, delta, onOpen, onPack }: CardProps) {
+function OrderCard({ order, stage, pending, address, delta, onOpen, onPack, onHandover }: CardProps) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: order.order_id, data: { order, stage } satisfies Drag });
   return (
     <li
@@ -365,12 +361,12 @@ function OrderCard({ order, stage, pending, address, delta, onOpen, onPack }: Ca
         if (event.key === "Enter" && !event.defaultPrevented) onOpen();
       }}
     >
-      <CardBody order={order} stage={stage} address={address} delta={delta} onPack={onPack} />
+      <CardBody order={order} stage={stage} address={address} delta={delta} onAction={stage === "batched" ? onHandover : onPack} />
     </li>
   );
 }
 
-function CardBody({ order, stage, address, delta, onPack, overlay }: Omit<CardProps, "pending" | "onOpen" | "onPack"> & { onPack?: () => void; overlay?: boolean }) {
+function CardBody({ order, stage, address, delta, onAction, overlay }: Omit<CardProps, "pending" | "onOpen" | "onPack" | "onHandover"> & { onAction?: () => void; overlay?: boolean }) {
   const preparing = order as PreparingOrder;
   const status =
     stage === "preparing"
@@ -380,10 +376,16 @@ function CardBody({ order, stage, address, delta, onPack, overlay }: Omit<CardPr
       : stage === "batched"
         ? { text: `Передано ${order.handed_over_count} з ${order.parcel_count}`, tone: "" }
         : null;
+  const action = { accepted: { icon: "box", text: "Пакувати" }, preparing: { icon: "box", text: "Виміри" }, batched: { icon: "truck", text: "Передати" } }[stage];
   return (
-    <div className="order-card" data-overlay={overlay || undefined}>
+    <div className="order-card" data-overlay={overlay || undefined} data-locked={order.locked || undefined}>
       <div className="order-card-top">
         <strong className="order-number">{order.external_order_id}</strong>
+        {order.locked && (
+          <span className="lock-badge" title="Маршрут зафіксовано: пункт і тариф більше не змінюються під час розрахунку">
+            <Icon name="lock" size={13} /> Зафіксовано
+          </span>
+        )}
         {delta !== undefined && (
           <span className={`chip ${tone(delta)}`} title="Різниця тарифу до початкового пункту">
             {change(delta)}
@@ -397,21 +399,21 @@ function CardBody({ order, stage, address, delta, onPack, overlay }: Omit<CardPr
           .filter(Boolean)
           .join(" · ")}
       </p>
-      {(status || (onPack && stage !== "batched")) && (
+      {(status || onAction) && (
         <div className="order-card-foot">
           {status && <span className={`status ${status.tone}`}>{status.text}</span>}
-          {onPack && stage !== "batched" && (
+          {onAction && (
             <button
               type="button"
-              className="button small"
+              className={`button small${stage === "batched" ? " secondary" : ""}`}
               onPointerDown={(event) => event.stopPropagation()}
               onKeyDown={(event) => event.stopPropagation()}
               onClick={(event) => {
                 event.stopPropagation();
-                onPack();
+                onAction();
               }}
             >
-              <Icon name="box" size={16} /> {stage === "accepted" ? "Пакувати" : "Виміри"}
+              <Icon name={action.icon as "box"} size={16} /> {action.text}
             </button>
           )}
         </div>

@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { request } from "../api/client";
-import type { Batch, OrderBase, PackingSnapshot, Stage } from "../api/types";
+import type { Batch, BatchOrder, OrderBase, PackingSnapshot, Stage } from "../api/types";
 import { useToast } from "../ui/Toast";
 import { useOrderActions } from "./actions";
+import { HandoverDialog } from "./HandoverDialog";
 import { OrderDrawer } from "./OrderDrawer";
 import { PackingDialog } from "./PackingDialog";
+import { SuggestionsDialog } from "./SuggestionsDialog";
 import { TrialDialog } from "./TrialDialog";
 
 export interface Selection {
@@ -18,6 +20,10 @@ interface Workbench {
   pack: (order: OrderBase, stage: Stage) => Promise<void>;
   details: (selection: Selection) => void;
   compare: (batch: Batch, orderId: string) => void;
+  /** Confirms boxes taken by the carrier. */
+  handover: (order: BatchOrder) => void;
+  /** Searches cheaper points for every order of the batch. */
+  suggest: (batch: Batch) => void;
 }
 
 const WorkbenchContext = createContext<Workbench | null>(null);
@@ -28,6 +34,8 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
   const [packing, setPacking] = useState<{ order: OrderBase; snapshot: PackingSnapshot } | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [trial, setTrial] = useState<{ batch: Batch; orderId: string } | null>(null);
+  const [handing, setHanding] = useState<BatchOrder | null>(null);
+  const [suggesting, setSuggesting] = useState<Batch | null>(null);
 
   const pack = useCallback(
     async (order: OrderBase, stage: Stage) => {
@@ -54,10 +62,23 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <WorkbenchContext.Provider value={{ pack, details: setSelection, compare }}>
+    <WorkbenchContext.Provider
+      value={{
+        pack,
+        details: setSelection,
+        compare,
+        handover: (order) => {
+          setSelection(null);
+          setHanding(order);
+        },
+        suggest: setSuggesting,
+      }}
+    >
       {children}
       <OrderDrawer selection={selection} onClose={() => setSelection(null)} />
       <PackingDialog order={packing?.order ?? null} snapshot={packing?.snapshot ?? null} onClose={() => setPacking(null)} onSaved={settle} />
+      <HandoverDialog order={handing} onClose={() => setHanding(null)} />
+      <SuggestionsDialog batch={suggesting} onClose={() => setSuggesting(null)} />
       {trial && <TrialDialog batch={trial.batch} orderId={trial.orderId} onClose={() => setTrial(null)} />}
     </WorkbenchContext.Provider>
   );

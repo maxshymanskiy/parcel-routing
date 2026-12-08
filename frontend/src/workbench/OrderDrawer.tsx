@@ -3,8 +3,8 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { errorMessage, request } from "../api/client";
 import { useBatch, useBatches, useWorkingBatch } from "../api/queries";
-import type { Contact, HandoverProgress, PackingSnapshot, PreparingOrder } from "../api/types";
-import { batchName, boxes, payer, size } from "../format";
+import type { Contact, PackingSnapshot, PreparingOrder } from "../api/types";
+import { batchName, payer, size } from "../format";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { OrderLines } from "../ui/OrderLines";
@@ -34,7 +34,6 @@ function Details({ selection, onClose }: { selection: Selection; onClose: () => 
   const target = batches.data?.find((item) => item.id === workingId);
   const [contact, setContact] = useState<Contact | null>(null);
   const [busy, setBusy] = useState(false);
-  const [picked, setPicked] = useState<string[]>([]);
 
   const parcels = useQuery({
     queryKey: ["parcels", order.order_id],
@@ -62,18 +61,6 @@ function Details({ selection, onClose }: { selection: Selection; onClose: () => 
       setContact(await request<Contact>(`/orders/${order.order_id}/contact`));
     } catch (error) {
       notify(errorMessage(error, "Не вдалося завантажити контакт."), "error");
-    }
-  }
-
-  async function handover() {
-    try {
-      const progress = await request<HandoverProgress>(`/orders/${order.order_id}/handover`, "POST", { parcel_ids: picked });
-      notify(`Передано ${progress.handed_over_count} з ${boxes(progress.parcel_count)}.`, "success");
-      setPicked([]);
-      actions.settle();
-      if (progress.is_complete) onClose();
-    } catch (error) {
-      notify(errorMessage(error, "Не вдалося зберегти передачу."), "error");
     }
   }
 
@@ -122,23 +109,9 @@ function Details({ selection, onClose }: { selection: Selection; onClose: () => 
             <ul className="parcel-list">
               {items.map((parcel) => {
                 const sent = "handed_over_at" in parcel && !!parcel.handed_over_at;
-                const canPick = stage === "batched" && !sent;
                 return (
                   <li key={parcel.id}>
-                    {canPick ? (
-                      <label className="check">
-                        <input
-                          type="checkbox"
-                          checked={picked.includes(parcel.id)}
-                          onChange={(event) =>
-                            setPicked((ids) => (event.target.checked ? [...ids, parcel.id] : ids.filter((id) => id !== parcel.id)))
-                          }
-                        />
-                        <span>№{parcel.number}</span>
-                      </label>
-                    ) : (
-                      <span>№{parcel.number}</span>
-                    )}
+                    <span>№{parcel.number}</span>
                     <span className="muted">
                       {[parcel.weight_g == null ? "вага —" : `${parcel.weight_g / 1000} кг`, size(parcel)].filter(Boolean).join(" · ")}
                     </span>
@@ -176,12 +149,11 @@ function Details({ selection, onClose }: { selection: Selection; onClose: () => 
         )}
         {stage === "batched" && entry && batch.data && (
           <>
-            {picked.length > 0 && (
-              <button type="button" className="button" disabled={busy} onClick={() => run(handover)}>
-                <Icon name="check" /> Передано оператору: {picked.length}
+            {pending.length > 0 && (
+              <button type="button" className="button" onClick={() => workbench.handover(entry)}>
+                <Icon name="truck" /> Передати перевізнику
               </button>
             )}
-            {!picked.length && pending.length > 0 && <p className="muted small">Позначте коробки, які передали оператору.</p>}
             <button type="button" className="button secondary" onClick={() => workbench.compare(batch.data!, order.order_id)}>
               <Icon name="pin" /> Пункти на карті
             </button>

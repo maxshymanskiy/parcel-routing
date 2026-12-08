@@ -9,8 +9,9 @@ import { Assignments } from "../ui/Assignments";
 import { Icon } from "../ui/Icon";
 import { useToast } from "../ui/Toast";
 import { useOrderActions } from "../workbench/actions";
+import { EconomyTiles } from "../workbench/EconomyTiles";
 import { NewBatchDialog } from "../workbench/NewBatchDialog";
-import { orderDeltas, pendingOrders, sum } from "../workbench/plan";
+import { orderDeltas, pendingOrders } from "../workbench/plan";
 import { useWorkbench } from "../workbench/Workbench";
 
 type Tab = "plan" | "shipments" | "history";
@@ -22,6 +23,7 @@ export function BatchPage() {
   const plan = usePlan(batch.data);
   const [workingId, setWorking] = useWorkingBatch();
   const { withRevision, settle } = useOrderActions();
+  const workbench = useWorkbench();
   const notify = useToast();
   const [tab, setTab] = useState<Tab>("plan");
   const [adding, setAdding] = useState(false);
@@ -40,9 +42,7 @@ export function BatchPage() {
   const pending = pendingOrders(data);
   const pendingBoxes = pending.reduce((total, order) => total + order.parcels.filter((parcel) => !parcel.handed_over_at).length, 0);
   const { deltas } = orderDeltas(data, plan.data);
-  const savings = sum(pending.map((order) => deltas.get(order.order_id)));
-  const totals = plan.data?.plan.totals;
-  const baseline = plan.data?.plan.baseline;
+  const locked = plan.data?.locked_order_ids.length ?? 0;
 
   async function changeStrategy(strategy: Strategy) {
     setBusy(true);
@@ -94,25 +94,17 @@ export function BatchPage() {
         <article className="kpi">
           <p className="kpi-label">Замовлення</p>
           <p className="kpi-value">{data.orders.length}</p>
-          <p className="kpi-note">у роботі: {pending.length}</p>
+          <p className="kpi-note">
+            у роботі: {pending.length}
+            {locked ? ` · зафіксовано ${locked}` : ""}
+          </p>
         </article>
         <article className="kpi">
           <p className="kpi-label">До передачі</p>
           <p className="kpi-value">{pendingBoxes}</p>
           <p className="kpi-note">{boxes(pendingBoxes).replace(/^\d+ /, "")} оператору</p>
         </article>
-        <article className="kpi">
-          <p className="kpi-label">Витрати магазину</p>
-          <p className="kpi-value">{totals ? amount(totals.store_total_kop) : "—"}</p>
-          <p className="kpi-note">{totals ? `з них передача ${amount(totals.handover_kop)}${totals.complete ? "" : " · частково"}` : plan.isFetching ? "розраховуємо…" : "немає плану"}</p>
-        </article>
-        <article className="kpi">
-          <p className="kpi-label">Різниця тарифів</p>
-          <p className={`kpi-value ${tone(savings.total)}`}>{plan.data ? change(savings.total) : "—"}</p>
-          <p className="kpi-note">
-            {baseline?.delta_store_kop != null ? `магазин vs незалежний вибір: ${change(-baseline.delta_store_kop)}` : "до початкових пунктів"}
-          </p>
-        </article>
+        <EconomyTiles calculation={plan.data} loading={plan.isFetching} onSuggest={() => workbench.suggest(data)} />
       </section>
 
       <div className="segmented tabs" role="tablist" aria-label="Розділи партії">
@@ -186,14 +178,14 @@ function PlanTab({ batch, calculation, loading, error, deltas }: { batch: Batch;
           const handed = order.parcels.filter((parcel) => parcel.handed_over_at).length;
           const delta = deltas.get(order.order_id);
           return (
-            <li key={order.order_id} className="card plan-card">
+            <li key={order.order_id} className="card plan-card" data-locked={locked || undefined}>
               <div className="plan-card-head">
                 <button type="button" className="link-button order-number" onClick={() => workbench.details({ order, stage: "batched", batchId: batch.id })}>
                   {order.external_order_id}
                 </button>
                 {locked && (
-                  <span className="badge">
-                    <Icon name="lock" size={14} /> Маршрут зафіксовано
+                  <span className="lock-badge" title="Пункт і тариф збережено; розрахунок їх не змінює">
+                    <Icon name="lock" size={13} /> Маршрут зафіксовано
                   </span>
                 )}
                 {plan && (
@@ -213,6 +205,9 @@ function PlanTab({ batch, calculation, loading, error, deltas }: { batch: Batch;
                 </p>
               ))}
               <div className="actions">
+                <button type="button" className="button small" onClick={() => workbench.handover(order)}>
+                  <Icon name="truck" size={16} /> Передати перевізнику
+                </button>
                 <button type="button" className="button secondary small" onClick={() => workbench.compare(batch, order.order_id)}>
                   <Icon name="pin" size={16} /> Пункти на карті
                 </button>

@@ -3,7 +3,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { request } from "./client";
 import type {
   Batch,
-  BatchSummary,
+  BatchListItem,
   Calculation,
   Integration,
   OrderBase,
@@ -39,7 +39,7 @@ export async function allPreparing() {
 }
 
 export function useBatches() {
-  return useQuery({ queryKey: ["batches"], queryFn: async () => (await request<{ items: BatchSummary[] }>("/batches")).items });
+  return useQuery({ queryKey: ["batches"], queryFn: async () => (await request<{ items: BatchListItem[] }>("/batches")).items });
 }
 
 export function useBatch(id: string | null | undefined) {
