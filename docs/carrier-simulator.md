@@ -83,11 +83,6 @@ new number. A proxy 404 leaves the outcome unknown. Only the simulator's
 is still eligible. A new registration also verifies that its locked pickup
 point remains active and compatible with the selected service.
 
-Alembic revision `9f80e57ac341` creates the registration table. The
-`29176ba5254c` predecessor can be upgraded with existing batches and route
-locks. Downgrading drops Parcel Routing's registration history. The simulator's
-SQLite file is managed separately.
-
 Run `uv run --locked pytest -q tests/test_sandbox_protocol.py tests/test_shipment_registrations.py`
 with `TEST_DATABASE_URL` set to a migrated disposable PostgreSQL database to
 verify partial issuance, rollback of an invalid selection, concurrent claims,

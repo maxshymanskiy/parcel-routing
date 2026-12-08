@@ -2,25 +2,25 @@
 import IntegrationCards from './.vitepress/theme/IntegrationCards.vue'
 </script>
 
-# Parcel Routing documentation
+# Документація Parcel Routing
 
-Integrate pickup-point selection into an online shop, submit purchases from
-the shop server, and prepare orders for handover in the cabinet.
+Підключіть вибір пункту видачі до інтернет-магазину, передавайте покупки з
+сервера магазину та готуйте замовлення до відправлення в кабінеті.
 
 <IntegrationCards />
 
-## Integrate checkout
+## Підключення оформлення замовлення
 
-1. Embed the delivery widget with your shop ID and the city code.
-2. Read the returned delivery ID from the widget message and keep it with the purchase.
-3. Submit the order and delivery ID from the shop backend using your partner key.
+1. Вбудуйте віджет доставки з ідентифікатором магазину та кодом міста.
+2. Отримайте `delivery_id` з повідомлення віджета та збережіть його разом із покупкою.
+3. Надішліть замовлення з `delivery_id` із сервера магазину, використовуючи партнерський ключ.
 
-The [Partner API](partner-api.md) lists the request fields, responses and retry
-rules. The [browser demonstration](browser-demo.md) shows the flow in a
-sample bookstore.
+Поля запитів, відповіді та правила повторів описано в
+[партнерському API](partner-api.md). Увесь шлях покупця показано в
+[демонстрації в браузері](browser-demo.md).
 
-## Process orders in the cabinet
+## Робота із замовленнями
 
-Use the [cabinet reference](cabinet-api.md) to read the order queue and record
-parcel measurements. Use [batches and handover](batches-api.md) to group
-prepared orders and record handover.
+[Кабінет](cabinet-api.md) показує чергу замовлень і зберігає виміри коробок.
+[Партії та передача](batches-api.md) описують планування доставки, накладні й
+передачу перевізнику.
