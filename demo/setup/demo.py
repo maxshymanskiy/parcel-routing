@@ -9,6 +9,12 @@ import sys
 from secrets import token_urlsafe
 from uuid import UUID
 
+from demo_seed import (
+    LOCAL_HOSTS,
+    SeedConflict,
+    ensure_demo_manager,
+    seed_demo,
+)
 from pydantic import PostgresDsn
 from sqlalchemy import select
 from sqlalchemy.engine import make_url
@@ -17,12 +23,6 @@ from sqlalchemy.exc import SQLAlchemyError
 from parcel_routing.core.security import hash_shop_key
 from parcel_routing.models import Shop, ShopMember, StaffAccount
 from parcel_routing.modules.orders.protection import OrderDataProtection
-from tools.demo_seed import (
-    LOCAL_HOSTS,
-    SeedConflict,
-    ensure_demo_manager,
-    seed_demo,
-)
 
 API_ORIGIN = "http://127.0.0.1:8000"
 STORE_ORIGIN = "http://127.0.0.1:8001"

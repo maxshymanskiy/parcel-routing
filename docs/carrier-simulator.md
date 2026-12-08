@@ -1,7 +1,7 @@
 # Test waybills (F37)
 
 The [demo Compose stack](mvp-scenarios.md#local-demo-prerequisites) launches the
-simulator from the independent `parcel-routing-demo` checkout. It keeps
+simulator from `demo/sandbox` in the product repository. It keeps
 issued test numbers in SQLite and uses synthetic credentials. Reuse the
 same volume and shop mapping when switching deployments. Access logs for the
 simulator are disabled because eCom sends its local test key in the query.
@@ -42,7 +42,7 @@ Use `GET /sandbox/operations/{carrier_code}/{operation_id}` with the shop
 key as Bearer to recover a result after a timeout. This endpoint belongs
 to the simulator. It returns 404 when no number was committed in that account.
 
-From the `parcel-routing-demo` checkout, run
+From `demo/sandbox`, run
 `uv run --locked pytest -q tests/test_carrier_simulator.py`. The tests cover
 all three carriers, failed credentials and invalid fields, concurrent replay,
 shop isolation and recovery from a lost HTTP response after reopening SQLite.

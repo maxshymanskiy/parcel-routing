@@ -1,15 +1,12 @@
 # Parcel Routing demonstration
 
-This repository contains two standalone FastAPI applications. The bookstore
+This project contains two standalone FastAPI applications. The bookstore
 embeds the Parcel Routing checkout widget and calls the partner HTTP API.
 The carrier sandbox implements the training waybill HTTP contract and
 persists the issued numbers in SQLite. Neither app installs Parcel Routing.
 
-Put this checkout beside the Parcel Routing product checkout and run
-`docker compose up --build demo` from the product directory. The product
-README and `docs/mvp-scenarios.md` describe the database and environment.
-Set `PARCEL_ROUTING_DEMO_CONTEXT` in the product checkout if these repositories
-are in different directories.
+Run `docker compose --profile demo up --build` from the repository root. The
+root README and `docs/mvp-scenarios.md` describe the database and environment.
 
 For independent deployment, build this Dockerfile once and use separate
 containers for the two entry points.

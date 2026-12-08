@@ -16,9 +16,8 @@ docker run --rm -d --name parcel-routing-mvp-demo \
   -e POSTGRES_DB=mvp_demo postgis/postgis:17-3.5
 ~~~
 
-Keep the independent `parcel-routing-demo` checkout beside the product.
-Override its location with `PARCEL_ROUTING_DEMO_CONTEXT` if needed. Set the
-following values from the product checkout. The credentials are synthetic and
+Compose builds the bookstore and the carrier simulator from `demo/sandbox`.
+Set the following values from the repository root. The credentials are synthetic and
 local. Reuse the generated contact encryption key for the demonstration.
 
 ~~~bash

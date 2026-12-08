@@ -35,8 +35,7 @@ USER 1000:1000
 CMD ["/app/backend/.venv/bin/python", "-m", "uvicorn", "parcel_routing.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 FROM runtime AS demonstration
-COPY demo.py /app/
-COPY tools/demo_seed.py /app/tools/
-CMD ["/app/backend/.venv/bin/python", "/app/demo.py", "api"]
+COPY demo/setup/ /app/demo/setup/
+CMD ["/app/backend/.venv/bin/python", "/app/demo/setup/demo.py", "api"]
 
 FROM runtime AS product
