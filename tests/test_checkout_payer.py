@@ -49,6 +49,7 @@ async def test_partner_order_records_payer_and_protects_contact_f06_f32(
             "delivery_id": selection.json()["delivery_id"],
             "delivery_payer": partner_payer,
             "contact": contact,
+            "items": [{"name": "Кобзар", "quantity": 1, "unit_price_kop": 32000}],
         },
     )
     assert response.status_code == 201

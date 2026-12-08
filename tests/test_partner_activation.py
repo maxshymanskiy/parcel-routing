@@ -166,6 +166,7 @@ async def test_owner_activates_shop_and_places_first_order_f31(
         "external_order_id": "F31-001",
         "delivery_payer": "CUSTOMER",
         "contact": {"name": "Test Buyer", "phone": "+380000000001"},
+        "items": [{"name": "Кобзар", "quantity": 1, "unit_price_kop": 32000}],
     }
     headers = {"Authorization": f"Bearer {key}"}
     assert (

@@ -4,8 +4,8 @@ from uuid import UUID
 from sqlalchemy import RowMapping, func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .models import Parcel, ShopOrder
-from .schemas import WorkQueue
+from .models import OrderItem, Parcel, ShopOrder
+from .schemas import OrderLine, WorkQueue
 
 
 class OrderRepository:
@@ -147,6 +147,18 @@ class OrderRepository:
     def add(self, order: ShopOrder) -> None:
         self.session.add(order)
 
+    def add_lines(self, order_id: UUID, lines: Sequence[OrderLine]) -> None:
+        self.session.add_all(
+            OrderItem(
+                order_id=order_id,
+                position=position,
+                name=line.name,
+                quantity=line.quantity,
+                unit_price_kop=line.unit_price_kop,
+            )
+            for position, line in enumerate(lines, start=1)
+        )
+
     async def delete_draft(self, draft: ShopOrder) -> None:
         await self.session.delete(draft)
         await self.session.flush()
@@ -160,3 +172,24 @@ class OrderRepository:
         await self.session.flush()
         self.session.add_all(replacement)
         await self.session.flush()
+
+
+async def order_lines(
+    session: AsyncSession, order_ids: Sequence[UUID]
+) -> dict[UUID, list[OrderLine]]:
+    """Packing lists of several orders, in the order the shop submitted them."""
+    lines: dict[UUID, list[OrderLine]] = {order_id: [] for order_id in order_ids}
+    if not order_ids:
+        return lines
+    rows = await session.scalars(
+        select(OrderItem)
+        .where(OrderItem.order_id.in_(order_ids))
+        .order_by(OrderItem.order_id, OrderItem.position)
+    )
+    for row in rows:
+        lines[row.order_id].append(
+            OrderLine(
+                name=row.name, quantity=row.quantity, unit_price_kop=row.unit_price_kop
+            )
+        )
+    return lines

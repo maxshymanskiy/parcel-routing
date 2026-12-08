@@ -8,6 +8,7 @@ from parcel_routing.modules.auth.models import StaffAccount as StaffAccount
 from parcel_routing.modules.catalog.models import Carrier as Carrier
 from parcel_routing.modules.catalog.models import PickupPoint as PickupPoint
 from parcel_routing.modules.orders.models import Batch as Batch
+from parcel_routing.modules.orders.models import OrderItem as OrderItem
 from parcel_routing.modules.orders.models import Parcel as Parcel
 from parcel_routing.modules.orders.models import ShopOrder as ShopOrder
 from parcel_routing.modules.orders.plans.models import OrderDecision as OrderDecision

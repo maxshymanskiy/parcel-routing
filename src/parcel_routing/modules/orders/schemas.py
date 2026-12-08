@@ -11,6 +11,24 @@ type WorkQueue = Literal["accepted", "preparing", "batched", "sent"]
 type Measurement = Annotated[int, Field(strict=True, gt=0, le=2**31 - 1)]
 
 
+type ItemName = Annotated[
+    str,
+    StringConstraints(
+        min_length=1, max_length=255, strip_whitespace=True, pattern=r"^[^\x00]+$"
+    ),
+]
+
+
+class OrderLine(BaseModel):
+    """One purchased product the manager has to pack."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: ItemName
+    quantity: Annotated[int, Field(strict=True, ge=1, le=10_000)]
+    unit_price_kop: Annotated[int, Field(strict=True, ge=0, le=2**31 - 1)]
+
+
 class NewOrderItem(BaseModel):
     order_id: UUID
     external_order_id: str
@@ -18,6 +36,7 @@ class NewOrderItem(BaseModel):
     pickup_point_address: str | None
     delivery_payer: DeliveryPayer
     allow_alternatives: bool
+    items: list[OrderLine] = Field(default_factory=list)
 
 
 class NewOrderPage(BaseModel):
@@ -122,6 +141,7 @@ class OrderSubmission(BaseModel):
     delivery_payer: DeliveryPayer
     delivery_id: NonEmptyString
     contact: OrderContact
+    items: Annotated[list[OrderLine], Field(min_length=1, max_length=100)]
     allow_alternatives: StrictBool = False
 
 
