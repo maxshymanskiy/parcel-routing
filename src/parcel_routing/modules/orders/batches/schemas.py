@@ -55,8 +55,14 @@ class BatchSummary(BaseModel):
     order_count: int
 
 
+class BatchListItem(BatchSummary):
+    locked_count: int
+    parcel_count: int
+    handed_over_count: int
+
+
 class BatchPage(BaseModel):
-    items: list[BatchSummary]
+    items: list[BatchListItem]
 
 
 class BatchSnapshot(BatchSummary):

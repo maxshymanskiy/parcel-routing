@@ -21,11 +21,11 @@ from .exceptions import (
 from .repository import BatchRepository
 from .schemas import (
     AddBatchOrders,
+    BatchListItem,
     BatchOrderItem,
     BatchPage,
     BatchParcelItem,
     BatchSnapshot,
-    BatchSummary,
     ChangeBatchStrategy,
     CreateBatch,
 )
@@ -64,7 +64,7 @@ class BatchService:
 
     async def list_batches(self, shop_id: UUID) -> BatchPage:
         rows = await self.repository.list_open(shop_id)
-        return BatchPage(items=[BatchSummary.model_validate(row) for row in rows])
+        return BatchPage(items=[BatchListItem.model_validate(row) for row in rows])
 
     async def _snapshot(self, batch: Batch) -> BatchSnapshot:
         orders = await self.repository.list_orders(batch.id)
