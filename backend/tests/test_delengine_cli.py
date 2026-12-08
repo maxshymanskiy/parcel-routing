@@ -7,10 +7,11 @@ from pathlib import Path
 import pytest
 from sqlalchemy.exc import SQLAlchemyError
 
-from parcel_routing.delengine import __main__ as cli
-from parcel_routing.delengine.snapshot import Snapshot
+from tools.delengine import __main__ as cli
+from tools.delengine.snapshot import Snapshot
 
 SAMPLE = Path(__file__).parent / "fixtures" / "delengine-snapshot.json"
+BACKEND = Path(__file__).parents[1]
 
 
 def test_cli_help_without_database_settings(tmp_path: Path) -> None:
@@ -19,8 +20,9 @@ def test_cli_help_without_database_settings(tmp_path: Path) -> None:
         for name, value in os.environ.items()
         if not name.upper().startswith("APP_CONFIG__")
     }
+    environment["PYTHONPATH"] = str(BACKEND)
     result = subprocess.run(
-        [sys.executable, "-m", "parcel_routing.delengine", "--help"],
+        [sys.executable, "-m", "tools.delengine", "--help"],
         cwd=tmp_path,
         env=environment,
         capture_output=True,

@@ -27,7 +27,7 @@ Set `APP_CONFIG__DB__URL` in `.env` to the target database (see `.env.example`).
 
 ```bash
 uv run --locked alembic upgrade head
-uv run --locked python -m parcel_routing.delengine /path/to/snapshot.json
+uv run --locked python -m tools.delengine /path/to/snapshot.json
 ```
 
 The command applies all carriers in one transaction and prints the number of point rows inserted or updated. Repeating the same snapshot reports zero changes. Each newer row updates the matching point in place, preserving its internal ID and any existing dimensions. A point missing from the bundle keeps its catalog row and availability. A carrier code and company UUID must keep their original pairing.

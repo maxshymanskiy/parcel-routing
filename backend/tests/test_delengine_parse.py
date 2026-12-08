@@ -5,9 +5,9 @@ from uuid import UUID
 
 import pytest
 
-from parcel_routing.delengine.parse import load_snapshot
-from parcel_routing.delengine.snapshot import SnapshotError
 from parcel_routing.modules.catalog.imports import ImportedPoint
+from tools.delengine.parse import load_snapshot
+from tools.delengine.snapshot import SnapshotError
 
 COMPANY = "72d4aa96-1a0b-4553-b57f-6e25e00bdabb"
 SETTLEMENT = "3f18daeb-8039-444f-aecc-ffd643f52169"

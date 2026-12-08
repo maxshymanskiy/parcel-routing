@@ -7,15 +7,15 @@ from geoalchemy2 import Geometry
 from sqlalchemy import cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from parcel_routing.delengine.snapshot import (
+from parcel_routing.models import Carrier, PickupPoint
+from parcel_routing.modules.catalog.imports import ImportedPoint
+from parcel_routing.modules.catalog.repository import POINT_BATCH_SIZE
+from tools.delengine.snapshot import (
     CarrierSnapshot,
     Snapshot,
     SnapshotError,
 )
-from parcel_routing.delengine.store import import_snapshot
-from parcel_routing.models import Carrier, PickupPoint
-from parcel_routing.modules.catalog.imports import ImportedPoint
-from parcel_routing.modules.catalog.repository import POINT_BATCH_SIZE
+from tools.delengine.store import import_snapshot
 
 pytestmark = pytest.mark.anyio
 CAPTURED_AT = datetime(2026, 12, 3, 21, 1, tzinfo=UTC)

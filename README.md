@@ -111,3 +111,4 @@ through the full scenario step by step.
 | `docs/` | Integration documentation (VitePress) |
 | `demo/` | Demo bookstore, carrier simulator, demo setup (not the product) |
 | `backend/` | FastAPI service: `src/`, `tests/`, `migrations/` |
+| `backend/tools/` | Maintenance commands outside the service package (DelEngine import) |
