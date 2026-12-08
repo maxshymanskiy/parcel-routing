@@ -89,47 +89,31 @@ form.addEventListener("input", (event) => {
   if (event.target.hasAttribute("aria-invalid")) clearFieldError(event.target);
 });
 
-const carrierButtons = document.querySelectorAll("[data-carrier]");
-const carrierNames = new Map([...carrierButtons].map((button) => [button.dataset.carrier, button.querySelector("img")?.alt]));
-const previewPoints = document.querySelector("#preview-points");
-const previewStatus = document.querySelector("#preview-status");
-let previewRequest;
+const preview = document.querySelector("#widget-preview");
+const previewResult = document.querySelector("#preview-result");
+const appearance = { theme: "light", accent: "" };
 
-async function browsePoints(selected) {
-  previewRequest?.abort();
-  const { signal } = previewRequest = new AbortController();
-  for (const button of carrierButtons) button.setAttribute("aria-pressed", String(button === selected));
-  previewPoints.replaceChildren();
-  previewPoints.setAttribute("aria-busy", "true");
-  previewStatus.textContent = "Завантажуємо пункти…";
-  const params = new URLSearchParams({
-    city_katottg: "UA56060470010041018",
-    limit: "3",
-  });
-  if (selected.dataset.carrier) params.set("carrier_code", selected.dataset.carrier);
-  try {
-    const response = await fetch("/api/v1/pickup-points?" + params, { signal });
-    if (!response.ok) throw new Error("catalog");
-    const { items } = await response.json();
-    signal.throwIfAborted();
-    for (const point of items) {
-      const item = document.createElement("li");
-      const name = document.createElement("strong");
-      const address = document.createElement("span");
-      name.textContent = point.point_type === "locker" ? "Поштомат" : "Відділення";
-      if (point.number) name.textContent += " №" + point.number;
-      if (!selected.dataset.carrier) name.textContent = (carrierNames.get(point.carrier_code) || point.carrier_code) + " · " + name.textContent;
-      address.textContent = point.address || "Адреса не вказана";
-      item.append(name, address);
-      previewPoints.append(item);
-    }
-    previewStatus.textContent = items.length ? "" : "Для цього перевізника в каталозі Рівного поки немає пунктів.";
-  } catch {
-    if (!signal.aborted) previewStatus.textContent = "Каталог тимчасово недоступний. Повторіть вибір перевізника.";
-  } finally {
-    if (!signal.aborted) previewPoints.removeAttribute("aria-busy");
+window.addEventListener("message", (event) => {
+  if (event.source !== preview.contentWindow || event.origin !== location.origin) return;
+  const message = event.data;
+  if (message?.type === "delivery.preview") {
+    previewResult.textContent = "Сторінка отримала подію вибору. У магазині вона містить delivery_id.";
   }
-}
+});
 
-for (const button of carrierButtons) button.addEventListener("click", () => browsePoints(button));
-void browsePoints(carrierButtons[0]);
+for (const button of document.querySelectorAll(".appearance button")) {
+  button.addEventListener("click", () => {
+    const key = "theme" in button.dataset ? "theme" : "accent";
+    appearance[key] = button.dataset[key];
+    for (const other of document.querySelectorAll(`.appearance [data-${key}]`)) {
+      other.setAttribute("aria-pressed", String(other === button));
+    }
+    const url = new URL(preview.src);
+    for (const [name, value] of Object.entries(appearance)) {
+      if (value && value !== "light") url.searchParams.set(name, value);
+      else url.searchParams.delete(name);
+    }
+    preview.src = url.href;
+    previewResult.textContent = "Рівне · вибір у демонстрації не зберігається.";
+  });
+}

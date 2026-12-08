@@ -2,16 +2,21 @@
 
 const widget = document.querySelector("#pickup-widget");
 const searchForm = document.querySelector("#point-search");
+const query = document.querySelector("#query");
+const carrierFilter = document.querySelector("#carrier");
+const typeFilter = document.querySelector("#point-type");
 const pointList = document.querySelector("#point-list");
 const status = document.querySelector("#point-status");
 const more = document.querySelector("#more-points");
-const submitSearch = searchForm.querySelector("button");
 const carriers = { novaposhta: "Нова пошта", meest: "Meest", ukrposhta: "Укрпошта" };
+const preview = widget.dataset.mode === "preview";
+const parentOrigin = preview ? location.origin : widget.dataset.origin;
 let filters;
 let nextOffset = null;
-let loading = false;
+let request = null;
 let saving = false;
 let selectedId = null;
+let searchTimer;
 
 function applyAppearance() {
   const params = new URLSearchParams(location.search);
@@ -34,19 +39,29 @@ function applyAppearance() {
   root.style.setProperty("--widget-on-accent", luminance > .179 ? "#000" : "#fff");
 }
 
+function notifyParent(message) {
+  if (window.parent !== window && parentOrigin) window.parent.postMessage(message, parentOrigin);
+}
+
+function reportHeight() {
+  notifyParent({ type: "delivery.resize", height: Math.ceil(document.documentElement.getBoundingClientRect().height) });
+}
+
 function showStatus(message, state = "") {
   status.textContent = message;
   status.dataset.state = state;
 }
 
-function updateSelection(button, selected) {
+function updateSelection(row, selected) {
+  const button = row.querySelector("button");
   button.textContent = selected ? "Обрано" : "Обрати";
   button.setAttribute("aria-pressed", String(selected));
-  button.closest("li").toggleAttribute("data-selected", selected);
+  row.toggleAttribute("data-selected", selected);
 }
 
 function pointCard(point) {
   const row = document.createElement("li");
+  row.dataset.point = point.id;
   const info = document.createElement("div");
   info.className = "point-info";
   const brand = document.createElement("div");
@@ -61,107 +76,130 @@ function pointCard(point) {
     logo.alt = carrier;
     brand.append(logo);
   }
-  title.textContent = [!carrier && point.carrier_code, kind, point.number].filter(Boolean).join(" · ");
+  title.textContent = [!carrier && point.carrier_code, kind, point.number && "№" + point.number].filter(Boolean).join(" · ");
   brand.append(title);
   const address = document.createElement("p");
   address.textContent = point.address || "Адреса не вказана";
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "secondary";
-  button.dataset.point = point.id;
   button.setAttribute("aria-description", [carrier || point.carrier_code, kind, point.number, point.address].filter(Boolean).join(" · "));
-  button.addEventListener("click", () => selectPoint(point));
+  button.addEventListener("click", () => selectPoint(point, row));
+  // The whole card is a touch target; the button keeps keyboard and screen reader access.
+  row.addEventListener("click", (event) => {
+    if (!event.target.closest("button") && !getSelection().toString()) button.click();
+  });
   info.append(brand, address);
   row.append(info, button);
-  updateSelection(button, point.id === selectedId);
+  updateSelection(row, point.id === selectedId);
   return row;
 }
 
+function setBusy(busy) {
+  pointList.toggleAttribute("aria-busy", busy);
+  more.disabled = busy;
+}
+
 async function loadPoints(offset) {
-  if (loading || saving) return;
-  loading = true;
+  request?.abort();
+  const controller = request = new AbortController();
   const restoreFocus = document.activeElement === more;
-  submitSearch.disabled = true;
-  more.disabled = true;
-  pointList.setAttribute("aria-busy", "true");
-  showStatus("Шукаємо пункти…");
+  setBusy(true);
+  // Keep the current list in place while refining a search, so the widget height stays stable.
+  if (offset === 0 && pointList.children.length === 0) showStatus("Шукаємо пункти…");
   try {
     const params = new URLSearchParams(filters);
     params.set("offset", offset);
-    const response = await fetch("/api/v1/pickup-points?" + params);
+    const response = await fetch("/api/v1/pickup-points?" + params, { signal: controller.signal });
     if (!response.ok) throw new Error("catalog");
     const page = await response.json();
-    if (offset === 0) pointList.replaceChildren();
     const items = page.items.map(pointCard);
+    if (offset === 0) pointList.replaceChildren();
     pointList.append(...items);
     nextOffset = page.next_offset;
     more.hidden = nextOffset === null;
-    showStatus(selectedId ? "Пункт отримання обрано." : "", selectedId ? "success" : "");
-    if (pointList.children.length === 0) showStatus("За цим запитом пунктів не знайдено.");
-    if (restoreFocus && more.hidden && document.activeElement === document.body) {
-      (items[0]?.querySelector("button") || document.querySelector("#query")).focus();
-    }
-  } catch {
-    showStatus("Не вдалося завантажити пункти. Спробуйте ще раз.", "error");
+    if (pointList.children.length === 0) showStatus("За цим запитом пунктів не знайдено. Змініть адресу або фільтри.");
+    else showStatus(selectedId ? "Пункт отримання обрано." : "", selectedId ? "success" : "");
+    if (restoreFocus && more.hidden) (items[0]?.querySelector("button") || query).focus();
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    showStatus("Не вдалося завантажити пункти. Перевірте з’єднання й повторіть пошук.", "error");
   } finally {
-    loading = false;
-    submitSearch.disabled = false;
-    more.disabled = false;
-    pointList.removeAttribute("aria-busy");
+    if (request === controller) {
+      request = null;
+      setBusy(false);
+    }
   }
 }
 
-async function selectPoint(point) {
-  if (saving || loading) return;
+async function selectPoint(point, row) {
+  if (saving || point.id === selectedId) return;
   saving = true;
-  const buttons = pointList.querySelectorAll("button");
-  for (const button of buttons) button.disabled = true;
-  submitSearch.disabled = more.disabled = true;
+  row.setAttribute("data-saving", "");
   showStatus("Зберігаємо вибір…");
   try {
-    const response = await fetch("/api/v1/delivery-selections", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ shop_id: widget.dataset.shop, pickup_point_id: point.id }),
-    });
-    if (!response.ok) throw new Error("selection");
-    const draft = await response.json();
+    let message;
+    if (preview) {
+      message = { type: "delivery.preview", point_id: point.id };
+    } else {
+      const response = await fetch("/api/v1/delivery-selections", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shop_id: widget.dataset.shop, pickup_point_id: point.id }),
+      });
+      if (!response.ok) throw new Error("selection");
+      const draft = await response.json();
+      message = { type: "delivery.selected", delivery_id: draft.delivery_id };
+    }
     selectedId = point.id;
-    for (const button of buttons) updateSelection(button, button.dataset.point === selectedId);
+    for (const item of pointList.children) updateSelection(item, item.dataset.point === selectedId);
     showStatus(point.address ? "Обрано: " + point.address : "Пункт отримання обрано.", "success");
-    window.parent.postMessage({ type: "delivery.selected", delivery_id: draft.delivery_id }, widget.dataset.origin);
+    navigator.vibrate?.(10);
+    notifyParent(message);
   } catch {
     showStatus("Цей вибір не збережено. Оберіть доступний пункт і повторіть.", "error");
   } finally {
     saving = false;
-    for (const button of buttons) button.disabled = false;
-    submitSearch.disabled = more.disabled = false;
+    row.removeAttribute("data-saving");
   }
 }
 
 function search() {
-  if (loading || saving) return;
-  pointList.replaceChildren();
+  clearTimeout(searchTimer);
   nextOffset = null;
   more.hidden = true;
-  filters = new URLSearchParams({ city_katottg: widget.dataset.city, limit: "4" });
-  const values = {
-    q: document.querySelector("#query").value.trim(),
-    carrier_code: document.querySelector("#carrier").value,
-    point_type: document.querySelector("#point-type").value,
-  };
+  filters = new URLSearchParams({ city_katottg: widget.dataset.city, limit: "5" });
+  const values = { q: query.value.trim(), carrier_code: carrierFilter.value, point_type: typeFilter.value };
   for (const [key, value] of Object.entries(values)) {
     if (value) filters.set(key, value);
   }
-  loadPoints(0);
+  void loadPoints(0);
 }
 
 searchForm.addEventListener("submit", (event) => {
   event.preventDefault();
   search();
+  query.blur();
 });
+query.addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(search, 350);
+});
+carrierFilter.addEventListener("change", search);
+typeFilter.addEventListener("change", search);
 more.addEventListener("click", () => {
-  if (nextOffset !== null) loadPoints(nextOffset);
+  if (nextOffset !== null) void loadPoints(nextOffset);
 });
+
 applyAppearance();
+new ResizeObserver(reportHeight).observe(document.documentElement);
+if (preview) {
+  // The preview has a fixed height, so the next page loads when the list is scrolled to its end.
+  const scroller = document.querySelector(".point-scroll");
+  new IntersectionObserver((entries) => {
+    if (entries.some((entry) => entry.isIntersecting) && nextOffset !== null && !request) void loadPoints(nextOffset);
+  }, { root: scroller, rootMargin: "0px 0px 120px 0px" }).observe(more);
+  const updateFade = () => scroller.toggleAttribute("data-more-below", scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 4);
+  scroller.addEventListener("scroll", updateFade, { passive: true });
+  new ResizeObserver(updateFade).observe(pointList);
+}
 search();

@@ -60,13 +60,17 @@ and use the city code for the checkout.
 <input type="hidden" name="delivery_id" id="delivery-id">
 ```
 
-```js:line-numbers {6-8} [Checkout JavaScript]
+```js:line-numbers {6-11} [Checkout JavaScript]
 const widget = document.querySelector('#delivery-widget');
 const deliveryId = document.querySelector('#delivery-id');
 const widgetOrigin = new URL(widget.src).origin;
 
 window.addEventListener('message', (event) => {
   if (event.origin !== widgetOrigin || event.source !== widget.contentWindow) return;
+  if (event.data?.type === 'delivery.resize') {
+    widget.style.height = Math.min(Math.max(event.data.height, 260), 900) + 'px';
+    return;
+  }
   if (event.data?.type !== 'delivery.selected') return;
   if (typeof event.data.delivery_id !== 'string') return;
   deliveryId.value = event.data.delivery_id;
@@ -88,6 +92,15 @@ to that origin:
 
 ```json
 {"type":"delivery.selected","delivery_id":"33333333-3333-4333-8333-333333333333"}
+```
+
+Whenever its content height changes, the widget also sends a
+`delivery.resize` message with the height in CSS pixels. Set the iframe height
+from it so that the buyer scrolls only the checkout page, which matters most
+on phones:
+
+```json
+{"type":"delivery.resize","height":512}
 ```
 
 The checkout page checks that the sender origin is the expected widget origin,

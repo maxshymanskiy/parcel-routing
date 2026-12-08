@@ -38,22 +38,21 @@
       </div>
 
       <section class="hero-visual" aria-labelledby="preview-title">
-        <div class="visual-topline"><span>Каталог доставки</span><span>Рівне, Україна</span></div>
-        <div class="visual-card">
-          <div class="visual-heading">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 10-8 10S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
-            <h2 id="preview-title">Пункти отримання</h2>
+        <div class="visual-topline">
+          <h2 id="preview-title">Спробуйте віджет</h2>
+          <div class="appearance" role="group" aria-label="Вигляд віджета">
+            <button type="button" data-theme="light" aria-pressed="true">Світлий</button>
+            <button type="button" data-theme="dark" aria-pressed="false">Темний</button>
+            <span class="swatches">
+              <button type="button" class="swatch" data-accent="" aria-pressed="true" aria-label="Стандартний акцент" style="--swatch:#27272a"></button>
+              <button type="button" class="swatch" data-accent="1f6f5b" aria-pressed="false" aria-label="Зелений акцент" style="--swatch:#1f6f5b"></button>
+              <button type="button" class="swatch" data-accent="c2410c" aria-pressed="false" aria-label="Помаранчевий акцент" style="--swatch:#c2410c"></button>
+            </span>
           </div>
-          <div class="carrier-filters" role="group" aria-label="Перевізники в каталозі">
-            <button type="button" data-carrier="" aria-pressed="true">Усі</button>
-            <button type="button" data-carrier="novaposhta" aria-pressed="false"><img src="/assets/carrier-novaposhta.svg" alt="Нова пошта"></button>
-            <button type="button" data-carrier="meest" aria-pressed="false"><img src="/assets/carrier-meest.svg" alt="Meest"></button>
-            <button type="button" data-carrier="ukrposhta" aria-pressed="false"><img src="/assets/carrier-ukrposhta.svg" alt="Укрпошта"></button>
-          </div>
-          <p id="preview-status" role="status"></p>
-          <ul id="preview-points" aria-label="Пункти отримання в Рівному"></ul>
-          <a class="visual-footer" href="$demo_url">Вибрати пункт у демо <span aria-hidden="true">↗</span></a>
         </div>
+        <iframe id="widget-preview" class="widget-frame" title="Демонстрація віджета вибору пункту отримання" src="/widget/preview?city_katottg=UA56060470010041018"></iframe>
+        <p class="visual-note" id="preview-result" role="status">Рівне · вибір у демонстрації не зберігається.</p>
+        <a class="visual-footer" href="$demo_url">Оформити покупку в демомагазині <span aria-hidden="true">↗</span></a>
       </section>
     </section>
 
