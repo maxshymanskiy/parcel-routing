@@ -28,6 +28,7 @@ class BatchRepository:
                 Batch.id,
                 Batch.strategy,
                 Batch.revision,
+                Batch.created_at,
                 func.count(ShopOrder.id).label("order_count"),
             )
             .outerjoin(ShopOrder, ShopOrder.current_batch_id == Batch.id)

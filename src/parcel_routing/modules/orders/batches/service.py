@@ -77,6 +77,7 @@ class BatchService:
             id=batch.id,
             strategy=batch.strategy,
             revision=batch.revision,
+            created_at=batch.created_at,
             order_count=len(orders),
             orders=[
                 BatchOrderItem(

@@ -51,6 +51,7 @@ class BatchSummary(BaseModel):
     id: UUID
     strategy: BatchStrategy
     revision: int
+    created_at: datetime
     order_count: int
 
 
