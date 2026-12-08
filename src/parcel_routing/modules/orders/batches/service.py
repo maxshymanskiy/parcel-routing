@@ -7,6 +7,7 @@ from parcel_routing.modules.auth.service import AuthService
 from parcel_routing.modules.catalog.service import point_addresses
 
 from ..models import Batch, ShopOrder
+from ..repository import order_lines
 from .exceptions import (
     BatchClosed,
     BatchNotFound,
@@ -20,11 +21,11 @@ from .exceptions import (
 from .repository import BatchRepository
 from .schemas import (
     AddBatchOrders,
+    BatchListItem,
     BatchOrderItem,
     BatchPage,
     BatchParcelItem,
     BatchSnapshot,
-    BatchSummary,
     ChangeBatchStrategy,
     CreateBatch,
 )
@@ -63,7 +64,7 @@ class BatchService:
 
     async def list_batches(self, shop_id: UUID) -> BatchPage:
         rows = await self.repository.list_open(shop_id)
-        return BatchPage(items=[BatchSummary.model_validate(row) for row in rows])
+        return BatchPage(items=[BatchListItem.model_validate(row) for row in rows])
 
     async def _snapshot(self, batch: Batch) -> BatchSnapshot:
         orders = await self.repository.list_orders(batch.id)
@@ -73,15 +74,18 @@ class BatchService:
         addresses = await point_addresses(
             self.session, {row["pickup_point_id"] for row in orders}
         )
+        lines = await order_lines(self.session, [row["order_id"] for row in orders])
         return BatchSnapshot(
             id=batch.id,
             strategy=batch.strategy,
             revision=batch.revision,
+            created_at=batch.created_at,
             order_count=len(orders),
             orders=[
                 BatchOrderItem(
                     **row,
                     pickup_point_address=addresses.get(row["pickup_point_id"]),
+                    items=lines[row["order_id"]],
                     parcels=[
                         BatchParcelItem(
                             id=parcel.id,

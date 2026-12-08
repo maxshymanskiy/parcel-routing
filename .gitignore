@@ -12,3 +12,6 @@ __pycache__/
 *.sqlite3
 *.egg-info/
 /.vscode
+/frontend/node_modules/
+/frontend/dist/
+/frontend/*.tsbuildinfo

@@ -14,8 +14,12 @@ from parcel_routing.modules.planning.catalog_inputs import (
     initial_pickup_tariffs,
 )
 from parcel_routing.modules.planning.schemas import (
+    OrderInput,
     PlanResult,
+    PlanTotals,
+    TrialOption,
 )
+from parcel_routing.modules.planning.trial import allow_preview
 
 from ..batches.exceptions import BatchOrderNotFound, BatchRevisionConflict
 from ..batches.repository import BatchRepository
@@ -37,6 +41,10 @@ from .schemas import (
     DecisionRequest,
     MapPoint,
     ReviewedPlanRequest,
+    SkippedOrder,
+    Suggestion,
+    SuggestionPage,
+    TrialChoice,
     VersionDetail,
     VersionSummary,
 )
@@ -58,6 +66,51 @@ class BatchCalculation:
     locked_order_ids: list[UUID]
     map_points: list[MapPoint]
     initial_tariffs_kop: dict[UUID, int | None]
+    initial_totals: PlanTotals | None
+    inputs: list[OrderInput]
+
+
+MAX_SUGGESTED_ORDERS = 50
+
+
+def _at_initial_point(order: OrderInput) -> OrderInput:
+    """The same order as if every parcel went to the point the buyer chose."""
+    return order.model_copy(
+        update={
+            "allowed_point_ids": None,
+            "required_point_by_parcel": None,
+            "approved_customer_kop": None,
+            "approved_days": None,
+            "decision_needs_revalidation": False,
+            "locked_assignments": (),
+        }
+    )
+
+
+def _best_option(
+    current: TrialOption, options: list[tuple[TrialChoice, TrialOption | None]]
+) -> tuple[TrialChoice, TrialOption] | None:
+    """Pick the trial worth a call: the largest saving, or any priced point
+    when the buyer's own point cannot take the parcels."""
+    current_points = {item.parcel_id: item.point_id for item in current.assignments}
+    best = None
+    for choice, option in options:
+        if option is None or not option.assignments:
+            continue
+        if not current.assignments:
+            return choice, option
+        if (
+            option.recommendation not in ("RECOMMENDED", "MANAGER_DECISION")
+            or {item.parcel_id: item.point_id for item in option.assignments}
+            == current_points
+        ):
+            continue
+        gain = (current.customer_kop - option.customer_kop) - (
+            option.store_delta_kop or 0
+        )
+        if best is None or gain > best[0]:
+            best = (gain, choice, option)
+    return (best[1], best[2]) if best else None
 
 
 class BatchPlanService:
@@ -114,6 +167,7 @@ class BatchPlanService:
         )
         map_points = []
         initial_tariffs = {}
+        initial_totals = None
         if include_display and plan.trial is not None:
             trial = plan.trial
             initial_point_id = next(
@@ -146,7 +200,114 @@ class BatchPlanService:
             initial_tariffs = await initial_pickup_tariffs(
                 self.session, inputs, handover_costs=handover_costs
             )
-        return BatchCalculation(plan, locked_ids, map_points, initial_tariffs)
+            initial_plan = await calculate_catalog_plan(
+                self.session,
+                [_at_initial_point(order) for order in inputs],
+                strategy=strategy,
+                handover_costs=handover_costs,
+            )
+            initial_totals = initial_plan.totals
+        return BatchCalculation(
+            plan, locked_ids, map_points, initial_tariffs, initial_totals, inputs
+        )
+
+    async def suggest(
+        self, shop_id: UUID, batch_id: UUID, revision: int
+    ) -> SuggestionPage:
+        """Try every order that allows alternatives; nothing changes until a buyer agrees."""
+        base = await self.calculate(shop_id, batch_id, revision)
+        names = {order.id: order.external_order_id for order in base.inputs}
+        skipped = []
+        candidates = []
+        declined = await self.repository.declined_orders(
+            [order.id for order in base.inputs]
+        )
+        await self.session.commit()
+        for order in base.inputs:
+            if order.locked_assignments:
+                skipped.append(
+                    SkippedOrder(
+                        order_id=order.id,
+                        external_order_id=order.external_order_id,
+                        reason="LOCKED",
+                    )
+                )
+            elif not order.allow_alternatives:
+                skipped.append(
+                    SkippedOrder(
+                        order_id=order.id,
+                        external_order_id=order.external_order_id,
+                        reason="NOT_ALLOWED",
+                    )
+                )
+            elif not order.decision_needs_revalidation and (
+                order.allowed_point_ids is not None
+                or order.required_point_by_parcel is not None
+                or not allow_preview(order)
+            ):
+                skipped.append(
+                    SkippedOrder(
+                        order_id=order.id,
+                        external_order_id=order.external_order_id,
+                        reason="DECIDED",
+                    )
+                )
+            elif order.id in declined:
+                skipped.append(
+                    SkippedOrder(
+                        order_id=order.id,
+                        external_order_id=order.external_order_id,
+                        reason="DECLINED",
+                    )
+                )
+            else:
+                candidates.append(order.id)
+        items = []
+        for order_id in candidates[:MAX_SUGGESTED_ORDERS]:
+            result = await self.calculate(shop_id, batch_id, revision, order_id)
+            trial = result.plan.trial
+            if trial is None:
+                continue
+            best = _best_option(
+                trial.current,
+                [
+                    ("best_single_point", trial.best_single_point),
+                    ("best_split", trial.best_split),
+                ],
+            )
+            if best is None:
+                continue
+            choice, option = best
+            replaces_unavailable = not trial.current.assignments
+            items.append(
+                Suggestion(
+                    order_id=order_id,
+                    reason="INITIAL_UNAVAILABLE" if replaces_unavailable else "SAVING",
+                    external_order_id=names[order_id],
+                    choice=choice,
+                    token=plan_token(result.plan),
+                    current=trial.current,
+                    proposed=option,
+                    customer_saving_kop=0
+                    if replaces_unavailable
+                    else trial.current.customer_kop - option.customer_kop,
+                    store_saving_kop=None
+                    if option.store_delta_kop is None
+                    else -option.store_delta_kop,
+                )
+            )
+        items.sort(
+            key=lambda item: (
+                item.reason == "SAVING",
+                -(item.customer_saving_kop + (item.store_saving_kop or 0)),
+            )
+        )
+        return SuggestionPage(
+            revision=revision,
+            checked_count=min(len(candidates), MAX_SUGGESTED_ORDERS),
+            items=items,
+            skipped=skipped,
+        )
 
     async def _reviewed_plan(
         self,

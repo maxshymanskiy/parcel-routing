@@ -43,6 +43,10 @@ class OrderDataProtection:
                 order.contact.name,
                 order.contact.phone,
                 order.allow_alternatives,
+                [
+                    [line.name, line.quantity, line.unit_price_kop]
+                    for line in order.items
+                ],
             ],
             ensure_ascii=False,
             separators=(",", ":"),

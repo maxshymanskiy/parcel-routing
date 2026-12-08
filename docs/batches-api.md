@@ -1,22 +1,18 @@
-# Working batches and handover
+# Партії, планування та передача
 
-Sign in to the cabinet before using these routes. The session limits access to
-the current shop. The route prefix is /api/v1/cabinet.
+Спершу увійдіть у кабінет: сесія обмежує доступ поточним магазином. Шляхи
+наведено відносно `/api/v1/cabinet`.
 
-## Manage working batches
+## Партії
 
-- GET /batches lists open batches with the strategy, revision, and order count.
-- POST /batches creates a batch from a nonempty order_ids array. The optional
-  strategy defaults to MIN_COST. FASTEST is the other available strategy.
-- GET /batches/{batch_id} reads the current whole orders and their active boxes.
-- POST /batches/{batch_id}/orders accepts order_ids and the expected revision.
-- PATCH /batches/{batch_id} accepts strategy and the expected revision.
-- DELETE /batches/{batch_id}/orders/{order_id}?revision=… returns the whole
-  order to preparation. The same action is available through
-  POST /orders/{order_id}/preparation with batch_id and batch_revision.
-
-Example body for `POST /batches` with one prepared order. Replace the synthetic
-UUID with an order ID from the preparation queue.
+| Запит | Дія |
+| --- | --- |
+| `GET /batches` | Відкриті партії: стратегія, ревізія, кількість замовлень, зафіксованих маршрутів, коробок і переданих коробок. |
+| `POST /batches` | Створити з непорожнього `order_ids`. `strategy`: `MIN_COST` (за замовчуванням) або `FASTEST`. |
+| `GET /batches/{batch_id}` | Замовлення партії та їхні коробки. |
+| `POST /batches/{batch_id}/orders` | Додати `order_ids`, з очікуваною `revision`. |
+| `PATCH /batches/{batch_id}` | Змінити `strategy`, з `revision`. |
+| `DELETE /batches/{batch_id}/orders/{order_id}?revision=…` | Повернути замовлення на підготовку. |
 
 ```json
 {
@@ -25,38 +21,69 @@ UUID with an order ID from the preparation queue.
 }
 ```
 
-Only an order in preparation with at least one active box and a weight on each
-box can join a batch. A batch mutation returns the current orders, boxes,
-strategy, and revision. A stale revision returns BATCH_REVISION_CONFLICT
-with 409. Shop isolation covers both orders and batches.
+До партії потрапляє лише замовлення на підготовці, де є щонайменше одна коробка
+та кожна має вагу. Замовлення входить не більш як в одну партію. Застаріла
+ревізія дає `409 BATCH_REVISION_CONFLICT`. Скасування замовлення прибирає його з
+партії та збільшує ревізію.
 
-An order belongs to at most one batch. It can be repacked after returning to
-preparation. Cancellation removes its membership and increases the batch
-revision once while leaving the order and its measurements in history.
+## Розрахунок плану
 
-## Record handover
+`POST /batches/{batch_id}/calculate` приймає `revision` і повертає `plan` та
+`token` переглянутого плану.
 
-POST /orders/{order_id}/handover accepts a nonempty parcel_ids array. Only
-active boxes of a current order in a batch can be marked as handed over. This
-action records the time and staff account and increments the batch revision
-when at least one box is newly marked. It returns the handed-over count, the
-total count, the completion flag, and the current batch revision.
+- `initial_tariffs_kop` — тариф кожного замовлення в пункті, який вибрав покупець.
+- `initial_totals` — вартість тих самих коробок без жодних змін пунктів. З нею
+  кабінет порівнює повну ціну доставки та економію.
+- `null` або `complete: false` означають, що повного тарифу немає й економія
+  невідома. Часта причина — послуга рахує за габаритами, а в коробки є лише вага.
 
-A repeated call preserves the existing timestamps, even when it includes new
-boxes. The batch detail includes handed_over_at per box. GET /orders with
-state=batched lists batch orders with boxes still to hand over. With state=sent
-it lists fully handed-over orders. Both views include the counts.
+З `order_id` розрахунок порівнює пункти для одного замовлення та повертає
+`map_points` для карти.
 
-## Compare pickup points and tariffs
+## Пропозиції та відповідь покупця
 
-`POST /batches/{batch_id}/calculate` accepts the current `revision`. The
-`initial_tariffs_kop` field gives the sum of comparable parcel tariffs at
-each order's original point. A `null` value means a complete original tariff
-is unavailable. The batch summary uses `plan.baseline` to compare total store
-costs, including shared carrier handover fees.
+`POST /batches/{batch_id}/suggestions` шукає кращі пункти для всіх замовлень, що
+дозволяють альтернативи (до 50). План не змінюється. `reason` — `SAVING`
+(дешевше) або `INITIAL_UNAVAILABLE` (пункт покупця не приймає посилку; такі
+йдуть першими). У `skipped` — замовлення, які не перевірялися: `LOCKED`,
+`NOT_ALLOWED`, `DECIDED`, `DECLINED`.
 
-With `order_id`, the calculation returns `map_points` for the original point
-and points in the reviewed options, including coordinates when available.
-Selecting a marker previews the option. The manager can copy a proposal and
-record the buyer's agreement through the existing decision route. Only an
-explicit decision can change the options available to the working plan.
+Інший пункт застосовується лише після згоди покупця:
+`POST /batches/{batch_id}/orders/{order_id}/decisions` з `revision`, `token`,
+`kind` (`approved`, `required` — «лише цей пункт», `declined`) та `choice`
+(`best_single_point` або `best_split`; для відмови не передається).
+
+## Фіксація маршрутів і версії плану
+
+| Запит | Дія |
+| --- | --- |
+| `POST /batches/{batch_id}/orders/{order_id}/route-lock` | Зафіксувати пункт і тариф (`revision`, `token`). |
+| `DELETE …/route-lock?revision=…` | Зняти фіксацію. |
+| `POST /batches/{batch_id}/plan-versions` | Зберегти повний план (`revision`, `token`, `acknowledge_coverage` — якщо є попередження про тарифи). |
+| `GET /batches/{batch_id}/plan-versions` | Список збережених версій. |
+| `GET /batches/{batch_id}/plan-versions/{version_id}` | Збережений план; не змінюється згодом. |
+
+## Тестові накладні
+
+Накладні оформлюються лише для зафіксованих замовлень і видаються симулятором
+перевізників.
+
+- `GET /batches/{batch_id}/shipment-registrations` — готові замовлення, групи
+  коробок і вже оформлені накладні.
+- `POST` на той самий шлях з `{"revision":4,"order_ids":["…"]}` — оформити.
+  Повтор повертає той самий номер.
+
+| Стан | Значення |
+| --- | --- |
+| `pending` | Операція виконується. |
+| `issued` | Номер видано та збережено. |
+| `rejected` | Номер не видано: виправте помилку та повторіть. |
+| `unknown` | Невідомо, чи видано номер: повторіть, щоб звірити. |
+
+## Передача перевізнику
+
+`POST /orders/{order_id}/handover` приймає непорожній `parcel_ids`. Передати
+можна лише активні коробки замовлення з партії; позначку не можна скасувати.
+Відповідь містить кількість переданих коробок, загальну кількість, ознаку
+завершення та ревізію партії. Повторний виклик зберігає перші позначки часу.
+Повністю передані замовлення переходять у **Відправлені**.

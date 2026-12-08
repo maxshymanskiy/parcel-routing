@@ -1,9 +1,9 @@
 import { defineConfig } from 'vitepress'
 
 export default defineConfig({
-  lang: 'en',
+  lang: 'uk',
   title: 'Parcel Routing',
-  description: 'Documentation for integrating Parcel Routing and preparing orders.',
+  description: 'Документація з підключення Parcel Routing та роботи із замовленнями.',
   base: '/docs/',
   srcExclude: ['**/!(index|partner-api|browser-demo|cabinet-api|batches-api).md'],
   markdown: {
@@ -45,6 +45,16 @@ export default defineConfig({
     outline: { level: [2, 3], label: 'На цій сторінці' },
     docFooter: { prev: 'Попередня сторінка', next: 'Наступна сторінка' },
     sidebarMenuLabel: 'Меню',
+    darkModeSwitchLabel: 'Тема',
+    lightModeSwitchTitle: 'Світла тема',
+    darkModeSwitchTitle: 'Темна тема',
+    skipToContentLabel: 'Перейти до вмісту',
+    notFound: {
+      title: 'Сторінку не знайдено',
+      quote: 'Перевірте адресу або поверніться на головну.',
+      linkText: 'На головну',
+      linkLabel: 'На головну',
+    },
     returnToTopLabel: 'До початку сторінки',
     search: {
       provider: 'local',

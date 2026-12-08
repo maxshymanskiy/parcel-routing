@@ -1,194 +1,111 @@
 # Parcel Routing
 
-Parcel Routing helps small online shops plan deliveries across multiple carriers. The service includes a FastAPI API, an async SQLAlchemy engine with psycopg, and a local PostgreSQL/PostGIS stack. The API lives in `src/parcel_routing/` and its tests live in `tests/`.
+Delivery planning for small online shops that ship through several carriers
+(Nova Poshta, Meest, Ukrposhta). The buyer picks a pickup point in a widget on
+the shop's checkout page. The shop's manager packs the order, groups orders
+into batches, and gets a delivery plan that keeps the total cost of the batch
+as low as possible.
 
-Alembic manages the database schema. The initial revision enables PostGIS and creates the shop, staff account, and membership tables. The checkout widget and manager cabinet are product interfaces. The demo bookstore and carrier simulator are separate applications.
+The service is a FastAPI application with PostgreSQL/PostGIS, a checkout
+widget, and a React manager cabinet. A demo bookstore and a carrier simulator
+live in the separate `parcel-routing-demo` repository.
 
-The shared carrier and pickup point catalog stores external IDs as opaque text and keys each point by its source, carrier, and external ID. Locations use `geography(Point,4326)` in longitude, latitude order. Physical limits use grams and millimeters. Display numbers, addresses, coordinates, and limits may be absent. Each point records the source snapshot time.
+![Manager cabinet board](docs/screenshots/cabinet-board.jpg)
 
-See [DelEngine catalog import](docs/delengine-import.md) for the offline snapshot format, import command, and verification steps.
-See the [pickup-point API](docs/partner-api.md#list-pickup-points) for browsing active points by city.
-See the [cabinet API](docs/cabinet-api.md) for staff sign-in and the new-order queue.
-See the [browser checkout demonstration](docs/browser-demo.md) for the public widget, bookstore checkout, and cabinet flow.
+## How it works
 
+1. **Checkout.** The shop embeds the widget. The buyer picks a pickup point and
+   may allow the shop to suggest another one. The shop's server sends the
+   order with its packing list through the partner API.
 
-Use the [MVP walkthrough](docs/mvp-scenarios.md) for a synthetic checkout,
-packing, planning, test-waybill, and handover scenario on PostgreSQL/PostGIS.
+   ![Bookstore checkout with the delivery widget](docs/screenshots/store-widget.jpg)
 
-## Application structure
+2. **Packing.** The order appears in **Нові**. The manager sees what to pack,
+   records the weight of each box, and optionally its size, typed in or taken
+   from a saved box template.
 
-Core owns API settings, ORM metadata, shared security and HTTP
-error mapping. The database helper owns the engine and session factory. Business modules own their models, service and dependency
-wiring. Repositories run SQL, and services define transaction boundaries.
+   ![Packing dialog](docs/screenshots/cabinet-packing.jpg)
 
-- **auth** handles staff sessions, shop access and partner key lookup.
-- **partner_applications** stores onboarding requests and activates approved shops.
-- **catalog** owns pickup points, spatial search, and writes of normalized points.
-- **delengine** is the offline adapter that validates snapshots and maps provider companies into the catalog.
-- **orders** handles drafts, purchases, packing, batches, decisions, planning
-  history, training waybills and handover. It uses the public auth and
-  catalog services.
-- **planning** chooses routes from catalog data and the versioned training
-  tariff grid.
-- **shared** defines the delivery payer and the web origin type. The test-waybill wire contract is owned by the shipment adapter.
+3. **Batch.** Ready orders are dragged into **У партії**. The cabinet shows
+   the delivery price of the batch and the saving against the points the buyers
+   chose. Delivery costs include carrier tariffs and a one-time handover fee
+   per carrier used.
 
-The bookstore and carrier simulator live in the independent `parcel-routing-demo` checkout.
+   ![Batch page](docs/screenshots/cabinet-batch.jpg)
 
-## Run in WSL
+4. **Best option.** **Найкращий варіант** checks every order whose buyer
+   allowed alternatives and lists cheaper or replacement points. The plan
+   changes only after the manager records the buyer's consent. Locked routes,
+   agreed orders, and refusals are skipped.
 
-Install Python 3.14, `uv`, and Docker with the Compose plugin. On a fresh checkout, copy the sample settings and start PostGIS from the repository root:
+   ![Suggestions for a batch](docs/screenshots/cabinet-suggestions.jpg)
+
+5. **Shipping.** The manager confirms the plan, locks routes, issues test
+   waybills through the carrier simulator, and marks boxes handed over to the
+   carrier. Fully handed-over orders move to **Відправлені**.
+
+   ![Open batches](docs/screenshots/cabinet-batches.jpg)
+
+Shops apply for a connection on the landing page. After approval, the owner
+creates an API key in the cabinet under **Інтеграція**.
+
+![Landing page](docs/screenshots/landing.jpg)
+
+## Run with Docker
+
+Clone `parcel-routing-demo` next to this repository, then create `.env`:
 
 ```bash
 cp .env.example .env
-uv sync --locked
-docker compose up -d --wait db
-uv run alembic upgrade head
-uv run uvicorn parcel_routing.main:app --reload
 ```
 
-`uv sync --locked` creates the local `.venv` environment if needed. From another terminal, check the API response:
+Add these lines to `.env`. The shop ID and key are arbitrary values for the
+synthetic bookstore.
 
 ```bash
-curl --fail http://127.0.0.1:8000/health
+APP_CONFIG__ORDER_SECRET_KEY=<output of: openssl rand -base64 32 | tr '+/' '-_'>
+DEMO_STORE__SHOP_ID=2d4edf96-19ea-4ef1-88a2-9b747ca4b273
+DEMO_STORE__SHOP_KEY=synthetic-partner-key
+PARCEL_ROUTING_DEMO_SEED_SYNTHETIC=1
+PARCEL_ROUTING_DEMO_MANAGER_PASSWORD=<choose a password>
 ```
 
-`GET /health` returns HTTP 200 and `{"status":"ok"}` without connecting to the database.
-
-## Launch the bookstore demo with an existing database
-
-Place the `parcel-routing-demo` repository beside this checkout or set
-`PARCEL_ROUTING_DEMO_CONTEXT` to its location. Keep your existing
-`APP_CONFIG__DB__URL`, `APP_CONFIG__ORDER_SECRET_KEY`, `DEMO_STORE__SHOP_ID`,
-and `DEMO_STORE__SHOP_KEY` in the product `.env`. The database must already
-contain the enabled shop and its pickup point catalog. Start the same Compose
-command from the product checkout.
+Start everything:
 
 ```bash
-docker compose up --build demo
+docker compose --profile demo up -d --build
 ```
 
-Compose runs a one-shot setup container followed by the API, the bookstore,
-and the simulator. On Docker Desktop with WSL, setup and API reach the existing
-PostgreSQL through `host.docker.internal`. The bookstore and API use internal
-Compose DNS for server-to-server calls. Only the published loopback addresses
-appear in the browser.
+| Address | What it is |
+| --- | --- |
+| http://127.0.0.1:8000/ | Landing page with the widget |
+| http://127.0.0.1:8000/cabinet | Manager cabinet, login `demo-manager` |
+| http://127.0.0.1:8000/docs/ | Integration documentation |
+| http://127.0.0.1:8000/api/docs | Swagger UI |
+| http://127.0.0.1:8001/ | Demo bookstore |
+| http://127.0.0.1:8002/docs | Carrier simulator API |
 
-Open the [bookstore](http://127.0.0.1:8001/), the
-[manager cabinet](http://127.0.0.1:8000/cabinet), the
-[carrier simulator](http://127.0.0.1:8002/docs), or the
-[partner documentation](http://127.0.0.1:8000/docs/). Use `127.0.0.1` to match
-the widget origin. Compose keeps the `demo_carriers` volume and its SQLite path
-so existing training waybills remain available. Stop an old all-in-one demo
-container before switching if it is still using ports 8000–8002.
+Open the pages through `127.0.0.1`, not `localhost`, so the widget origin
+matches the shop settings. The [MVP walkthrough](docs/mvp-scenarios.md) goes
+through the full scenario step by step.
 
-Setup applies migrations. If the shop has no active manager, setup creates
-`demo-manager` and logs the generated password once. Set
-`PARCEL_ROUTING_DEMO_MANAGER_LOGIN` and `PARCEL_ROUTING_DEMO_MANAGER_PASSWORD`
-before the first launch to choose credentials. To start from a disposable empty
-database, follow the [synthetic demo setup](docs/mvp-scenarios.md#local-demo-prerequisites). The local
-seed tool is `uv run python tools/demo_seed.py --synthetic`.
+## Documentation
 
-The product image builds the VitePress docs and runs the API without the demo
-repository. Local VitePress commands are `npm --prefix docs ci` and
-`npm --prefix docs run build`.
+- [Partner API](docs/partner-api.md): widget, order submission, cancellation
+- [Cabinet API](docs/cabinet-api.md): sign-in, queues, packing
+- [Batches API](docs/batches-api.md): batches, plans, suggestions, handover
+- [Cost comparison](docs/plan-cost-comparison.md): how a reassignment is priced
+- [Carrier simulator](docs/carrier-simulator.md): test waybills
 
-The cabinet uses local Leaflet assets. Configure an OpenStreetMap-derived tile
-endpoint with `APP_CONFIG__CABINET_MAP_TILES` if needed. The default uses public
-OpenStreetMap tiles on demand when a manager opens the map. Quote details and
-the point list remain usable when map tiles are unavailable.
+## Code layout
 
-## Partner website
-
-Open the landing page at [localhost:8000](http://127.0.0.1:8000/). It
-shows the quick start and accepts connection requests for review (F30).
-A valid form sends a shop name, website URL, contact email, and optional
-comment to POST /api/v1/partner-applications. The API stores the request as
-pending and returns HTTP 201 with its reference. Validation errors return
-HTTP 422.
-
-For the live demo link, set APP_CONFIG__DEMO_STORE_ORIGIN to the storefront
-origin and run the bookstore following the [local demo setup](docs/mvp-scenarios.md#local-demo-prerequisites).
-The landing page links to the bookstore's widget demo at that origin's /demo.
-
-Build the VitePress partner documentation from the repository root with
-Node.js 22 and npm.
-
-~~~bash
-npm --prefix docs ci
-npm --prefix docs run build
-~~~
-
-On a system that provides npm through Corepack, use corepack npm@10.9.4 in
-place of npm.
-
-The Markdown in docs is the source of the VitePress pages. The app serves the
-built output publicly at /docs/. Partner requests use the shop's Bearer key,
-and cabinet operations use the signed-in staff session. Set APP_CONFIG__DOCS_DIST
-to the build directory if it is deployed separately. FastAPI's Swagger UI is
-available at /api/docs.
-
-## Partner onboarding (F31)
-
-After migrating, provision a dedicated service operator in an authorized
-server shell. The command prompts for a password.
-
-```bash
-uv run python -m parcel_routing.modules.auth.provision_operator operator@example.com
-```
-
-Sign in at `/service/partners`. Review a connection request, confirm the
-checkout origin, and create an invitation. Use **Відкрити чернетку листа**
-to send the invitation from your email client, or copy the link. The link
-expires after seven days. Creating a new invitation cancels the previous
-one. The link contains a secret, so share it only with the intended owner.
-
-The owner opens the invitation, chooses a password, and signs in at
-`/cabinet` using the application email. Open **Інтеграція** to get the widget
-configuration and create the shop's private API key. The key is shown once.
-Replacing it immediately revokes the previous key. Keep the key in the shop
-server's configuration.
-
-## Local configuration
-
-Compose provides PostGIS at `127.0.0.1:55432` by default. Running Uvicorn in WSL gives the API and tests the same Python environment and enables local reload.
-
-The app requires `APP_CONFIG__DB__URL` in `.env` or the process environment. Use a `postgresql+psycopg://` URL for the bundled async driver. Settings validate the URL with Pydantic's `PostgresDsn`. Set `APP_CONFIG__DB__ECHO=true` to log SQL during development. Compose reads the `POSTGRES_*` variables from the same `.env`. If you change the database name, credentials, or host port, update the connection URL to match.
-
-Keep `.env` in the repository root. When Uvicorn starts from `src/`, settings fall back to the parent directory if the working directory has no `.env`.
-
-Each Git worktree needs its own `.env`. From the review worktree root, run `cp .env.example .env` if the file is missing. If your local development database is already running, use its connection URL in the review worktree for `alembic check`. For a separate Compose database, set a free `POSTGRES_PORT` and use the same port in `APP_CONFIG__DB__URL`.
-
-Stop the containers with `docker compose down`.
-
-Database-backed FastAPI routes import `SessionDep` from `parcel_routing.dependencies` and declare `session: SessionDep`. `DatabaseHelper` creates the engine and its session factory together. The dependency opens and closes one session per request, and write operations set their own transaction boundaries. The API, DelEngine importer, and Alembic validate the same database settings. Alembic uses its own migration engine. The importer and Alembic can run without the API's web configuration.
-
-## Database migrations
-
-Run Alembic from the repository root. It uses `APP_CONFIG__DB__URL`, the same setting as the application. For a new database, the migration role needs permission to create the PostGIS extension, or an administrator must enable it before running migrations.
-
-```bash
-uv run alembic heads
-uv run alembic upgrade head
-uv run alembic current
-uv run alembic check
-```
-
-Run `upgrade head` on a fresh database and again on a test database at the previous revision when reviewing a new migration. Check that `heads` reports one revision and `check` reports no pending schema changes. On a disposable database, `uv run alembic downgrade base` removes the application tables and their data. The PostGIS extension stays installed.
-
-To draft a new revision, run `uv run --locked alembic revision --autogenerate -m "describe the change"` against a development database at the current head. Alembic runs Ruff lint with fixes and Ruff formatting on the generated file. Review the output before applying it. Alembic autogenerate handles application tables and indexes. The initial revision explicitly enables PostGIS because extension installation must be specified separately.
-
-## Run checks
-
-```bash
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest
-```
-
-For integration tests, apply migrations on a local test database and pass its connection URL:
-
-```bash
-TEST_DATABASE_URL=postgresql+psycopg://parcel_routing:parcel_routing_dev@127.0.0.1:55432/parcel_routing uv run pytest
-```
-
-With `TEST_DATABASE_URL` set, the integration tests query PostGIS through a request-scoped session and verify shop and membership constraints. The schema tests roll back their inserts. With the variable unset, pytest skips the integration tests and runs the remaining tests independently.
+| Path | Contents |
+| --- | --- |
+| `src/parcel_routing/modules/orders` | Orders, packing, batches, plans, waybills, handover |
+| `src/parcel_routing/modules/planning` | Route choice and tariff grids |
+| `src/parcel_routing/modules/catalog` | Carriers, pickup points, spatial search |
+| `src/parcel_routing/modules/auth` | Staff sessions, shop access, partner keys |
+| `src/parcel_routing/modules/partner_applications` | Connection requests and shop activation |
+| `frontend/` | React manager cabinet |
+| `docs/` | Integration documentation (VitePress) |
+| `tests/` | pytest suite |

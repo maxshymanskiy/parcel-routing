@@ -1,28 +1,29 @@
-# Browser checkout demonstration
+# Демонстрація в браузері
 
-The demo bookstore runs separately from Parcel Routing. It embeds the same
-delivery widget that shops use and sends simulated purchases through the
-[Partner API](partner-api.md).
+Демонстраційна книгарня працює окремо від Parcel Routing. Вона вбудовує той
+самий віджет доставки, що й справжні магазини, і надсилає тестові покупки через
+[партнерський API](partner-api.md).
 
-## Try the widget
+## Віджет
 
-Open the widget demo from the Parcel Routing landing page and select a
-pickup point. The demo confirms that the bookstore received the delivery ID
-from the iframe. This action creates a delivery draft.
+Відкрийте демонстрацію віджета з головної сторінки Parcel Routing і виберіть
+пункт видачі. Сторінка підтвердить, що книгарня отримала `delivery_id` з
+iframe. Ця дія створює лише чернетку доставки, без замовлення.
 
-## Try checkout
+## Оформлення замовлення
 
-1. Select **До каталогу** in the widget demo, add a book, and open checkout.
-2. Enter synthetic contact details such as `Demo Customer` and `+380000000000`.
-3. Select a pickup point and confirm the purchase. The bookstore displays the
-   receipt after its server forwards the delivery ID with the order.
-4. With access to the demo shop's cabinet, sign in and compare the displayed
-   order number and pickup address with the entry in **Нові**.
-5. Cancel the purchase from the bookstore and refresh the cabinet queue. The
-   order leaves **Нові**.
+1. У демонстрації віджета натисніть **До каталогу**, додайте книгу та перейдіть
+   до оформлення.
+2. Уведіть вигадані контакти, наприклад `Demo Customer` і `+380000000000`.
+3. Виберіть пункт видачі та підтвердьте покупку. Книгарня покаже квитанцію
+   після того, як її сервер передасть замовлення.
+4. Якщо маєте доступ до кабінету демо-магазину, увійдіть і звірте номер
+   замовлення та адресу пункту в колонці **Нові**.
+5. Скасуйте покупку в книгарні та оновіть кабінет: замовлення зникне з **Нових**.
 
-The buyer can allow delivery alternatives in checkout. The bookstore starts
-with that option disabled. The delivery payer is assigned by the demo server.
+Покупець може дозволити пропонувати інші пункти; за замовчуванням це вимкнено.
+Платника доставки визначає сервер книгарні.
 
-For an integration of your own, see [delivery selection in the browser](partner-api.md#delivery-selection-in-the-browser)
-and [order submission](partner-api.md#submit-an-order).
+Щоб підключити власний магазин, див.
+[вибір доставки в браузері](partner-api.md#delivery-selection-in-the-browser) та
+[передачу замовлення](partner-api.md#submit-an-order).

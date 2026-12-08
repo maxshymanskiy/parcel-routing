@@ -13,7 +13,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from parcel_routing.core.security import hash_shop_key
-from parcel_routing.models import Carrier, PickupPoint, Shop, ShopOrder
+from parcel_routing.models import Carrier, OrderItem, PickupPoint, Shop, ShopOrder
 from parcel_routing.modules.orders.protection import OrderDataProtection
 from parcel_routing.modules.orders.schemas import OrderContact
 
@@ -33,6 +33,7 @@ def purchase(delivery_id: str) -> dict[str, object]:
         "delivery_id": delivery_id,
         "delivery_payer": "CUSTOMER",
         "contact": {"name": "Test Buyer", "phone": "+380000000001"},
+        "items": [{"name": "Кобзар", "quantity": 1, "unit_price_kop": 32000}],
     }
 
 
@@ -144,10 +145,17 @@ async def test_submission_consumes_draft_and_retries_original_purchase_f06(
     changed = await transactional_client.post(
         ORDERS, headers=headers, json=submitted | {"allow_alternatives": True}
     )
+    recomposed = await transactional_client.post(
+        ORDERS,
+        headers=headers,
+        json=submitted
+        | {"items": [{"name": "Кобзар", "quantity": 2, "unit_price_kop": 32000}]},
+    )
     assert retried.status_code == 200
     assert retried.json() == created.json()
     assert changed.status_code == 409
     assert changed.json() == {"detail": "ORDER_SUBMISSION_CONFLICT"}
+    assert recomposed.status_code == 409
     await session.refresh(order)
     assert order.contact_ciphertext == edited_contact
 
@@ -335,6 +343,13 @@ async def test_concurrent_submission_and_cancellation_keep_one_order(
                 assert len(rows) == 1 and rows[0].state == "cancelled"
         finally:
             async with db_helper.factory_session.begin() as session:
+                await session.execute(
+                    delete(OrderItem).where(
+                        OrderItem.order_id.in_(
+                            select(ShopOrder.id).where(ShopOrder.shop_id == shop_id)
+                        )
+                    )
+                )
                 await session.execute(
                     delete(ShopOrder).where(ShopOrder.shop_id == shop_id)
                 )

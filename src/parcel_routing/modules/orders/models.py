@@ -96,6 +96,25 @@ class ShopOrder(Base):
     current_batch_id: Mapped[UUID | None] = mapped_column(index=True)
 
 
+class OrderItem(Base):
+    """A line of the purchase as the shop submitted it; the packing list."""
+
+    __tablename__ = "shop_order_item"
+    __table_args__ = (
+        UniqueConstraint("order_id", "position", name="uq_shop_order_item_position"),
+        CheckConstraint("position > 0", name="ck_shop_order_item_position"),
+        CheckConstraint("quantity > 0", name="ck_shop_order_item_quantity"),
+        CheckConstraint("unit_price_kop >= 0", name="ck_shop_order_item_price"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    order_id: Mapped[UUID] = mapped_column(ForeignKey("shop_order.id"), index=True)
+    position: Mapped[int]
+    name: Mapped[str] = mapped_column(String(255))
+    quantity: Mapped[int]
+    unit_price_kop: Mapped[int]
+
+
 class Parcel(Base):
     __tablename__ = "parcel"
     __table_args__ = (

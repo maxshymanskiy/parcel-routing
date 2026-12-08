@@ -12,7 +12,7 @@ The coursework documents live in `coursework/requirements/` in the surrounding w
 
 ## Coding style and tests
 
-Write repository documentation, code comments, and docstrings in English. Write user-facing frontend text in Ukrainian, including navigation, button labels, and interface messages.
+Write repository documentation, code comments, and docstrings in English. The partner documentation served at `/docs/` (the pages built by VitePress from `docs/`) is written in Ukrainian. Write user-facing frontend text in Ukrainian, including navigation, button labels, and interface messages.
 
 Use four spaces, `snake_case` for Python modules and functions, and `PascalCase` for classes. Follow the Ruff configuration in `pyproject.toml`. Write pytest tests in descriptive `test_*.py` files and reference feature IDs where useful. Use `coursework/requirements/three-parcels.json` in the surrounding workspace as a planning example. When changing the corresponding flows, test store isolation (F32) and verify that registration retries preserve issued tracking numbers (F37).
 
@@ -20,7 +20,7 @@ Each PR author writes and runs tests for the change. Run `uv run ruff check .`, 
 
 ## Database migrations
 
-Once Alembic is introduced, serialize migration changes so the repository keeps one head. Coordinate who writes the next revision before creating it. After the preceding schema PR lands, base the next revision on the merged head. Verify migrations against a fresh PostgreSQL/PostGIS database and a database at the previous revision, with representative existing data when the change affects it. Check that `alembic heads` reports one head.
+Serialize migration changes so the repository keeps one head. Coordinate who writes the next revision before creating it. After the preceding schema PR lands, base the next revision on the merged head. Verify migrations against a fresh PostgreSQL/PostGIS database and a database at the previous revision, with representative existing data when the change affects it. Check that `alembic heads` reports one head.
 
 ## Commits and pull requests
 

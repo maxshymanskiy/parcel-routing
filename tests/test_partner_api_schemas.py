@@ -18,6 +18,7 @@ def checkout_payload():
         "delivery_payer": "STORE",
         "delivery_id": "demo-selection-17",
         "contact": {"name": "Олена", "phone": "+380000000000"},
+        "items": [{"name": "Кобзар", "quantity": 2, "unit_price_kop": 32000}],
         "allow_alternatives": True,
     }
 
@@ -89,6 +90,32 @@ def test_checkout_defaults_alternatives_and_keeps_contact_phone(checkout_payload
         ("contact", {"phone": "+380000000000"}, ("contact", "name")),
         ("contact", {"name": "Олена", "phone": 380000000000}, ("contact", "phone")),
         ("contact", {"name": "Олена", "phone": " \t\n"}, ("contact", "phone")),
+        ("items", [], ("items",)),
+        (
+            "items",
+            [{"name": " ", "quantity": 1, "unit_price_kop": 100}],
+            ("items", 0, "name"),
+        ),
+        (
+            "items",
+            [{"name": "Кобзар", "quantity": 0, "unit_price_kop": 100}],
+            ("items", 0, "quantity"),
+        ),
+        (
+            "items",
+            [{"name": "Кобзар", "quantity": "1", "unit_price_kop": 100}],
+            ("items", 0, "quantity"),
+        ),
+        (
+            "items",
+            [{"name": "Кобзар", "quantity": 1, "unit_price_kop": -1}],
+            ("items", 0, "unit_price_kop"),
+        ),
+        (
+            "items",
+            [{"name": "Кобзар", "quantity": 1, "unit_price_kop": 100, "sku": "K-1"}],
+            ("items", 0, "sku"),
+        ),
     ],
 )
 def test_checkout_rejects_invalid_values(checkout_payload, field, value, location):
@@ -96,6 +123,15 @@ def test_checkout_rejects_invalid_values(checkout_payload, field, value, locatio
         OrderSubmission.model_validate({**checkout_payload, field: value})
 
     assert error.value.errors()[0]["loc"] == location
+
+
+def test_checkout_requires_the_packing_list(checkout_payload):
+    checkout_payload.pop("items")
+
+    with pytest.raises(ValidationError) as error:
+        OrderSubmission.model_validate(checkout_payload)
+
+    assert error.value.errors()[0]["loc"] == ("items",)
 
 
 def test_cancellation_uses_the_external_order_number():

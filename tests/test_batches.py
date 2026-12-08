@@ -91,6 +91,10 @@ async def test_batch_operations_validate_shop_packing_and_revision_f10_f32(
     batch = created.json()
     assert batch["strategy"] == "MIN_COST"
     assert batch["order_count"] == 1
+    listed = (await client.get(BATCHES)).json()["items"]
+    assert {item["id"]: item["created_at"] for item in listed}[batch["id"]] == batch[
+        "created_at"
+    ]
     grouped = batch["orders"][0]
     assert grouped["order_id"] == str(first.id)
     assert [box["weight_g"] for box in grouped["parcels"]] == [2700, 1100]

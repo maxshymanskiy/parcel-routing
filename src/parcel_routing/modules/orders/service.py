@@ -27,7 +27,7 @@ from .exceptions import (
 from .models import ShopOrder
 from .policies import compare_packing, packing_snapshot
 from .protection import OrderDataProtection
-from .repository import OrderRepository
+from .repository import OrderRepository, order_lines
 from .schemas import (
     DeliveryDraftCreate,
     DeliveryDraftReceipt,
@@ -74,8 +74,13 @@ class OrderService:
         addresses = await point_addresses(
             self.session, {row["pickup_point_id"] for row in items}
         )
+        lines = await order_lines(self.session, [row["order_id"] for row in items])
         data = [
-            dict(row, pickup_point_address=addresses.get(row["pickup_point_id"]))
+            dict(
+                row,
+                pickup_point_address=addresses.get(row["pickup_point_id"]),
+                items=lines[row["order_id"]],
+            )
             for row in items
         ]
         next_offset = offset + limit if len(rows) > limit else None
@@ -289,6 +294,7 @@ class OrderService:
             draft.allow_alternatives = submission.allow_alternatives
             draft.contact_ciphertext = protection.encrypt_contact(submission.contact)
             draft.submission_fingerprint = fingerprint
+            self.repository.add_lines(draft.id, submission.items)
             return _receipt(draft), True
 
     async def cancel_order(self, key_hash: str, external_order_id: str) -> OrderReceipt:

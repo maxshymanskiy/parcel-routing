@@ -189,6 +189,7 @@ async def test_checkout_purchase_appears_only_in_its_cabinet_f06_f32_f34(
             "external_order_id": number,
             "delivery_payer": "STORE",
             "contact": {"name": "Test Buyer", "phone": "+380000000001"},
+            "items": [{"name": "Кобзар", "quantity": 1, "unit_price_kop": 32000}],
             "allow_alternatives": True,
         }
         headers = {"Authorization": f"Bearer {key}"}
@@ -220,6 +221,7 @@ async def test_checkout_purchase_appears_only_in_its_cabinet_f06_f32_f34(
                 "pickup_point_address": "Cabinet test address",
                 "delivery_payer": "STORE",
                 "allow_alternatives": True,
+                "items": [{"name": "Кобзар", "quantity": 1, "unit_price_kop": 32000}],
             }
         ],
         "next_offset": 1,
@@ -276,6 +278,10 @@ async def test_order_preparation_and_repacking_f07(
         "external_order_id": "BOOK-2700",
         "delivery_payer": "STORE",
         "contact": {"name": "Test Buyer", "phone": "+380000000001"},
+        "items": [
+            {"name": "Кобзар", "quantity": 2, "unit_price_kop": 32000},
+            {"name": "Закладка", "quantity": 1, "unit_price_kop": 0},
+        ],
         "allow_alternatives": True,
     }
     accepted = await client.post("/api/v1/orders", headers=headers, json=purchase)
@@ -307,6 +313,7 @@ async def test_order_preparation_and_repacking_f07(
     assert (await client.get(ORDERS)).json()["items"] == []
     preparing = await client.get(ORDERS, params={"state": "preparing"})
     assert [item["order_id"] for item in preparing.json()["items"]] == [order_id]
+    assert preparing.json()["items"][0]["items"] == purchase["items"]
 
     first_box = {"weight_g": 2700, "length_mm": 340, "width_mm": 210, "height_mm": 120}
     invalid = await client.put(

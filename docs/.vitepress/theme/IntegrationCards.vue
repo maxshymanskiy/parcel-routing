@@ -2,10 +2,10 @@
 import { withBase } from 'vitepress'
 
 const guides = [
-  { path: '/partner-api.html', title: 'Partner API', summary: 'Embed the widget and send purchases and cancellations.' },
-  { path: '/browser-demo.html', title: 'Browser demo', summary: 'Follow checkout with the sample bookstore and the cabinet.' },
-  { path: '/cabinet-api.html', title: 'Cabinet API', summary: 'Sign in, review orders and record parcel measurements.' },
-  { path: '/batches-api.html', title: 'Batches and handover', summary: 'Group orders, inspect plans and record carrier handover.' },
+  { path: '/partner-api.html', title: 'Партнерський API', summary: 'Вбудуйте віджет, передавайте та скасовуйте замовлення.' },
+  { path: '/browser-demo.html', title: 'Демо в браузері', summary: 'Пройдіть шлях від книгарні до кабінету.' },
+  { path: '/cabinet-api.html', title: 'Кабінет', summary: 'Вхід, черга замовлень і виміри коробок.' },
+  { path: '/batches-api.html', title: 'Партії та передача', summary: 'Плани доставки, накладні й передача перевізнику.' },
 ]
 </script>
 

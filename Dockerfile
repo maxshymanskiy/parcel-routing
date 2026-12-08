@@ -5,6 +5,13 @@ RUN npm ci
 COPY docs/ ./
 RUN npm run build
 
+FROM node:22-bookworm-slim AS cabinet-build
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
 FROM python:3.14-slim AS python-build
 COPY --from=ghcr.io/astral-sh/uv:0.11.28 /uv /usr/local/bin/uv
 WORKDIR /app
@@ -19,6 +26,7 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1
 COPY --from=python-build /app/.venv/ /app/.venv/
 COPY --from=docs-build /docs/.vitepress/dist/ ./docs/.vitepress/dist/
+COPY --from=cabinet-build /frontend/dist/ ./frontend/dist/
 COPY alembic.ini ./
 COPY migrations/ ./migrations/
 USER 1000:1000

@@ -471,3 +471,86 @@ async def test_named_approval_cannot_raise_reviewed_buyer_charge_f14_f19(
     )
     assert refused.status_code == 409
     assert refused.json()["detail"] == "PLAN_CONFLICT"
+
+
+async def test_batch_suggestions_wait_for_buyer_consent_f12_f13_f20(
+    transactional_client: httpx.AsyncClient,
+    session: AsyncSession,
+    staff_password_hash: str,
+) -> None:
+    client = transactional_client
+    batch, first, second, initial, alternative, _, _ = await setup_batch(
+        client, session, staff_password_hash
+    )
+    path = f"{BATCHES}/{batch['id']}"
+    first_id, second_id = str(first.id), str(second.id)
+    revision = batch["revision"]
+    before = await calculate(client, path, revision)
+    assert before["initial_totals"] == before["plan"]["totals"]
+
+    response = await client.post(f"{path}/suggestions", json={"revision": revision})
+    assert response.status_code == 200, response.text
+    page = response.json()
+    assert page["checked_count"] == 1
+    assert page["skipped"] == [
+        {
+            "order_id": second_id,
+            "external_order_id": second.external_order_id,
+            "reason": "NOT_ALLOWED",
+        }
+    ]
+    (suggestion,) = page["items"]
+    assert suggestion["order_id"] == first_id
+    assert suggestion["choice"] == "best_single_point"
+    assert suggestion["reason"] == "SAVING"
+    assert suggestion["store_saving_kop"] == 2_000
+    assert suggestion["customer_saving_kop"] == 0
+    assert {item["point_id"] for item in suggestion["proposed"]["assignments"]} == {
+        str(alternative.id)
+    }
+    assert await calculate(client, path, revision) == before
+
+    declined = await client.post(
+        f"{path}/orders/{first_id}/decisions",
+        json={"revision": revision, "token": suggestion["token"], "kind": "declined"},
+    )
+    assert declined.status_code == 200, declined.text
+    refused = await client.post(f"{path}/suggestions", json={"revision": revision})
+    assert refused.json()["items"] == []
+    assert "DECLINED" in {item["reason"] for item in refused.json()["skipped"]}
+
+    approved = await client.post(
+        f"{path}/orders/{first_id}/decisions",
+        json={
+            "revision": revision,
+            "token": suggestion["token"],
+            "kind": "approved",
+            "choice": suggestion["choice"],
+        },
+    )
+    assert approved.status_code == 200, approved.text
+    after = await calculate(client, path, revision + 1)
+    assert after["plan"]["totals"]["store_total_kop"] == 19_000
+    assert after["initial_totals"]["store_total_kop"] == 21_000
+
+    again = await client.post(f"{path}/suggestions", json={"revision": revision + 1})
+    assert again.json()["items"] == []
+    assert {item["reason"] for item in again.json()["skipped"]} == {
+        "DECIDED",
+        "NOT_ALLOWED",
+    }
+
+    listed = (await client.get(BATCHES)).json()["items"]
+    summary = next(item for item in listed if item["id"] == batch["id"])
+    assert summary | {"created_at": None} == {
+        "id": batch["id"],
+        "strategy": "MIN_COST",
+        "revision": revision + 1,
+        "created_at": None,
+        "order_count": 2,
+        "locked_count": 0,
+        "parcel_count": 3,
+        "handed_over_count": 0,
+    }
+    stale = await client.post(f"{path}/suggestions", json={"revision": revision})
+    assert stale.status_code == 409

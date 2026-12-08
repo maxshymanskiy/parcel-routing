@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import RowMapping, func, select
+from sqlalchemy import ColumnElement, RowMapping, ScalarSelect, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Batch, Parcel, ShopOrder
@@ -23,16 +23,40 @@ class BatchRepository:
         return await self.session.scalar(query)
 
     async def list_open(self, shop_id: UUID) -> Sequence[RowMapping]:
+        in_batch = ShopOrder.current_batch_id == Batch.id
+
+        def orders(*where: ColumnElement[bool]) -> ScalarSelect[int]:
+            return (
+                select(func.count(ShopOrder.id))
+                .where(in_batch, *where)
+                .correlate(Batch)
+                .scalar_subquery()
+            )
+
+        def parcels(*where: ColumnElement[bool]) -> ScalarSelect[int]:
+            return (
+                select(func.count(Parcel.id))
+                .join(ShopOrder, Parcel.order_id == ShopOrder.id)
+                .where(in_batch, Parcel.active, *where)
+                .correlate(Batch)
+                .scalar_subquery()
+            )
+
+        locked = exists().where(
+            RouteLock.order_id == ShopOrder.id, RouteLock.released_at.is_(None)
+        )
         rows = await self.session.execute(
             select(
                 Batch.id,
                 Batch.strategy,
                 Batch.revision,
-                func.count(ShopOrder.id).label("order_count"),
+                Batch.created_at,
+                orders().label("order_count"),
+                orders(locked).label("locked_count"),
+                parcels().label("parcel_count"),
+                parcels(Parcel.handed_over_at.is_not(None)).label("handed_over_count"),
             )
-            .outerjoin(ShopOrder, ShopOrder.current_batch_id == Batch.id)
             .where(Batch.shop_id == shop_id, Batch.is_open)
-            .group_by(Batch.id)
             .order_by(Batch.created_at.desc(), Batch.id)
         )
         return rows.mappings().all()

@@ -23,7 +23,7 @@ The importer verifies the page counts and row identities before connecting to Po
 
 ## Import and verify
 
-Set up [local database configuration](../README.md#local-configuration) in the current worktree. Apply migrations, then run the command from the repository root:
+Set `APP_CONFIG__DB__URL` in `.env` to the target database (see `.env.example`). Apply migrations, then run the command from the repository root:
 
 ```bash
 uv run --locked alembic upgrade head

@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from parcel_routing.core.config import settings
 from parcel_routing.modules.catalog import CITY_KATOTTG_PATTERN
 
+from .cabinet import serve_cabinet
 from .dependencies import WidgetConfigDep
 from .documentation import serve_documentation
 from .pages import ASSETS, render_page
@@ -60,9 +61,16 @@ async def widget_preview(
     )
 
 
-@router.get("/cabinet", response_class=HTMLResponse)
-async def cabinet() -> HTMLResponse:
+@router.get("/cabinet/legacy", response_class=HTMLResponse)
+async def legacy_cabinet() -> HTMLResponse:
+    """Keep the previous cabinet reachable until the React rework is accepted."""
     return render_page("cabinet.html", map_tile_url=settings.cabinet_map_tiles)
+
+
+@router.api_route("/cabinet", methods=["GET", "HEAD"])
+@router.api_route("/cabinet/{path:path}", methods=["GET", "HEAD"])
+async def cabinet(request: Request, path: str = "") -> Response:
+    return await serve_cabinet(path, request)
 
 
 @router.get("/service/partners", response_class=HTMLResponse)
