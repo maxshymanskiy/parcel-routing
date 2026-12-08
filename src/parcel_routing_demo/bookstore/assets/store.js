@@ -1,17 +1,6 @@
 "use strict";
 
-const books = [
-  { title: "Лісова пісня", author: "Леся Українка", price: 280, cover: "green" },
-  { title: "Місто", author: "Валер’ян Підмогильний", price: 320, cover: "blue" },
-  { title: "Тіні забутих предків", author: "Михайло Коцюбинський", price: 260, cover: "plum" },
-  { title: "Тигролови", author: "Іван Багряний", price: 350, cover: "amber" },
-  { title: "Кайдашева сім’я", author: "Іван Нечуй-Левицький", price: 245, cover: "rust" },
-  { title: "Захар Беркут", author: "Іван Франко", price: 290, cover: "blue" },
-  { title: "Маруся Чурай", author: "Ліна Костенко", price: 380, cover: "plum" },
-  { title: "Земля", author: "Ольга Кобилянська", price: 310, cover: "green" },
-  { title: "Енеїда", author: "Іван Котляревський", price: 330, cover: "rust" },
-  { title: "Кобзар", author: "Тарас Шевченко", price: 360, cover: "amber" },
-];
+const books = JSON.parse(document.querySelector("#books").dataset.catalog);
 
 const catalog = document.querySelector("#books");
 const cart = new Map();
@@ -130,6 +119,7 @@ form.addEventListener("submit", async (event) => {
       delivery_id: deliveryId,
       allow_alternatives: document.querySelector("#allow-alternatives").checked,
       contact: { name, phone },
+      cart: [...cart].map(([index, quantity]) => ({ book_id: books[index].id, quantity })),
     };
   }
   sending = true;

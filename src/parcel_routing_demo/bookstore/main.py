@@ -1,3 +1,5 @@
+import json
+from collections import Counter
 from urllib.parse import urlencode
 
 import httpx
@@ -5,6 +7,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from .catalog import BOOKS, BOOKS_BY_ID
 from .config import settings
 from .dependencies import PartnerClientDep
 from .pages import ASSETS, render_page
@@ -31,6 +34,19 @@ async def storefront() -> HTMLResponse:
         "store.html",
         widget_origin=origin,
         widget_url=f"{origin}/widget?{query}",
+        catalog=json.dumps(
+            [
+                {
+                    "id": book.id,
+                    "title": book.title,
+                    "author": book.author,
+                    "price": book.price_uah,
+                    "cover": book.cover,
+                }
+                for book in BOOKS
+            ],
+            ensure_ascii=False,
+        ),
         payer_label=(
             "Доставку оплачує магазин."
             if settings.delivery_payer == "STORE"
@@ -52,10 +68,27 @@ async def widget_demo() -> HTMLResponse:
 
 @app.post("/checkout")
 async def checkout(order: CheckoutOrder, client: PartnerClientDep) -> JSONResponse:
+    quantities = Counter[str]()
+    for line in order.cart:
+        if line.book_id not in BOOKS_BY_ID:
+            return JSONResponse(
+                {"detail": "UNKNOWN_BOOK"},
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            )
+        quantities[line.book_id] += line.quantity
+    # Names and prices come from the shop catalog, never from the browser.
+    items = [
+        {
+            "name": f"{BOOKS_BY_ID[book_id].title} — {BOOKS_BY_ID[book_id].author}",
+            "quantity": quantity,
+            "unit_price_kop": BOOKS_BY_ID[book_id].price_uah * 100,
+        }
+        for book_id, quantity in quantities.items()
+    ]
     response = await client.post(
         "/api/v1/orders",
-        json=order.model_dump(mode="json")
-        | {"delivery_payer": settings.delivery_payer},
+        json=order.model_dump(mode="json", exclude={"cart"})
+        | {"delivery_payer": settings.delivery_payer, "items": items},
     )
     return partner_receipt(response)
 

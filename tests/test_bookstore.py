@@ -39,12 +39,16 @@ async def test_bookstore_embeds_widget_without_exposing_its_server_key_f29(
 
     upstream_requests = []
     forwarded_payers = []
+    forwarded_items = []
 
     def partner(request: httpx.Request) -> httpx.Response:
         upstream_requests.append(request.url.path)
         cancelled = request.url.path.endswith("/cancellations")
         if not cancelled:
-            forwarded_payers.append(json.loads(request.content)["delivery_payer"])
+            body = json.loads(request.content)
+            forwarded_payers.append(body["delivery_payer"])
+            forwarded_items.append(body["items"])
+            assert "cart" not in body
         return httpx.Response(
             200 if cancelled else 201,
             json={
@@ -76,6 +80,20 @@ async def test_bookstore_embeds_widget_without_exposing_its_server_key_f29(
                 if settings.delivery_payer == "CUSTOMER"
                 else "CUSTOMER",
                 "contact": {"name": "Test Customer", "phone": "+380000000000"},
+                "cart": [
+                    {"book_id": "kobzar", "quantity": 1},
+                    {"book_id": "misto", "quantity": 1},
+                    {"book_id": "kobzar", "quantity": 1},
+                ],
+            },
+        )
+        unknown = await client.post(
+            "/checkout",
+            json={
+                "external_order_id": "DEMO-1043",
+                "delivery_id": str(uuid4()),
+                "contact": {"name": "Test Customer", "phone": "+380000000000"},
+                "cart": [{"book_id": "not-in-catalog", "quantity": 1}],
             },
         )
         cancellation = await client.post(
@@ -94,6 +112,22 @@ async def test_bookstore_embeds_widget_without_exposing_its_server_key_f29(
     )
     assert upstream_requests == ["/api/v1/orders", "/api/v1/orders/cancellations"]
     assert forwarded_payers == [settings.delivery_payer]
+    assert forwarded_items == [
+        [
+            {
+                "name": "Кобзар — Тарас Шевченко",
+                "quantity": 2,
+                "unit_price_kop": 36000,
+            },
+            {
+                "name": "Місто — Валер’ян Підмогильний",
+                "quantity": 1,
+                "unit_price_kop": 32000,
+            },
+        ]
+    ]
+    assert unknown.status_code == 422
+    assert "&quot;id&quot;: &quot;kobzar&quot;" in page.text
     assert 'id="payer"' not in page.text
     assert "delivery_payer" not in script.text
     payer_label = "магазин" if settings.delivery_payer == "STORE" else "покупець"

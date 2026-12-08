@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from pydantic import BaseModel, StrictBool, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 
 type NonEmptyString = Annotated[
     str, StringConstraints(min_length=1, strip_whitespace=True)
@@ -16,10 +16,18 @@ class OrderContact(BaseModel):
     phone: NonEmptyString
 
 
+class CartLine(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    book_id: NonEmptyString
+    quantity: Annotated[int, Field(strict=True, ge=1, le=99)]
+
+
 class CheckoutOrder(BaseModel):
     external_order_id: ExternalOrderId
     delivery_id: NonEmptyString
     contact: OrderContact
+    cart: Annotated[list[CartLine], Field(min_length=1, max_length=20)]
     allow_alternatives: StrictBool = False
 
 
