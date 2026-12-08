@@ -67,7 +67,8 @@ points below. Use a made-up contact name and phone such as "Олена Демо"
    widget and the server documentation. In «Замовлення» → «Нові», match the
    three storefront order numbers and points. All three are paid by the shop.
    Open the first order's contact and check that it matches checkout (F01,
-   F06, F29, F32).
+   F06, F29, F32). The order panel lists the books from the cart with their
+   quantities (F04, F07).
 6. For a separate cancellation check, create a fourth purchase. Cancel it from
    the storefront and refresh «Нові». Only the three active purchases remain.
    Reload the storefront to check the cancellation receipt. A cancellation

@@ -41,7 +41,10 @@ for the server-side order flow.
 `GET /api/v1/cabinet/orders` uses the session cookie to identify the shop. The
 reply returns an `items` array and `next_offset`. Each item has the internal
 and external order IDs, the pickup point ID and address, the delivery payer,
-and the alternative-points flag. The queue contains accepted purchases for
+the alternative-points flag, and the packing list as `items` with each
+product's `name`, `quantity` and `unit_price_kop`. Orders accepted before the
+packing list became required have an empty list. Batch snapshots include the
+same list for each order. The queue contains accepted purchases for
 the authenticated shop. Its ordering is by external order number as text.
 Pass `limit` (1–100, default 50) and the returned `next_offset` as `offset`
 to page through the results. A null `next_offset` marks the last page.
@@ -53,8 +56,9 @@ that it leaves the new-order queue.
 
 ## Prepare orders and measure parcels (F07)
 
-In the cabinet, select **Взяти в підготовку** on a new order. The whole order
-moves from **Нові** to **Підготовка**. Use **Пакунки** to reopen its
+In the cabinet, select **Пакувати** on a new order or drag its card to
+**Підготовка**. The whole order moves from **Нові** to **Підготовка**, and the
+packing dialog lists what to collect. Use **Виміри** to reopen its
 measurements. Add one row for each outer box and weigh it with its packaging.
 The cabinet accepts kilograms and centimeters. Box fields may remain empty
 while the order is being prepared.

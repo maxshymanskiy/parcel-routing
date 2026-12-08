@@ -125,6 +125,10 @@ unavailable. Treat a `503` as a temporary failure and retry the same payload.
   "delivery_payer": "STORE",
   "delivery_id": "33333333-3333-4333-8333-333333333333",
   "contact": {"name": "Demo Customer", "phone": "+380000000000"},
+  "items": [
+    {"name": "Кобзар — Тарас Шевченко", "quantity": 2, "unit_price_kop": 36000},
+    {"name": "Місто — Валер’ян Підмогильний", "quantity": 1, "unit_price_kop": 32000}
+  ],
   "allow_alternatives": true
 }
 ```
@@ -136,6 +140,14 @@ strings and reject values that are then empty. Formatting inside the phone
 number is preserved. Treat service-issued `delivery_id` and `order_id` values
 as opaque strings. The external order number has a limit of 255 characters.
 
+`items` is the packing list the manager uses to assemble the parcel. Send
+1–100 lines in the order they should appear. Each line has a product `name`
+(1–255 characters after trimming), an integer `quantity` from 1 to 10 000, and
+a `unit_price_kop` of zero or more in kopiykas. Build the lines from the shop's
+own catalog on the server, not from values sent by the browser. The service
+stores the list as submitted; stock, discounts and payment remain the shop's
+records. A submission without `items` returns `422 Unprocessable Content`.
+
 | Scenario | Result |
 | --- | --- |
 | First submission with an available draft | `201 Created` with the new `order_id` and `ACCEPTED`. |
@@ -145,7 +157,8 @@ as opaque strings. The external order number has a limit of 255 characters.
 
 The idempotency key combines the authenticated shop and the validated
 `external_order_id`. Submissions that differ only in surrounding whitespace in
-IDs or contact strings match the same original payload. Another shop can use
+IDs, contact strings or item names match the same original payload. A retry
+with different items is a conflict. Another shop can use
 the same external number with its own draft. An accepted order appears in the
 cabinet's new-order queue.
 
