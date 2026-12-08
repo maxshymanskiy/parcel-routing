@@ -13,7 +13,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from parcel_routing.core.security import hash_shop_key
-from parcel_routing.models import Carrier, PickupPoint, Shop, ShopOrder
+from parcel_routing.models import Carrier, OrderItem, PickupPoint, Shop, ShopOrder
 from parcel_routing.modules.orders.protection import OrderDataProtection
 from parcel_routing.modules.orders.schemas import OrderContact
 
@@ -343,6 +343,13 @@ async def test_concurrent_submission_and_cancellation_keep_one_order(
                 assert len(rows) == 1 and rows[0].state == "cancelled"
         finally:
             async with db_helper.factory_session.begin() as session:
+                await session.execute(
+                    delete(OrderItem).where(
+                        OrderItem.order_id.in_(
+                            select(ShopOrder.id).where(ShopOrder.shop_id == shop_id)
+                        )
+                    )
+                )
                 await session.execute(
                     delete(ShopOrder).where(ShopOrder.shop_id == shop_id)
                 )
