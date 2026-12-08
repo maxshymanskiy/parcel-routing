@@ -101,7 +101,12 @@ for (const [index, book] of books.entries()) {
 }
 
 window.addEventListener("message", (event) => {
-  if (event.source !== iframe.contentWindow || event.origin !== iframe.dataset.origin || pending) return;
+  if (event.source !== iframe.contentWindow || event.origin !== iframe.dataset.origin) return;
+  if (event.data?.type === "delivery.resize" && Number.isFinite(event.data.height)) {
+    iframe.style.height = Math.min(Math.max(event.data.height, 260), 900) + "px";
+    return;
+  }
+  if (pending) return;
   const selected = event.data;
   if (!selected || selected.type !== "delivery.selected" ||
       typeof selected.delivery_id !== "string" || !uuidPattern.test(selected.delivery_id)) return;
