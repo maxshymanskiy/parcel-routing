@@ -1,90 +1,111 @@
 # Parcel Routing
 
-Delivery planning across several carriers for small online shops: a FastAPI service with PostgreSQL/PostGIS, a checkout widget and a React manager cabinet. The demo bookstore and carrier simulator live in the separate `parcel-routing-demo` checkout.
+Delivery planning for small online shops that ship through several carriers
+(Nova Poshta, Meest, Ukrposhta). The buyer picks a pickup point in a widget on
+the shop's checkout page. The shop's manager packs the order, groups orders
+into batches, and gets a delivery plan that keeps the total cost of the batch
+as low as possible.
 
-## Run locally
+The service is a FastAPI application with PostgreSQL/PostGIS, a checkout
+widget, and a React manager cabinet. A demo bookstore and a carrier simulator
+live in the separate `parcel-routing-demo` repository.
 
-You need Python 3.14, `uv`, Node.js 22 and Docker with Compose.
+![Manager cabinet board](docs/screenshots/cabinet-board.jpg)
+
+## How it works
+
+1. **Checkout.** The shop embeds the widget. The buyer picks a pickup point and
+   may allow the shop to suggest another one. The shop's server sends the
+   order with its packing list through the partner API.
+
+   ![Bookstore checkout with the delivery widget](docs/screenshots/store-widget.jpg)
+
+2. **Packing.** The order appears in **Нові**. The manager sees what to pack,
+   records the weight of each box, and optionally its size, typed in or taken
+   from a saved box template.
+
+   ![Packing dialog](docs/screenshots/cabinet-packing.jpg)
+
+3. **Batch.** Ready orders are dragged into **У партії**. The cabinet shows
+   the delivery price of the batch and the saving against the points the buyers
+   chose. Delivery costs include carrier tariffs and a one-time handover fee
+   per carrier used.
+
+   ![Batch page](docs/screenshots/cabinet-batch.jpg)
+
+4. **Best option.** **Найкращий варіант** checks every order whose buyer
+   allowed alternatives and lists cheaper or replacement points. The plan
+   changes only after the manager records the buyer's consent. Locked routes,
+   agreed orders, and refusals are skipped.
+
+   ![Suggestions for a batch](docs/screenshots/cabinet-suggestions.jpg)
+
+5. **Shipping.** The manager confirms the plan, locks routes, issues test
+   waybills through the carrier simulator, and marks boxes handed over to the
+   carrier. Fully handed-over orders move to **Відправлені**.
+
+   ![Open batches](docs/screenshots/cabinet-batches.jpg)
+
+Shops apply for a connection on the landing page. After approval, the owner
+creates an API key in the cabinet under **Інтеграція**.
+
+![Landing page](docs/screenshots/landing.jpg)
+
+## Run with Docker
+
+Clone `parcel-routing-demo` next to this repository, then create `.env`:
 
 ```bash
 cp .env.example .env
-uv sync --locked
-docker compose up -d --wait db
-uv run alembic upgrade head
-npm --prefix frontend ci
-npm --prefix frontend run build
-npm --prefix docs ci
-npm --prefix docs run build
-uv run uvicorn parcel_routing.main:app --reload
 ```
 
-| Address on `127.0.0.1:8000` | Page |
+Add these lines to `.env`. The shop ID and key are arbitrary values for the
+synthetic bookstore.
+
+```bash
+APP_CONFIG__ORDER_SECRET_KEY=<output of: openssl rand -base64 32 | tr '+/' '-_'>
+DEMO_STORE__SHOP_ID=2d4edf96-19ea-4ef1-88a2-9b747ca4b273
+DEMO_STORE__SHOP_KEY=synthetic-partner-key
+PARCEL_ROUTING_DEMO_SEED_SYNTHETIC=1
+PARCEL_ROUTING_DEMO_MANAGER_PASSWORD=<choose a password>
+```
+
+Start everything:
+
+```bash
+docker compose --profile demo up -d --build
+```
+
+| Address | What it is |
 | --- | --- |
-| `/` | Landing page and connection requests |
-| `/cabinet` | Manager cabinet (previous version at `/cabinet/legacy`) |
-| `/docs/` | Integration documentation (VitePress, built from `docs/`) |
-| `/api/docs` | Swagger UI |
-| `/service/partners` | Review of connection requests |
-| `/health` | Liveness check |
+| http://127.0.0.1:8000/ | Landing page with the widget |
+| http://127.0.0.1:8000/cabinet | Manager cabinet, login `demo-manager` |
+| http://127.0.0.1:8000/docs/ | Integration documentation |
+| http://127.0.0.1:8000/api/docs | Swagger UI |
+| http://127.0.0.1:8001/ | Demo bookstore |
+| http://127.0.0.1:8002/docs | Carrier simulator API |
 
-For cabinet live reload run `npm --prefix frontend run dev` and open http://127.0.0.1:5173/cabinet/. Vite proxies API requests to port 8000; set `CABINET_API_ORIGIN` to change that.
+Open the pages through `127.0.0.1`, not `localhost`, so the widget origin
+matches the shop settings. The [MVP walkthrough](docs/mvp-scenarios.md) goes
+through the full scenario step by step.
 
-## Run the full demo
+## Documentation
 
-Place `parcel-routing-demo` beside this checkout (or set `PARCEL_ROUTING_DEMO_CONTEXT`). With an existing shop and catalog, set `APP_CONFIG__DB__URL`, `APP_CONFIG__ORDER_SECRET_KEY`, `DEMO_STORE__SHOP_ID` and `DEMO_STORE__SHOP_KEY` in `.env`, then:
-
-```bash
-docker compose up --build demo
-```
-
-The bookstore is on port 8001 and the carrier simulator on port 8002. Open pages through `127.0.0.1` so the widget origin matches. If the shop has no manager, setup creates `demo-manager` and prints its password once.
-
-To start from an empty database with synthetic data, follow the [MVP walkthrough](docs/mvp-scenarios.md#local-demo-prerequisites).
-
-## Local configuration
-
-`.env.example` lists the settings. `APP_CONFIG__DB__URL` is required and uses the `postgresql+psycopg://` scheme; Compose serves PostGIS on `127.0.0.1:55432`. Each Git worktree needs its own `.env`.
-
-Optional: `APP_CONFIG__CABINET_MAP_TILES` (map tile URL), `APP_CONFIG__DOCS_DIST` and `APP_CONFIG__CABINET_DIST` (build directories).
-
-## Partner onboarding
-
-Create a service operator; the command prompts for a password.
-
-```bash
-uv run python -m parcel_routing.modules.auth.provision_operator operator@example.com
-```
-
-The operator signs in at `/service/partners`, approves a request and sends the invitation link (valid for seven days). The shop owner sets a password, signs in at `/cabinet` and creates the API key under **Інтеграція**.
+- [Partner API](docs/partner-api.md): widget, order submission, cancellation
+- [Cabinet API](docs/cabinet-api.md): sign-in, queues, packing
+- [Batches API](docs/batches-api.md): batches, plans, suggestions, handover
+- [Cost comparison](docs/plan-cost-comparison.md): how a reassignment is priced
+- [Carrier simulator](docs/carrier-simulator.md): test waybills
 
 ## Code layout
 
-`src/parcel_routing/modules/` groups code by business capability. Repositories run SQL and services own transaction boundaries.
-
-| Module | Responsibility |
+| Path | Contents |
 | --- | --- |
-| `auth` | Staff sessions, shop access, partner keys |
-| `partner_applications` | Connection requests and shop activation |
-| `catalog` | Carriers, pickup points, spatial search |
-| `orders` | Drafts, purchases, packing, batches, plans, test waybills, handover |
-| `planning` | Route choice and training tariffs |
-
-`delengine` is the offline [catalog importer](docs/delengine-import.md). Further notes: [test waybills](docs/carrier-simulator.md), [reassignment cost comparison](docs/plan-cost-comparison.md).
-
-## Migrations and checks
-
-Draft a revision against a database at the current head, then review it:
-
-```bash
-uv run alembic revision --autogenerate -m "describe the change"
-```
-
-```bash
-uv run alembic check
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest
-npm --prefix frontend run typecheck
-```
-
-Integration tests run only when `TEST_DATABASE_URL` points to a migrated disposable database.
+| `src/parcel_routing/modules/orders` | Orders, packing, batches, plans, waybills, handover |
+| `src/parcel_routing/modules/planning` | Route choice and tariff grids |
+| `src/parcel_routing/modules/catalog` | Carriers, pickup points, spatial search |
+| `src/parcel_routing/modules/auth` | Staff sessions, shop access, partner keys |
+| `src/parcel_routing/modules/partner_applications` | Connection requests and shop activation |
+| `frontend/` | React manager cabinet |
+| `docs/` | Integration documentation (VitePress) |
+| `tests/` | pytest suite |
