@@ -2,6 +2,12 @@ export type Payer = "STORE" | "CUSTOMER";
 export type Stage = "accepted" | "preparing" | "batched" | "sent";
 export type Strategy = "MIN_COST" | "FASTEST";
 
+export interface OrderLine {
+  name: string;
+  quantity: number;
+  unit_price_kop: number;
+}
+
 export interface OrderBase {
   order_id: string;
   external_order_id: string;
@@ -9,6 +15,8 @@ export interface OrderBase {
   pickup_point_address: string | null;
   delivery_payer: Payer;
   allow_alternatives: boolean;
+  /** Packing list sent by the shop; empty for orders accepted before it was required. */
+  items: OrderLine[];
 }
 
 export interface PreparingOrder extends OrderBase {

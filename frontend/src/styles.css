@@ -284,7 +284,16 @@ details summary { cursor: pointer; font-weight: 600; min-height: 2.25rem; displa
 .order-card[data-overlay] { cursor: grabbing; box-shadow: var(--shadow-lift); transform: rotate(-1.5deg); }
 .order-card-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 .order-number { font-size: 0.98rem; font-weight: 700; }
-.order-address { font-size: 0.88rem; overflow-wrap: anywhere; }
+.order-address { font-size: 0.84rem; color: var(--muted); overflow-wrap: anywhere; }
+.order-lines { font-size: 0.9rem; font-weight: 600; overflow-wrap: anywhere; }
+.order-lines.missing { color: var(--warn); font-weight: 500; }
+.lines ul { display: grid; gap: 0.15rem; margin: 0; padding: 0; list-style: none; }
+.lines li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.6rem; align-items: baseline; padding: 0.45rem 0.7rem; border-radius: var(--radius); background: var(--soft); font-size: 0.92rem; }
+.line-qty { font-weight: 700; font-variant-numeric: tabular-nums; }
+.line-name { overflow-wrap: anywhere; }
+.lines-total { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0.7rem 0; color: var(--muted); font-size: 0.84rem; }
+.packing-lines summary { min-height: 2rem; }
+.packing-lines .lines { margin-top: 0.35rem; }
 .order-meta { color: var(--muted); font-size: 0.78rem; }
 .order-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.3rem; padding-top: 0.55rem; border-top: 1px solid var(--line); }
 .order-card-foot .button { margin-left: auto; }

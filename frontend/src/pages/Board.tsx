@@ -17,7 +17,7 @@ import { Link } from "react-router";
 import { errorMessage } from "../api/client";
 import { useBatch, useBatches, useOrders, usePlan, useRefreshWork, useWorkingBatch } from "../api/queries";
 import type { OrderBase, PreparingOrder, Stage } from "../api/types";
-import { amount, batchName, boxes, change, payer, tone } from "../format";
+import { amount, batchName, boxes, change, linesSummary, payer, tone } from "../format";
 import { Icon } from "../ui/Icon";
 import { useToast } from "../ui/Toast";
 import { useOrderActions } from "../workbench/actions";
@@ -108,7 +108,7 @@ export function Board() {
   const lists = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("uk");
     const matches = (order: CardOrder) =>
-      !needle || [order.external_order_id, order.pickup_point_address, addresses.get(order.order_id)].some((v) => v?.toLocaleLowerCase("uk").includes(needle));
+      !needle || [order.external_order_id, order.pickup_point_address, addresses.get(order.order_id), ...(order.items ?? []).map((line) => line.name)].some((v) => v?.toLocaleLowerCase("uk").includes(needle));
     const result = {} as Record<BoardStage, CardOrder[]>;
     const moved: [CardOrder, BoardStage][] = [];
     for (const { stage } of columns) {
@@ -185,7 +185,7 @@ export function Board() {
       <div className="board-toolbar">
         <label className="search">
           <Icon name="search" />
-          <input type="search" placeholder="Номер або адреса" aria-label="Пошук замовлень за номером або адресою" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" placeholder="Номер, адреса або товар" aria-label="Пошук замовлень за номером, адресою або товаром" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
         <div className="segmented board-tabs" role="tablist" aria-label="Колонки дошки">
           {columns.map((column) => (
@@ -390,6 +390,7 @@ function CardBody({ order, stage, address, delta, onPack, overlay }: Omit<CardPr
           </span>
         )}
       </div>
+      <p className={`order-lines${order.items?.length ? "" : " missing"}`}>{linesSummary(order.items) || "Склад не передано"}</p>
       <p className="order-address">{address ?? order.pickup_point_address ?? "Адресу не вказано"}</p>
       <p className="order-meta">
         {[order.parcel_count ? boxes(order.parcel_count) : "", payer(order.delivery_payer), order.allow_alternatives ? "альтернативи ✓" : ""]

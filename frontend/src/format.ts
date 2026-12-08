@@ -1,4 +1,4 @@
-import type { BatchSummary, Issue, Payer } from "./api/types";
+import type { BatchSummary, Issue, OrderLine, Payer } from "./api/types";
 
 const money = new Intl.NumberFormat("uk-UA", { style: "currency", currency: "UAH" });
 const plural = new Intl.PluralRules("uk-UA");
@@ -98,4 +98,13 @@ export function issues(items: Issue[] | undefined) {
       ),
     ),
   ];
+}
+
+export const units = (n: number) => count(n, ["одиниця", "одиниці", "одиниць"]);
+
+/** Short card line: the first product and how many other lines follow. */
+export function linesSummary(lines: OrderLine[] | undefined) {
+  if (!lines?.length) return "";
+  const [first, ...rest] = lines;
+  return `${first.name}${first.quantity > 1 ? ` × ${first.quantity}` : ""}${rest.length ? ` і ще ${count(rest.length, ["позиція", "позиції", "позицій"])}` : ""}`;
 }

@@ -66,6 +66,7 @@ export function IntegrationPage() {
         delivery_payer: "CUSTOMER",
         allow_alternatives: false,
         contact: { name: "Тестовий покупець", phone: "+380000000001" },
+        items: [{ name: "Кобзар — Тарас Шевченко", quantity: 1, unit_price_kop: 36000 }],
       },
       null,
       2,

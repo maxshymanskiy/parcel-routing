@@ -7,6 +7,7 @@ import type { Contact, HandoverProgress, PackingSnapshot, PreparingOrder } from 
 import { batchName, boxes, payer, size } from "../format";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { OrderLines } from "../ui/OrderLines";
 import { useToast } from "../ui/Toast";
 import { useOrderActions } from "./actions";
 import { useWorkbench, type Selection } from "./Workbench";
@@ -83,6 +84,11 @@ function Details({ selection, onClose }: { selection: Selection; onClose: () => 
         <span className="badge">{payer(order.delivery_payer)}</span>
         <span className="badge">{order.allow_alternatives ? "Альтернативи дозволено" : "Лише початковий пункт"}</span>
       </div>
+
+      <section className="stack tight">
+        <h3 className="label">Що зібрати</h3>
+        <OrderLines lines={order.items ?? []} />
+      </section>
 
       <section className="stack tight">
         <h3 className="label">Пункт отримання</h3>

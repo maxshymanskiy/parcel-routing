@@ -3,6 +3,7 @@ import { ApiError, errorMessage, request } from "../api/client";
 import type { Measurements, OrderBase, PackingSnapshot } from "../api/types";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { OrderLines } from "../ui/OrderLines";
 import { useToast } from "../ui/Toast";
 
 const fields = [
@@ -101,6 +102,10 @@ export function PackingDialog({ order, snapshot, onClose, onSaved }: Props) {
       }
     >
       <form id="packing-form" className="stack" onSubmit={save}>
+        <details className="packing-lines" open>
+          <summary>Що зібрати</summary>
+          <OrderLines lines={order?.items ?? []} />
+        </details>
         <p className="muted small">Для партії потрібна вага кожної коробки. Розміри покращують розрахунок тарифу.</p>
         {rows.map((row, index) => (
           <fieldset key={row.key} className="box-row">
