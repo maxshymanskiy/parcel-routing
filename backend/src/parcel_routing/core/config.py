@@ -2,10 +2,25 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import Field, SecretStr
+from pydantic import Field, PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from parcel_routing.shared.origin import BrowserOrigin
+
+
+class DatabaseSettings(BaseSettings):
+    """Database connection, read on its own so Alembic needs no other settings."""
+
+    model_config = SettingsConfigDict(
+        env_file=("../.env", ".env"),
+        env_file_encoding="utf-8",
+        env_prefix="APP_CONFIG__DB__",
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
+
+    url: PostgresDsn = Field(repr=False)
+    echo: bool = False
 
 
 class Settings(BaseSettings):

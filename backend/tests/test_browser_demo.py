@@ -21,7 +21,7 @@ async def test_widget_uses_only_the_configured_parent_origin_f04(
     session: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from parcel_routing.config import settings
+    from parcel_routing.core.config import settings
 
     shop = Shop(
         name="Widget test", integration_key_hash=str(uuid4()), access_enabled=True
@@ -72,7 +72,7 @@ async def test_legacy_cabinet_shell_and_assets_are_served(app: FastAPI) -> None:
 async def test_cabinet_serves_the_react_build_for_client_routes(
     app: FastAPI, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from parcel_routing.config import settings
+    from parcel_routing.core.config import settings
 
     (tmp_path / "assets").mkdir()
     (tmp_path / "index.html").write_text(
@@ -107,7 +107,7 @@ async def test_cabinet_serves_the_react_build_for_client_routes(
 async def test_cabinet_without_a_build_points_to_the_legacy_page(
     app: FastAPI, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from parcel_routing.config import settings
+    from parcel_routing.core.config import settings
 
     monkeypatch.setattr(settings, "cabinet_dist", tmp_path)
     async with httpx.AsyncClient(

@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from parcel_routing.db_settings import settings
+from parcel_routing.core.config import DatabaseSettings
 
 
 class DatabaseHelper:
@@ -32,4 +32,5 @@ class DatabaseHelper:
             yield session
 
 
-db_helper = DatabaseHelper(url=settings.url, echo=settings.echo)
+database_settings = DatabaseSettings()  # type: ignore[call-arg]
+db_helper = DatabaseHelper(url=database_settings.url, echo=database_settings.echo)

@@ -239,7 +239,7 @@ async def test_confirmation_blocks_incomplete_plans_and_requires_cover_ack_f22_f
     path = f"{BATCHES}/{batch['id']}"
     revision = batch["revision"]
 
-    from parcel_routing.config import settings
+    from parcel_routing.core.config import settings
 
     monkeypatch.setitem(settings.shop_handover_kop, shop.id, {"novaposhta": 3000})
     incomplete = await calculate(client, path, revision)
