@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, StrictBool, model_validator
 
+from parcel_routing.modules.planning.schemas import TrialOption
+
 type Revision = Annotated[int, Field(strict=True, ge=0, le=2**31 - 1)]
 type DecisionKind = Literal["approved", "required", "declined"]
 type TrialChoice = Literal["best_single_point", "best_split"]
@@ -58,3 +60,28 @@ class VersionSummary(BaseModel):
 class VersionDetail(VersionSummary):
     plan: dict[str, Any]
     cancelled_order_ids: list[UUID]
+
+
+class Suggestion(BaseModel):
+    order_id: UUID
+    external_order_id: str
+    reason: Literal["SAVING", "INITIAL_UNAVAILABLE"]
+    choice: TrialChoice
+    token: str
+    current: TrialOption
+    proposed: TrialOption
+    customer_saving_kop: int
+    store_saving_kop: int | None
+
+
+class SkippedOrder(BaseModel):
+    order_id: UUID
+    external_order_id: str
+    reason: Literal["LOCKED", "NOT_ALLOWED", "DECIDED", "DECLINED"]
+
+
+class SuggestionPage(BaseModel):
+    revision: int
+    checked_count: int
+    items: list[Suggestion]
+    skipped: list[SkippedOrder]

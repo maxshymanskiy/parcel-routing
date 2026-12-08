@@ -25,6 +25,16 @@ class PlanRepository:
         )
         return {decision.order_id: decision for decision in decisions}
 
+    async def declined_orders(self, order_ids: Sequence[UUID]) -> set[UUID]:
+        """Orders whose most recent decision is a buyer's refusal."""
+        latest = await self.session.execute(
+            select(OrderDecision.order_id, OrderDecision.kind)
+            .where(OrderDecision.order_id.in_(order_ids))
+            .distinct(OrderDecision.order_id)
+            .order_by(OrderDecision.order_id, OrderDecision.number.desc())
+        )
+        return {order_id for order_id, kind in latest if kind == "declined"}
+
     async def last_decision_number(self, order_id: UUID) -> int:
         last = await self.session.scalar(
             select(func.max(OrderDecision.number)).where(

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from parcel_routing.modules.auth.dependencies import CabinetShopDep, StaffDep
-from parcel_routing.modules.planning.schemas import PlanResult
+from parcel_routing.modules.planning.schemas import PlanResult, PlanTotals
 
 from .dependencies import BatchPlanServiceDep
 from .schemas import (
@@ -14,6 +14,8 @@ from .schemas import (
     DecisionRequest,
     MapPoint,
     ReviewedPlanRequest,
+    RevisionRequest,
+    SuggestionPage,
     VersionDetail,
     VersionSummary,
 )
@@ -29,6 +31,7 @@ class PlanCalculation(BaseModel):
     plan: PlanResult
     map_points: list[MapPoint]
     initial_tariffs_kop: dict[UUID, int | None]
+    initial_totals: PlanTotals | None
 
 
 class BatchRevision(BaseModel):
@@ -52,7 +55,18 @@ async def calculate(
         plan=result.plan,
         map_points=result.map_points,
         initial_tariffs_kop=result.initial_tariffs_kop,
+        initial_totals=result.initial_totals,
     )
+
+
+@router.post("/{batch_id}/suggestions")
+async def suggest(
+    batch_id: UUID,
+    request: RevisionRequest,
+    shop_id: CabinetShopDep,
+    service: BatchPlanServiceDep,
+) -> SuggestionPage:
+    return await service.suggest(shop_id, batch_id, request.revision)
 
 
 @router.post("/{batch_id}/orders/{order_id}/decisions")
