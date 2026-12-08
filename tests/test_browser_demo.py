@@ -39,6 +39,7 @@ async def test_widget_uses_only_the_configured_parent_origin_f04(
     assert page.status_code == 200
     assert page.headers["Content-Security-Policy"] == f"frame-ancestors {STORE_ORIGIN}"
     assert f'data-origin="{STORE_ORIGIN}"' in page.text
+    assert 'data-mode="shop"' in page.text
     assert "unregistered.example" not in page.text
     assert 'href="/assets/widget.css"' in page.text
     assert 'href="/assets/browser.css"' not in page.text

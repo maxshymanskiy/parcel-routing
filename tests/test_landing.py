@@ -81,3 +81,21 @@ async def test_public_vitepress_build_and_api_auth_f30(
                 },
             )
         ).status_code == 401
+
+
+async def test_landing_embeds_a_read_only_widget_preview(app: FastAPI) -> None:
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app), base_url="https://routing.example"
+    ) as client:
+        landing = await client.get("/")
+        preview = await client.get(
+            "/widget/preview", params={"city_katottg": "UA56060470010041018"}
+        )
+        invalid = await client.get("/widget/preview", params={"city_katottg": "Rivne"})
+
+    assert 'src="/widget/preview?city_katottg=UA56060470010041018"' in landing.text
+    assert preview.status_code == 200
+    assert preview.headers["content-security-policy"] == "frame-ancestors 'self'"
+    assert 'data-mode="preview"' in preview.text
+    assert 'data-shop=""' in preview.text
+    assert invalid.status_code == 422

@@ -1,8 +1,11 @@
-from fastapi import APIRouter, FastAPI, Request
+from typing import Annotated
+
+from fastapi import APIRouter, FastAPI, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from parcel_routing.core.config import settings
+from parcel_routing.modules.catalog import CITY_KATOTTG_PATTERN
 
 from .dependencies import WidgetConfigDep
 from .documentation import serve_documentation
@@ -38,6 +41,22 @@ async def widget(config: WidgetConfigDep) -> HTMLResponse:
         shop_id=str(config.shop_id),
         city_katottg=config.city_katottg,
         shop_origin=config.shop_origin,
+        mode="shop",
+    )
+
+
+@router.get("/widget/preview", response_class=HTMLResponse)
+async def widget_preview(
+    city_katottg: Annotated[str, Query(pattern=CITY_KATOTTG_PATTERN)],
+) -> HTMLResponse:
+    """Serve a read-only widget that only this site may embed."""
+    return render_page(
+        "widget.html",
+        frame_ancestors="'self'",
+        shop_id="",
+        city_katottg=city_katottg,
+        shop_origin="",
+        mode="preview",
     )
 
 
