@@ -5,7 +5,8 @@ the current shop. The route prefix is /api/v1/cabinet.
 
 ## Manage working batches
 
-- GET /batches lists open batches with the strategy, revision, and order count.
+- GET /batches lists open batches with the strategy, revision, order count,
+  locked route count, active box count, and handed-over box count.
 - POST /batches creates a batch from a nonempty order_ids array. The optional
   strategy defaults to MIN_COST. FASTEST is the other available strategy.
 - GET /batches/{batch_id} reads the current whole orders and their active boxes.
@@ -55,8 +56,33 @@ each order's original point. A `null` value means a complete original tariff
 is unavailable. The batch summary uses `plan.baseline` to compare total store
 costs, including shared carrier handover fees.
 
+`initial_totals` prices the same working parcels as if every order went to the
+point its buyer chose, without decisions or locked routes. The cabinet shows
+the whole delivery price (shop and buyers) and the saving against these totals.
+When `complete` is false in either totals, the saving is unknown. A frequent
+cause is a service at the buyer's point that prices by size while the boxes
+have only a weight.
+
 With `order_id`, the calculation returns `map_points` for the original point
 and points in the reviewed options, including coordinates when available.
 Selecting a marker previews the option. The manager can copy a proposal and
 record the buyer's agreement through the existing decision route. Only an
 explicit decision can change the options available to the working plan.
+
+## Suggest better points for the whole batch
+
+`POST /batches/{batch_id}/suggestions` accepts the current `revision` and runs
+the single-order trial for every order that allows alternatives, up to 50
+orders. Nothing changes in the plan. Each item carries the trial `token`, the
+`choice` to approve, the current and proposed options, and the buyer and store
+savings. `reason` is `SAVING`, or `INITIAL_UNAVAILABLE` when the buyer's point
+cannot take the parcels and the item proposes a replacement. Items needing a
+replacement come first, then the largest savings.
+
+`skipped` lists orders that were not tried: `LOCKED` for a locked route,
+`NOT_ALLOWED` without the buyer's permission, `DECIDED` when an approval is
+already recorded, and `DECLINED` when the buyer's latest answer was a refusal.
+
+After the call, the manager records the buyer's answer with the item's token
+through `POST /batches/{batch_id}/orders/{order_id}/decisions`. An approval
+increments the revision, so the cabinet requests fresh suggestions afterwards.
