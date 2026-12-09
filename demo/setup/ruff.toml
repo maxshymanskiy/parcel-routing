@@ -1,0 +1,2 @@
+# These scripts import the backend package, so they follow its lint and format rules.
+extend = "../../backend/pyproject.toml"
