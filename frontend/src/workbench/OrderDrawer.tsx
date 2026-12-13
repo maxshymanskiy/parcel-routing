@@ -142,7 +142,7 @@ function Details({ selection, onClose }: { selection: Selection; onClose: () => 
               title={ready ? undefined : "Збережіть вагу кожної коробки"}
               onClick={() => run(async () => (await actions.addToBatch([order], workingId && target ? workingId : null)) && onClose())}
             >
-              <Icon name="layers" /> {target ? `До партії: ${batchName(target, batches.data)}` : "Створити партію"}
+              <Icon name="layers" /> {target ? `До партії: ${batchName(target)}` : "Створити партію"}
             </button>
             {!ready && <p className="muted small">Щоб додати до партії, збережіть вагу кожної коробки.</p>}
           </>

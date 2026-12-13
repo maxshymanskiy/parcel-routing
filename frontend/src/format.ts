@@ -48,12 +48,10 @@ export function when(iso: string) {
   return dateTime.format(new Date(iso));
 }
 
-/** Human batch name: number in creation order and its date instead of a UUID slice. */
-export function batchName(batch: Pick<BatchSummary, "id" | "created_at">, list?: BatchSummary[]) {
-  const ordered = list ? [...list].sort((a, b) => a.created_at.localeCompare(b.created_at)) : [];
-  const index = ordered.findIndex((item) => item.id === batch.id);
+/** Human batch name: the stable shop number and its date instead of a UUID slice. */
+export function batchName(batch: Pick<BatchSummary, "number" | "created_at">) {
   const day = new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "short" }).format(new Date(batch.created_at));
-  return index >= 0 ? `Партія №${index + 1} · ${day}` : `Партія від ${day}`;
+  return `Партія №${batch.number} · ${day}`;
 }
 
 export function carrier(code: string) {

@@ -413,6 +413,10 @@ details summary { cursor: pointer; font-weight: 600; min-height: 2.25rem; displa
 .plan-card .table th { background: #faf8f5; }
 .plan-card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .plan-card-head .order-number { font-size: 16px; }
+.changed-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #e1ecf5; color: #1f5a85; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.plan-card[data-changed] { border-color: #b8d0e4; }
+.batch-field { display: inline-flex; align-items: baseline; gap: 6px; margin-left: auto; font-size: 13px; }
+.batch-field a { font-weight: 650; text-underline-offset: 0.2em; }
 .plan-card-head .chip { margin-left: auto; }
 .confirm-bar { position: sticky; bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 12px 14px 12px 20px; box-shadow: var(--shadow-lift); }
 .confirm-bar .check { flex: 1 1 260px; }

@@ -207,7 +207,7 @@ export function Board() {
                 key={stage}
                 stage={stage}
                 title={title}
-                hint={stage === "batched" && working ? batchName(working, batches.data) : hint}
+                hint={stage === "batched" && working ? batchName(working) : hint}
                 count={counts[stage]}
                 hidden={tab !== stage}
                 drag={drag}
@@ -218,7 +218,7 @@ export function Board() {
                         <select aria-label="Робоча партія" value={working?.id ?? ""} onChange={(e) => setWorking(e.target.value)}>
                           {batches.data.map((item) => (
                             <option key={item.id} value={item.id}>
-                              {batchName(item, batches.data)} · {item.order_count}
+                              {batchName(item)} · {item.order_count}
                             </option>
                           ))}
                         </select>

@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { errorMessage, request } from "../api/client";
-import { hasPendingParcels, useBatch, useBatches, usePlan, useWorkingBatch } from "../api/queries";
+import { hasPendingParcels, useBatch, usePlan, useWorkingBatch } from "../api/queries";
 import type { Batch, Calculation, Plan, PlanVersion, PlanVersionSummary, RegistrationPage, Strategy } from "../api/types";
 import { amount, batchName, boxes, carrier, change, days, issues, orders, payer, strategies, tone, when } from "../format";
 import { Assignments } from "../ui/Assignments";
@@ -18,7 +18,6 @@ type Tab = "plan" | "shipments" | "history";
 
 export function BatchPage() {
   const { id } = useParams();
-  const batches = useBatches();
   const batch = useBatch(id);
   const plan = usePlan(batch.data);
   const [workingId, setWorking] = useWorkingBatch();
@@ -65,8 +64,10 @@ export function BatchPage() {
             <Icon name="back" /> Партії
           </Link>
           <h2 className="page-title">
-            {batchName(data, batches.data)}
-            {data.id === workingId ? (
+            {batchName(data)}
+            {!data.is_open ? (
+              <span className="badge">Закрита · усі коробки передано</span>
+            ) : data.id === workingId ? (
               <span className="badge good">Робоча на дошці</span>
             ) : (
               <button type="button" className="button ghost small" onClick={() => setWorking(data.id)}>
@@ -76,6 +77,7 @@ export function BatchPage() {
           </h2>
           <p className="muted small">Створено {when(data.created_at)}</p>
         </div>
+        {data.is_open ? (
         <div className="actions">
           <div className="segmented" role="radiogroup" aria-label="Стратегія плану">
             {(Object.keys(strategies) as Strategy[]).map((code) => (
@@ -88,6 +90,11 @@ export function BatchPage() {
             <Icon name="plus" /> Додати замовлення
           </button>
         </div>
+        ) : (
+          <Link className="button secondary" to="/sent">
+            Відправлені <Icon name="arrow" size={16} />
+          </Link>
+        )}
       </div>
 
       <section className="kpis" aria-label="Підсумок партії">
@@ -104,7 +111,7 @@ export function BatchPage() {
           <p className="kpi-value">{pendingBoxes}</p>
           <p className="kpi-note">{boxes(pendingBoxes).replace(/^\d+ /, "")} оператору</p>
         </article>
-        <EconomyTiles calculation={plan.data} loading={plan.isFetching} onSuggest={() => workbench.suggest(data)} />
+        <EconomyTiles calculation={plan.data} loading={plan.isFetching} onSuggest={data.is_open ? () => workbench.suggest(data) : undefined} />
       </section>
 
       <div className="segmented tabs" role="tablist" aria-label="Розділи партії">

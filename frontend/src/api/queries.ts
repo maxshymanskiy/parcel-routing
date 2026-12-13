@@ -9,11 +9,12 @@ import type {
   OrderBase,
   Page,
   PreparingOrder,
+  SentOrder,
   Stage,
   TransferOrder,
 } from "./types";
 
-type StageItem = { accepted: OrderBase; preparing: PreparingOrder; batched: TransferOrder; sent: TransferOrder };
+type StageItem = { accepted: OrderBase; preparing: PreparingOrder; batched: TransferOrder; sent: SentOrder };
 
 export function useOrders<S extends Stage>(stage: S, enabled = true) {
   return useInfiniteQuery({
