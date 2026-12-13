@@ -43,6 +43,7 @@ async def get_batch(
     revision: int | None = None,
     lock: bool = False,
     read_lock: bool = False,
+    allow_closed: bool = False,
 ) -> Batch:
     batch = await BatchRepository(session).find(
         shop_id, batch_id, lock=lock, read_lock=read_lock
@@ -51,7 +52,7 @@ async def get_batch(
         raise BatchNotFound
     if revision is not None and batch.revision != revision:
         raise BatchRevisionConflict
-    if lock and not batch.is_open:
+    if lock and not batch.is_open and not allow_closed:
         raise BatchClosed
     return batch
 
@@ -64,7 +65,18 @@ class BatchService:
 
     async def list_batches(self, shop_id: UUID) -> BatchPage:
         rows = await self.repository.list_open(shop_id)
-        return BatchPage(items=[BatchListItem.model_validate(row) for row in rows])
+        numbers = await self.repository.numbers(shop_id)
+        return BatchPage(
+            items=[
+                BatchListItem.model_validate({**row, "number": numbers[row["id"]]})
+                for row in rows
+            ]
+        )
+
+    async def close_if_shipped(self, batch: Batch) -> None:
+        """Close the batch once the carrier took every box; it then leaves the open list."""
+        if batch.is_open and await self.repository.is_shipped(batch.id):
+            batch.is_open = False
 
     async def _snapshot(self, batch: Batch) -> BatchSnapshot:
         orders = await self.repository.list_orders(batch.id)
@@ -75,8 +87,11 @@ class BatchService:
             self.session, {row["pickup_point_id"] for row in orders}
         )
         lines = await order_lines(self.session, [row["order_id"] for row in orders])
+        numbers = await self.repository.numbers(batch.shop_id)
         return BatchSnapshot(
             id=batch.id,
+            number=numbers[batch.id],
+            is_open=batch.is_open,
             strategy=batch.strategy,
             revision=batch.revision,
             created_at=batch.created_at,
@@ -189,6 +204,7 @@ class BatchService:
             order.current_batch_id,
             revision=revision,
             lock=True,
+            allow_closed=cancelled,
         )
         if not cancelled and await self.repository.has_handover(order.id):
             raise OrderAlreadyHandedOver
@@ -196,6 +212,8 @@ class BatchService:
             raise OrderRouteLocked
         order.current_batch_id = None
         batch.revision += 1
+        await self.session.flush()
+        await self.close_if_shipped(batch)
         return batch
 
     async def remove_order(

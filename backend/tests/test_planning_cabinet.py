@@ -544,6 +544,7 @@ async def test_batch_suggestions_wait_for_buyer_consent_f12_f13_f20(
     summary = next(item for item in listed if item["id"] == batch["id"])
     assert summary | {"created_at": None} == {
         "id": batch["id"],
+        "number": 1,
         "strategy": "MIN_COST",
         "revision": revision + 1,
         "created_at": None,
