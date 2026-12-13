@@ -1,5 +1,6 @@
 :root {
   color-scheme: light;
+
   --canvas: #f7f5f1;
   --paper: #fdfcfb;
   --ink: #292524;
@@ -11,7 +12,9 @@
   --primary: #44403c;
   --primary-dark: #292524;
   --focus: #85603b;
+
   --font-ui: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-code: "Geist Mono", "Cascadia Code", Consolas, monospace;
-  --radius: .55rem;
+
+  --radius: 9px;
 }

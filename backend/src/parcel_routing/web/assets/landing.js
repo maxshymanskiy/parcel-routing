@@ -56,7 +56,7 @@ form.addEventListener("submit", async (event) => {
     data.comment = data.comment || null;
     const response = await fetch(form.action, {
       method: "POST",
-      headers: {"Content-Type": "application/json"},
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
     if (response.status === 422) {
