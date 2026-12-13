@@ -61,6 +61,28 @@ class BatchRepository:
         )
         return rows.mappings().all()
 
+    async def numbers(self, shop_id: UUID) -> dict[UUID, int]:
+        """Stable batch numbers: the position among every batch of the shop by creation."""
+        ids = await self.session.scalars(
+            select(Batch.id)
+            .where(Batch.shop_id == shop_id)
+            .order_by(Batch.created_at, Batch.id)
+        )
+        return {batch_id: number for number, batch_id in enumerate(ids, start=1)}
+
+    async def is_shipped(self, batch_id: UUID) -> bool:
+        """True when the batch has orders and the carrier took every active box."""
+        boxes = await self.session.execute(
+            select(
+                func.count(Parcel.id),
+                func.count(Parcel.id).filter(Parcel.handed_over_at.is_(None)),
+            )
+            .join(ShopOrder, Parcel.order_id == ShopOrder.id)
+            .where(ShopOrder.current_batch_id == batch_id, Parcel.active)
+        )
+        total, pending = boxes.one()
+        return total > 0 and pending == 0
+
     async def packing_by_order(
         self, order_ids: Sequence[UUID]
     ) -> dict[UUID, list[Parcel]]:

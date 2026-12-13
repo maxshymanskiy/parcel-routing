@@ -49,6 +49,7 @@ class BatchOrderItem(NewOrderItem):
 
 class BatchSummary(BaseModel):
     id: UUID
+    number: int
     strategy: BatchStrategy
     revision: int
     created_at: datetime
@@ -66,4 +67,5 @@ class BatchPage(BaseModel):
 
 
 class BatchSnapshot(BatchSummary):
+    is_open: bool
     orders: list[BatchOrderItem]

@@ -2,28 +2,30 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { errorMessage, request } from "../api/client";
-import { hasPendingParcels, useBatch, useBatches, usePlan, useWorkingBatch } from "../api/queries";
-import type { Batch, Calculation, Plan, PlanVersion, PlanVersionSummary, RegistrationPage, Strategy } from "../api/types";
-import { amount, batchName, boxes, carrier, change, days, issues, payer, strategies, tone, when } from "../format";
+import { hasPendingParcels, useBatch, usePlan, useWorkingBatch } from "../api/queries";
+import type { Batch, BatchOrder, Calculation, Contact, Plan, PlanVersion, PlanVersionSummary, RegistrationPage, Strategy, Suggestion } from "../api/types";
+import { amount, batchName, boxes, carrier, change, days, issues, orders, payer, strategies, tone, when } from "../format";
 import { Assignments } from "../ui/Assignments";
 import { Icon } from "../ui/Icon";
+import { LockBadge } from "../ui/LockBadge";
+import { RouteChanged } from "../ui/RouteChanged";
 import { useToast } from "../ui/Toast";
 import { useOrderActions } from "../workbench/actions";
 import { EconomyTiles } from "../workbench/EconomyTiles";
 import { NewBatchDialog } from "../workbench/NewBatchDialog";
 import { orderDeltas, pendingOrders } from "../workbench/plan";
+import { pointLines, routeChanged, useTrial, useTrialDecision, type TrialView } from "../workbench/trial";
 import { useWorkbench } from "../workbench/Workbench";
 
 type Tab = "plan" | "shipments" | "history";
 
 export function BatchPage() {
   const { id } = useParams();
-  const batches = useBatches();
   const batch = useBatch(id);
   const plan = usePlan(batch.data);
+  const trial = useTrial(batch.data);
   const [workingId, setWorking] = useWorkingBatch();
   const { withRevision, settle } = useOrderActions();
-  const workbench = useWorkbench();
   const notify = useToast();
   const [tab, setTab] = useState<Tab>("plan");
   const [adding, setAdding] = useState(false);
@@ -65,8 +67,10 @@ export function BatchPage() {
             <Icon name="back" /> Партії
           </Link>
           <h2 className="page-title">
-            {batchName(data, batches.data)}
-            {data.id === workingId ? (
+            {batchName(data)}
+            {!data.is_open ? (
+              <span className="badge">Закрита · усі коробки передано</span>
+            ) : data.id === workingId ? (
               <span className="badge good">Робоча на дошці</span>
             ) : (
               <button type="button" className="button ghost small" onClick={() => setWorking(data.id)}>
@@ -76,6 +80,7 @@ export function BatchPage() {
           </h2>
           <p className="muted small">Створено {when(data.created_at)}</p>
         </div>
+        {data.is_open ? (
         <div className="actions">
           <div className="segmented" role="radiogroup" aria-label="Стратегія плану">
             {(Object.keys(strategies) as Strategy[]).map((code) => (
@@ -88,6 +93,11 @@ export function BatchPage() {
             <Icon name="plus" /> Додати замовлення
           </button>
         </div>
+        ) : (
+          <Link className="button secondary" to="/sent">
+            Відправлені <Icon name="arrow" size={16} />
+          </Link>
+        )}
       </div>
 
       <section className="kpis" aria-label="Підсумок партії">
@@ -104,7 +114,7 @@ export function BatchPage() {
           <p className="kpi-value">{pendingBoxes}</p>
           <p className="kpi-note">{boxes(pendingBoxes).replace(/^\d+ /, "")} оператору</p>
         </article>
-        <EconomyTiles calculation={plan.data} loading={plan.isFetching} onSuggest={() => workbench.suggest(data)} />
+        <EconomyTiles calculation={plan.data} loading={plan.isFetching} trial={data.is_open ? trial : undefined} />
       </section>
 
       <div className="segmented tabs" role="tablist" aria-label="Розділи партії">
@@ -121,7 +131,7 @@ export function BatchPage() {
         ))}
       </div>
 
-      {tab === "plan" && <PlanTab batch={data} calculation={plan.data} loading={plan.isFetching} error={plan.error} deltas={deltas} />}
+      {tab === "plan" && <PlanTab batch={data} calculation={plan.data} loading={plan.isFetching} error={plan.error} deltas={deltas} trial={trial} />}
       {tab === "shipments" && <ShipmentsTab batch={data} />}
       {tab === "history" && <HistoryTab batch={data} />}
 
@@ -130,12 +140,22 @@ export function BatchPage() {
   );
 }
 
-function PlanTab({ batch, calculation, loading, error, deltas }: { batch: Batch; calculation?: Calculation; loading: boolean; error: unknown; deltas: Map<string, number | null> }) {
+interface PlanTabProps {
+  batch: Batch;
+  calculation?: Calculation;
+  loading: boolean;
+  error: unknown;
+  deltas: Map<string, number | null>;
+  trial: TrialView;
+}
+
+function PlanTab({ batch, calculation, loading, error, deltas, trial }: PlanTabProps) {
   const workbench = useWorkbench();
   const { returnToPreparation, settle } = useOrderActions();
   const notify = useToast();
   const [acknowledged, setAcknowledged] = useState(false);
   const [busy, setBusy] = useState(false);
+  const { decide, busy: deciding } = useTrialDecision(batch.id, trial.page);
   const plan = calculation?.plan;
   const planned = new Map(plan?.orders.map((order) => [order.order_id, order]));
   const done = batch.orders.filter((order) => order.parcels.every((parcel) => parcel.handed_over_at));
@@ -171,23 +191,36 @@ function PlanTab({ batch, calculation, loading, error, deltas }: { batch: Batch;
         </div>
       )}
 
+      {trial.on && <TrialBar trial={trial} />}
+
       <ul className="plan-list">
         {pendingOrders(batch).map((order) => {
+          const proposal = trial.byOrder.get(order.order_id);
+          if (proposal)
+            return (
+              <TrialCard
+                key={order.order_id}
+                batch={batch}
+                order={order}
+                item={proposal}
+                busy={!!deciding || trial.stale}
+                working={deciding === order.order_id}
+                onDecide={(kind) => void decide(proposal, kind)}
+              />
+            );
           const item = planned.get(order.order_id);
+          const changed = routeChanged(item?.assignments, order.pickup_point_id);
           const locked = calculation?.locked_order_ids.includes(order.order_id) ?? false;
           const handed = order.parcels.filter((parcel) => parcel.handed_over_at).length;
           const delta = deltas.get(order.order_id);
           return (
-            <li key={order.order_id} className="card plan-card" data-locked={locked || undefined}>
+            <li key={order.order_id} className="card plan-card" data-locked={locked || undefined} data-changed={changed || undefined}>
               <div className="plan-card-head">
                 <button type="button" className="link-button order-number" onClick={() => workbench.details({ order, stage: "batched", batchId: batch.id })}>
                   {order.external_order_id}
                 </button>
-                {locked && (
-                  <span className="lock-badge" title="Пункт і тариф збережено; розрахунок їх не змінює">
-                    <Icon name="lock" size={13} /> Маршрут зафіксовано
-                  </span>
-                )}
+                {locked && <LockBadge />}
+                {changed && <RouteChanged initial={order.pickup_point_address} />}
                 {plan && (
                   <span className={`chip ${tone(delta)}`} title="Різниця тарифу до початкового пункту">
                     {change(delta)}
@@ -197,6 +230,7 @@ function PlanTab({ batch, calculation, loading, error, deltas }: { batch: Batch;
               <p className="muted small">
                 {payer(order.delivery_payer)} · передано {handed} з {order.parcels.length}
                 {item?.assignments.length ? ` · покупець ${amount(item.customer_kop)} · ${days(item.days)}` : ""}
+                {changed ? ` · покупець обирав: ${order.pickup_point_address ?? "адресу не вказано"}` : ""}
               </p>
               {item && <Assignments rows={item.assignments} />}
               {issues(item?.issues).map((text) => (
@@ -248,8 +282,12 @@ function PlanTab({ batch, calculation, loading, error, deltas }: { batch: Batch;
 
       {done.length > 0 && <p className="muted small">Повністю передано: {done.map((order) => order.external_order_id).join(", ")}.</p>}
 
-      {calculation && plan && plan.totals.complete && plan.orders.length > 0 && (
+      {calculation && plan && plan.totals.complete && plan.orders.length > 0 && !trial.byOrder.size && (
         <div className="card confirm-bar">
+          <p className="small">
+            <strong>План партії: {amount(plan.totals.store_total_kop + plan.totals.customer_total_kop)}</strong>
+            <span className="muted"> · {orders(plan.orders.length)} · збережіть, щоб зафіксувати версію в історії</span>
+          </p>
           {plan.coverage_warnings.length > 0 && (
             <label className="check">
               <input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} />
@@ -275,6 +313,125 @@ function PlanTab({ batch, calculation, loading, error, deltas }: { batch: Batch;
         </div>
       )}
     </div>
+  );
+}
+
+const skipText = {
+  LOCKED: "маршрут зафіксовано",
+  NOT_ALLOWED: "покупець не дозволив інші пункти",
+  DECIDED: "відповідь покупця вже записано",
+  DECLINED: "покупець відмовився",
+} as const;
+
+function TrialBar({ trial }: { trial: TrialView }) {
+  const skipped = trial.page?.skipped ?? [];
+  return (
+    <div className="trial-bar" role="status">
+      <div className="stack tight">
+        {trial.error ? (
+          <strong>{errorMessage(trial.error, "Не вдалося розрахувати пробний варіант.")}</strong>
+        ) : !trial.page ? (
+          <strong>Шукаємо кращі пункти для кожного замовлення…</strong>
+        ) : trial.byOrder.size ? (
+          <>
+            <strong>
+              Пробний варіант змінює {orders(trial.byOrder.size)}
+              {trial.saving > 0 ? ` і заощаджує ще ${amount(trial.saving)}` : ""}. Він ще не збережений.
+            </strong>
+            <span className="small">
+              Підсвічені картки показують запропонований пункт. Зателефонуйте покупцю й запишіть відповідь: після згоди пункт зміниться, після відмови
+              залишиться обраний покупцем. Інші замовлення без змін.
+            </span>
+          </>
+        ) : (
+          <strong>Кращих варіантів зараз немає. Перевірено {orders(trial.page.checked_count)}.</strong>
+        )}
+        {skipped.length > 0 && (
+          <span className="small muted">
+            Без змін: {skipped.map((item) => `${item.external_order_id} (${skipText[item.reason]})`).join(", ")}.
+          </span>
+        )}
+      </div>
+      <button type="button" className="button secondary small" onClick={trial.stop}>
+        <Icon name="close" size={16} /> Сховати
+      </button>
+    </div>
+  );
+}
+
+interface TrialCardProps {
+  batch: Batch;
+  order: BatchOrder;
+  item: Suggestion;
+  busy: boolean;
+  working: boolean;
+  onDecide: (kind: "approved" | "declined") => void;
+}
+
+/** An order shown with its proposed point: highlighted until the buyer's answer is recorded. */
+function TrialCard({ batch, order, item, busy, working, onDecide }: TrialCardProps) {
+  const workbench = useWorkbench();
+  const notify = useToast();
+  const [contact, setContact] = useState<Contact | null>(null);
+  const handed = order.parcels.filter((parcel) => parcel.handed_over_at).length;
+  const saving = item.customer_saving_kop + (item.store_saving_kop ?? 0);
+
+  async function showContact() {
+    try {
+      setContact(await request<Contact>(`/orders/${order.order_id}/contact`));
+    } catch (failure) {
+      notify(errorMessage(failure, "Не вдалося завантажити контакт."), "error");
+    }
+  }
+
+  return (
+    <li className="card plan-card" data-trial>
+      <div className="plan-card-head">
+        <button type="button" className="link-button order-number" onClick={() => workbench.details({ order, stage: "batched", batchId: batch.id })}>
+          {order.external_order_id}
+        </button>
+        <span className="trial-badge">Пробний варіант · не підтверджено</span>
+        {item.reason === "INITIAL_UNAVAILABLE" ? (
+          <span className="badge bad">Пункт покупця не приймає посилку</span>
+        ) : (
+          item.proposed.recommendation === "MANAGER_DECISION" && <span className="badge warn">Магазин доплачує — рішення за вами</span>
+        )}
+        {item.reason === "SAVING" && (
+          <span className={`chip ${tone(saving)}`} title="Економія проти поточного пункту">
+            {change(saving)}
+          </span>
+        )}
+      </div>
+      <p className="muted small">
+        {payer(order.delivery_payer)} · передано {handed} з {order.parcels.length} · покупець {amount(item.proposed.customer_kop)} · {days(item.proposed.days)}
+        {item.choice === "best_split" ? " · два пункти" : ""}
+      </p>
+      <p className="trial-was small">
+        Зараз: <s>{pointLines(item.current.assignments).join(" / ") || order.pickup_point_address || "пункт покупця"}</s>
+        {item.reason === "SAVING" && <span className="muted"> · покупець {amount(item.current.customer_kop)} · {days(item.current.days)}</span>}
+      </p>
+      <Assignments rows={item.proposed.assignments} />
+      <div className="actions">
+        <button type="button" className="button small" disabled={busy} onClick={() => onDecide("approved")}>
+          <Icon name="check" size={16} /> {working ? "Записуємо…" : "Покупець погодився"}
+        </button>
+        <button type="button" className="button secondary small" disabled={busy} onClick={() => onDecide("declined")}>
+          Відмовився
+        </button>
+        {contact ? (
+          <a className="button ghost small" href={`tel:${contact.phone}`}>
+            <Icon name="phone" size={16} /> {contact.name} · {contact.phone}
+          </a>
+        ) : (
+          <button type="button" className="button ghost small" onClick={() => void showContact()}>
+            <Icon name="phone" size={16} /> Контакт
+          </button>
+        )}
+        <button type="button" className="button ghost small" onClick={() => workbench.compare(batch, order.order_id)}>
+          <Icon name="pin" size={16} /> Пункти на карті
+        </button>
+      </div>
+    </li>
   );
 }
 

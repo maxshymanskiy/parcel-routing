@@ -5,7 +5,7 @@ export function Assignments({ rows }: { rows: Assignment[] }) {
   if (!rows.length) return <p className="muted small">Призначень поки немає.</p>;
   return (
     <div className="table-scroll">
-      <table className="table">
+      <table className="table assignments">
         <thead>
           <tr>
             <th scope="col">Коробка</th>

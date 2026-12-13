@@ -61,7 +61,7 @@ export function Batches() {
             <li key={batch.id} className="card batch-card" data-working={batch.id === workingId || undefined}>
               <div className="batch-card-top">
                 <Link className="batch-card-title" to={`/batches/${batch.id}`}>
-                  {batchName(batch, list)}
+                  {batchName(batch)}
                 </Link>
                 {batch.id === workingId ? (
                   <span className="badge good">Робоча</span>

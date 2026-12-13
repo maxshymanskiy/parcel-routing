@@ -103,6 +103,29 @@ class TransferOrderPage(BaseModel):
     next_offset: int | None
 
 
+class SentParcelItem(ParcelItem):
+    """A box the carrier took and the point it was sent to."""
+
+    handed_over_at: datetime
+    point_id: UUID
+    point_address: str | None
+    carrier_code: str | None
+    price_kop: int | None
+    days: int | None
+
+
+class SentOrderItem(TransferOrderItem):
+    batch_number: int
+    batch_created_at: datetime
+    route_changed: bool
+    parcels: list[SentParcelItem]
+
+
+class SentOrderPage(BaseModel):
+    items: list[SentOrderItem]
+    next_offset: int | None
+
+
 class HandoverUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -115,6 +138,7 @@ class HandoverProgress(BaseModel):
     parcel_count: int
     is_complete: bool
     batch_revision: int
+    batch_closed: bool
 
 
 type NonEmptyString = Annotated[

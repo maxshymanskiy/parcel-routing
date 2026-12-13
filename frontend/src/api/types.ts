@@ -30,6 +30,23 @@ export interface TransferOrder extends OrderBase {
   parcel_count: number;
 }
 
+export interface SentParcel extends Parcel {
+  handed_over_at: string;
+  point_id: string;
+  point_address: string | null;
+  carrier_code: string | null;
+  price_kop: number | null;
+  days: number | null;
+}
+
+export interface SentOrder extends TransferOrder {
+  batch_number: number;
+  batch_created_at: string;
+  /** At least one box went to a point other than the buyer's own. */
+  route_changed: boolean;
+  parcels: SentParcel[];
+}
+
 export interface Page<T> {
   items: T[];
   next_offset: number | null;
@@ -64,6 +81,8 @@ export interface BatchOrder extends OrderBase {
 
 export interface BatchSummary {
   id: string;
+  /** Stable number of the batch in the shop, by creation. */
+  number: number;
   strategy: Strategy;
   revision: number;
   created_at: string;
@@ -77,6 +96,8 @@ export interface BatchListItem extends BatchSummary {
 }
 
 export interface Batch extends BatchSummary {
+  /** False once the carrier took every box; the batch then lives in «Відправлені». */
+  is_open: boolean;
   orders: BatchOrder[];
 }
 
@@ -244,4 +265,5 @@ export interface HandoverProgress {
   parcel_count: number;
   is_complete: boolean;
   batch_revision: number;
+  batch_closed: boolean;
 }

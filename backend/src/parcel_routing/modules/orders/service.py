@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from hmac import compare_digest
+from typing import Any
 from uuid import UUID, uuid4
 
 from cryptography.fernet import InvalidToken
@@ -7,9 +8,14 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from parcel_routing.modules.auth.service import AuthService
-from parcel_routing.modules.catalog.service import is_active_point, point_addresses
+from parcel_routing.modules.catalog.service import (
+    is_active_point,
+    point_addresses,
+    point_details,
+)
 
 from .batches.exceptions import BatchRevisionConflict
+from .batches.repository import BatchRepository
 from .batches.service import BatchService, get_batch
 from .exceptions import (
     DeliverySelectionUnavailable,
@@ -43,6 +49,9 @@ from .schemas import (
     PackingUpdate,
     PreparingOrderItem,
     PreparingOrderPage,
+    SentOrderItem,
+    SentOrderPage,
+    SentParcelItem,
     TransferOrderItem,
     TransferOrderPage,
     WorkQueue,
@@ -66,7 +75,7 @@ class OrderService:
 
     async def list_work_orders(
         self, shop_id: UUID, *, limit: int, offset: int, state: WorkQueue
-    ) -> NewOrderPage | PreparingOrderPage | TransferOrderPage:
+    ) -> NewOrderPage | PreparingOrderPage | TransferOrderPage | SentOrderPage:
         rows = await self.repository.queue_rows(
             shop_id, limit=limit, offset=offset, state=state
         )
@@ -89,7 +98,11 @@ class OrderService:
                 items=[PreparingOrderItem.model_validate(row) for row in data],
                 next_offset=next_offset,
             )
-        if state in ("batched", "sent"):
+        if state == "sent":
+            return SentOrderPage(
+                items=await self._sent_items(shop_id, data), next_offset=next_offset
+            )
+        if state == "batched":
             return TransferOrderPage(
                 items=[TransferOrderItem.model_validate(row) for row in data],
                 next_offset=next_offset,
@@ -98,6 +111,69 @@ class OrderService:
             items=[NewOrderItem.model_validate(row) for row in data],
             next_offset=next_offset,
         )
+
+    async def _sent_items(
+        self, shop_id: UUID, rows: list[dict[str, Any]]
+    ) -> list[SentOrderItem]:
+        """Each box with the point it went to: the locked route, else the buyer's agreement, else the buyer's own point."""
+        order_ids = [row["order_id"] for row in rows]
+        if not order_ids:
+            return []
+        routes: dict[UUID, dict[str, Any]] = {}
+        for decision in await self.repository.agreed_options(order_ids):
+            for item in (decision.option or {}).get("assignments", []):
+                routes[UUID(item["parcel_id"])] = item
+        for lock in await self.repository.active_route_locks(order_ids):
+            for item in lock.assignments:
+                routes[UUID(item["parcel_id"])] = item
+        parcels: dict[UUID, list[Any]] = {order_id: [] for order_id in order_ids}
+        for parcel in await self.repository.sent_parcels(order_ids):
+            parcels[parcel.order_id].append(parcel)
+        initial = await point_details(
+            self.session, {row["pickup_point_id"] for row in rows}
+        )
+        numbers = await BatchRepository(self.session).numbers(shop_id)
+        dates = await self.repository.batch_dates(
+            list({row["batch_id"] for row in rows})
+        )
+        items = []
+        for row in rows:
+            own = initial.get(row["pickup_point_id"])
+            boxes = []
+            for parcel in parcels[row["order_id"]]:
+                route = routes.get(parcel.id)
+                boxes.append(
+                    SentParcelItem(
+                        id=parcel.id,
+                        number=parcel.number,
+                        weight_g=parcel.weight_g,
+                        length_mm=parcel.length_mm,
+                        width_mm=parcel.width_mm,
+                        height_mm=parcel.height_mm,
+                        handed_over_at=parcel.handed_over_at,
+                        point_id=route["point_id"] if route else row["pickup_point_id"],
+                        point_address=route.get("point_address")
+                        if route
+                        else row["pickup_point_address"],
+                        carrier_code=route["carrier_code"]
+                        if route
+                        else own and own.carrier_code,
+                        price_kop=route["price_kop"] if route else None,
+                        days=route.get("days") if route else None,
+                    )
+                )
+            items.append(
+                SentOrderItem(
+                    **row,
+                    batch_number=numbers[row["batch_id"]],
+                    batch_created_at=dates[row["batch_id"]],
+                    route_changed=any(
+                        box.point_id != row["pickup_point_id"] for box in boxes
+                    ),
+                    parcels=boxes,
+                )
+            )
+        return items
 
     async def read_contact(
         self, shop_id: UUID, order_id: UUID, protection: OrderDataProtection | None
@@ -226,6 +302,10 @@ class OrderService:
                 parcel.handed_over_by_account_id = account_id
             batch.revision += 1
 
+        if changed:
+            await self.session.flush()
+            await BatchService(self.session).close_if_shipped(batch)
+
         handed_over_count = sum(
             parcel.handed_over_at is not None for parcel in parcels.values()
         )
@@ -235,6 +315,7 @@ class OrderService:
             parcel_count=len(parcels),
             is_complete=handed_over_count == len(parcels),
             batch_revision=batch.revision,
+            batch_closed=not batch.is_open,
         )
         await self.session.commit()
         return result

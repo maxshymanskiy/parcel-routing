@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { errorMessage, request } from "../api/client";
 import type { BatchOrder, HandoverProgress } from "../api/types";
 import { boxes, size } from "../format";
@@ -22,18 +23,22 @@ function HandoverForm({ order, onClose }: { order: BatchOrder; onClose: () => vo
   const pending = order.parcels.filter((parcel) => !parcel.handed_over_at);
   const [picked, setPicked] = useState<string[]>(pending.map((parcel) => parcel.id));
   const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
 
   async function confirm() {
     setBusy(true);
     try {
       const progress = await request<HandoverProgress>(`/orders/${order.order_id}/handover`, "POST", { parcel_ids: picked });
       notify(
-        progress.is_complete
-          ? `${order.external_order_id}: усі коробки передано. Замовлення у «Відправлених».`
-          : `${order.external_order_id}: передано ${progress.handed_over_count} з ${boxes(progress.parcel_count)}.`,
+        progress.batch_closed
+          ? "Усі коробки партії передано. Партію закрито, замовлення — у «Відправлених»."
+          : progress.is_complete
+            ? `${order.external_order_id}: усі коробки передано. Замовлення у «Відправлених».`
+            : `${order.external_order_id}: передано ${progress.handed_over_count} з ${boxes(progress.parcel_count)}.`,
         "success",
       );
       onClose();
+      if (progress.batch_closed) navigate("/sent");
     } catch (error) {
       notify(errorMessage(error, "Не вдалося зберегти передачу."), "error");
     } finally {

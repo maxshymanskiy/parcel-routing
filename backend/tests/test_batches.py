@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 from fastapi_users.password import PasswordHelper
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_cabinet import PASSWORD, seed_pickup_point, seed_staff, sign_in
 
@@ -13,6 +13,7 @@ from parcel_routing.models import Batch, Carrier, Parcel, PickupPoint, Shop, Sho
 from parcel_routing.modules.orders.batches.exceptions import OrderAlreadyInBatch
 from parcel_routing.modules.orders.batches.schemas import CreateBatch
 from parcel_routing.modules.orders.batches.service import BatchService
+from parcel_routing.modules.orders.plans.models import RouteLock
 
 pytestmark = pytest.mark.anyio
 BATCHES = "/api/v1/cabinet/batches"
@@ -213,6 +214,7 @@ async def test_handover_progress_and_partner_cancellation_f34_f40(
         "parcel_count": 3,
         "is_complete": False,
         "batch_revision": revision + 1,
+        "batch_closed": False,
     }
     saved = (await client.get(batch_path)).json()["orders"][0]["parcels"]
     assert saved[0]["handed_over_at"] == saved[1]["handed_over_at"]
@@ -240,10 +242,16 @@ async def test_handover_progress_and_partner_cancellation_f34_f40(
 
     closed = await client.post(handover, json={"parcel_ids": [first, third]})
     assert closed.json()["is_complete"] is True
+    assert closed.json()["batch_closed"] is True
     assert closed.json()["batch_revision"] == revision + 2
     assert (await client.get(ORDERS, params={"state": "batched"})).json()["items"] == []
+    assert (await client.get(BATCHES)).json()["items"] == []
+    assert (await client.get(batch_path)).json()["is_open"] is False
     sent = (await client.get(ORDERS, params={"state": "sent"})).json()["items"]
     assert sent[0]["handed_over_count"] == sent[0]["parcel_count"] == 3
+    assert sent[0]["batch_number"] == batch["number"] == 1
+    assert sent[0]["route_changed"] is False
+    assert [box["point_id"] for box in sent[0]["parcels"]] == [str(point.id)] * 3
 
     for _ in range(2):
         cancelled = await client.post(
@@ -320,3 +328,117 @@ async def test_same_order_cannot_enter_two_batches_concurrently_f10(
         await session.execute(delete(PickupPoint).where(PickupPoint.id == point_id))
         await session.execute(delete(Carrier).where(Carrier.id == carrier_id))
         await session.commit()
+
+
+async def test_sent_orders_keep_batch_and_agreed_route_f34(
+    transactional_client: httpx.AsyncClient,
+    session: AsyncSession,
+    staff_password_hash: str,
+) -> None:
+    client = transactional_client
+    account, shop, _ = await seed_staff(session, uuid4().hex, staff_password_hash)
+    point = await seed_pickup_point(session)
+    other = await seed_pickup_point(session)
+    shipped = await prepared_order(session, shop, point, [1200])
+    waiting = await prepared_order(session, shop, point, [800])
+    assert (await sign_in(client, account)).status_code == 204
+    older = (await client.post(BATCHES, json={"order_ids": [str(waiting.id)]})).json()
+    # Both requests share the test transaction, so now() would give equal dates.
+    await session.execute(
+        update(Batch)
+        .where(Batch.id == UUID(older["id"]))
+        .values(created_at=func.now() - timedelta(hours=1))
+    )
+    batch = (await client.post(BATCHES, json={"order_ids": [str(shipped.id)]})).json()
+    assert (older["number"], batch["number"]) == (1, 2)
+    box = batch["orders"][0]["parcels"][0]
+    session.add(
+        RouteLock(
+            shop_id=shop.id,
+            order_id=shipped.id,
+            batch_id=UUID(batch["id"]),
+            author_id=account.id,
+            packing_revision=0,
+            assignments=[
+                {
+                    "parcel_id": box["id"],
+                    "number": 1,
+                    "point_id": str(other.id),
+                    "point_address": "Agreed point",
+                    "carrier_code": "meest",
+                    "service_code": "standard",
+                    "category": "S",
+                    "price_kop": 4500,
+                    "days": 2,
+                }
+            ],
+        )
+    )
+    await session.flush()
+
+    handed = await client.post(
+        f"{ORDERS}/{shipped.id}/handover", json={"parcel_ids": [box["id"]]}
+    )
+    assert handed.json()["batch_closed"] is True
+    sent = (await client.get(ORDERS, params={"state": "sent"})).json()["items"]
+    assert len(sent) == 1
+    assert sent[0]["batch_id"] == batch["id"]
+    assert sent[0]["batch_number"] == 2
+    assert sent[0]["route_changed"] is True
+    assert sent[0]["parcels"][0] | {"handed_over_at": None} == {
+        "id": box["id"],
+        "number": 1,
+        "weight_g": 1200,
+        "length_mm": None,
+        "width_mm": None,
+        "height_mm": None,
+        "handed_over_at": None,
+        "point_id": str(other.id),
+        "point_address": "Agreed point",
+        "carrier_code": "meest",
+        "price_kop": 4500,
+        "days": 2,
+    }
+    listed = (await client.get(BATCHES)).json()["items"]
+    assert [(item["id"], item["number"]) for item in listed] == [(older["id"], 1)]
+
+
+async def test_removing_the_last_waiting_order_closes_a_shipped_batch_f34(
+    transactional_client: httpx.AsyncClient,
+    session: AsyncSession,
+    staff_password_hash: str,
+) -> None:
+    client = transactional_client
+    account, shop, _ = await seed_staff(session, uuid4().hex, staff_password_hash)
+    point = await seed_pickup_point(session)
+    shipped = await prepared_order(session, shop, point, [1200])
+    waiting = await prepared_order(session, shop, point, [800])
+    assert (await sign_in(client, account)).status_code == 204
+    batch = (
+        await client.post(
+            BATCHES, json={"order_ids": [str(shipped.id), str(waiting.id)]}
+        )
+    ).json()
+    path = f"{BATCHES}/{batch['id']}"
+    box = next(
+        order["parcels"][0]["id"]
+        for order in batch["orders"]
+        if order["order_id"] == str(shipped.id)
+    )
+    handed = await client.post(
+        f"{ORDERS}/{shipped.id}/handover", json={"parcel_ids": [box]}
+    )
+    assert handed.json()["batch_closed"] is False
+
+    removed = await client.delete(
+        f"{path}/orders/{waiting.id}",
+        params={"revision": handed.json()["batch_revision"]},
+    )
+    assert removed.status_code == 200
+    assert removed.json()["is_open"] is False
+    assert (await client.get(BATCHES)).json()["items"] == []
+    late = await client.post(
+        f"{path}/orders",
+        json={"revision": removed.json()["revision"], "order_ids": [str(waiting.id)]},
+    )
+    assert late.json()["detail"] == "BATCH_CLOSED"
