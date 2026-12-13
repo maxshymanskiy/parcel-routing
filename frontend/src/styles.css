@@ -181,6 +181,7 @@ input[type="checkbox"] { width: 1.15rem; height: 1.15rem; margin: 0; accent-colo
 .table td { padding: 11px 12px; border-top: 1px solid var(--line); vertical-align: top; }
 .table-scroll { border-radius: var(--radius); }
 /* Box tables: the point gets the free width, the short columns keep a fixed one. */
+.assignments { min-width: 640px; }
 .assignments th:nth-child(1) { width: 84px; }
 .assignments th:nth-child(3) { width: 210px; }
 .assignments td:nth-child(3), .assignments td:nth-child(4) { white-space: nowrap; }
@@ -397,7 +398,8 @@ details summary { cursor: pointer; font-weight: 600; min-height: 2.25rem; displa
 .actions.end { justify-content: end; }
 .lock-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #e7e3f4; color: #4b3c8c; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .order-card[data-locked], .plan-card[data-locked] { border-color: #b9addf; box-shadow: inset 4px 0 0 #6b5bb5, var(--shadow); }
-.order-card[data-locked] .order-card-top .lock-badge { margin-right: auto; }
+.order-card-top { flex-wrap: wrap; }
+.order-card-top .chip { margin-left: auto; }
 .good-text { color: var(--good); font-weight: 600; }
 .notice.good { background: var(--good-bg); color: var(--good); }
 .suggestion-list { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
@@ -414,7 +416,18 @@ details summary { cursor: pointer; font-weight: 600; min-height: 2.25rem; displa
 .plan-card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .plan-card-head .order-number { font-size: 16px; }
 .changed-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #e1ecf5; color: #1f5a85; font-size: 12px; font-weight: 700; white-space: nowrap; }
-.plan-card[data-changed] { border-color: #b8d0e4; }
+.plan-card[data-changed]:not([data-locked]) { border-color: #b8d0e4; }
+/* Trial view: an unsaved proposal, dashed and tinted until the buyer answers. */
+.trial-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px dashed #b7791f; border-radius: 999px; background: #fdf3df; color: #7a4f0e; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.plan-card[data-trial], .order-card[data-trial] { border: 1.5px dashed #c98a2b; background: #fffaf0; }
+.plan-card[data-trial] .table-scroll { background: var(--paper); }
+.trial-was { color: var(--muted); }
+.trial-was s { text-decoration-thickness: 1px; }
+.trial-bar { position: sticky; top: 72px; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 12px 14px 12px 18px; border: 1.5px dashed #c98a2b; border-radius: var(--radius-lg); background: #fdf3df; color: #5f3d0b; box-shadow: var(--shadow); }
+.trial-bar .stack { flex: 1 1 420px; }
+.saving-tile[data-trial] { border: 1.5px dashed #c98a2b; }
+.trial-note { margin-top: 6px; color: #7a4f0e; font-size: 13px; font-weight: 600; }
+.order-card[data-changed]:not([data-locked]) { border-color: #b8d0e4; }
 .batch-field { display: inline-flex; align-items: baseline; gap: 6px; margin-left: auto; font-size: 13px; }
 .batch-field a { font-weight: 650; text-underline-offset: 0.2em; }
 .plan-card-head .chip { margin-left: auto; }
@@ -511,6 +524,7 @@ details summary { cursor: pointer; font-weight: 600; min-height: 2.25rem; displa
   .page-head { align-items: stretch; }
   .page-head .actions { width: 100%; }
   .confirm-bar { bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  .trial-bar { position: static; }
 }
 @keyframes up { from { translate: 0 2rem; opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) {

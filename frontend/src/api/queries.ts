@@ -68,7 +68,7 @@ export function useIntegration() {
 
 export function refreshWork(client: QueryClient) {
   return Promise.all(
-    ["orders", "batches", "batch", "plan", "registrations", "versions"].map((key) => client.invalidateQueries({ queryKey: [key] })),
+    ["orders", "batches", "batch", "plan", "registrations", "versions", "suggestions"].map((key) => client.invalidateQueries({ queryKey: [key] })),
   );
 }
 

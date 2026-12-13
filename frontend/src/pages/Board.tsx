@@ -16,14 +16,17 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { errorMessage } from "../api/client";
 import { useBatch, useBatches, useOrders, usePlan, useRefreshWork, useWorkingBatch } from "../api/queries";
-import type { BatchOrder, OrderBase, PreparingOrder, Stage } from "../api/types";
+import type { BatchOrder, OrderBase, PreparingOrder, Stage, Suggestion } from "../api/types";
 import { batchName, boxes, change, linesSummary, payer, tone } from "../format";
 import { Icon } from "../ui/Icon";
+import { LockBadge } from "../ui/LockBadge";
+import { RouteChanged } from "../ui/RouteChanged";
 import { useToast } from "../ui/Toast";
 import { useOrderActions } from "../workbench/actions";
 import { EconomyTiles } from "../workbench/EconomyTiles";
 import { NewBatchDialog } from "../workbench/NewBatchDialog";
 import { orderDeltas, pendingOrders } from "../workbench/plan";
+import { pointLines, routeChanged, useTrial } from "../workbench/trial";
 import { useWorkbench } from "../workbench/Workbench";
 
 type BoardStage = Exclude<Stage, "sent">;
@@ -32,6 +35,10 @@ interface CardOrder extends OrderBase {
   ready_for_batch?: boolean;
   handed_over_count?: number;
   locked?: boolean;
+  /** Buyer's point replaced in the plan after an agreement. */
+  changed?: boolean;
+  /** Unsaved proposal shown while the batch is in the trial view. */
+  trial?: Suggestion;
 }
 interface Drag {
   order: CardOrder;
@@ -70,6 +77,7 @@ export function Board() {
   const working = batches.data?.find((item) => item.id === workingId);
   const batch = useBatch(working?.id);
   const plan = usePlan(batch.data);
+  const trial = useTrial(batch.data);
   const workbench = useWorkbench();
   const actions = useOrderActions();
   const refresh = useRefreshWork();
@@ -98,8 +106,11 @@ export function Board() {
         parcel_count: order.parcels.length,
         handed_over_count: order.parcels.filter((parcel) => parcel.handed_over_at).length,
         locked: plan.data?.locked_order_ids.includes(order.order_id) ?? false,
+        changed: routeChanged(plan.data?.plan.orders.find((item) => item.order_id === order.order_id)?.assignments, order.pickup_point_id),
+        trial: trial.byOrder.get(order.order_id),
       })),
-    [batch.data, plan.data],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [batch.data, plan.data, trial.page],
   );
 
   const source: Record<BoardStage, CardOrder[]> = {
@@ -173,7 +184,7 @@ export function Board() {
           value={String(batched.length)}
           note={`до передачі: ${boxes(pendingBoxes)}${batched.some((order) => order.locked) ? ` · зафіксовано ${batched.filter((order) => order.locked).length}` : ""}`}
         />
-        <EconomyTiles calculation={plan.data} loading={plan.isFetching} onSuggest={batch.data ? () => workbench.suggest(batch.data!) : undefined} />
+        <EconomyTiles calculation={plan.data} loading={plan.isFetching} trial={batch.data ? trial : undefined} />
       </section>
 
       <div className="board-toolbar">
@@ -233,7 +244,12 @@ export function Board() {
                   stage === "batched" &&
                   working && (
                     <Link className="column-link" to={`/batches/${working.id}`}>
-                      {plan.isError ? errorMessage(plan.error, "План не розраховано") : "План, передача й накладні"} <Icon name="arrow" />
+                      {plan.isError
+                        ? errorMessage(plan.error, "План не розраховано")
+                        : trial.byOrder.size
+                          ? `Записати відповіді покупців · ${trial.byOrder.size}`
+                          : "План, передача й накладні"}{" "}
+                      <Icon name="arrow" />
                     </Link>
                   )
                 }
@@ -260,7 +276,7 @@ export function Board() {
                       order={order}
                       stage={stage}
                       pending={moves.has(order.order_id)}
-                      address={addresses.get(order.order_id)}
+                      address={order.trial ? pointLines(order.trial.proposed.assignments).join(" / ") : addresses.get(order.order_id)}
                       delta={stage === "batched" && plan.data ? deltas.get(order.order_id) ?? null : undefined}
                       onOpen={() => workbench.details({ order, stage, batchId: stage === "batched" ? working?.id : undefined })}
                       onPack={() => void workbench.pack(order, stage)}
@@ -378,15 +394,26 @@ function CardBody({ order, stage, address, delta, onAction, overlay }: Omit<Card
         : null;
   const action = { accepted: { icon: "box", text: "Пакувати" }, preparing: { icon: "box", text: "Виміри" }, batched: { icon: "truck", text: "Передати" } }[stage];
   return (
-    <div className="order-card" data-overlay={overlay || undefined} data-locked={order.locked || undefined}>
+    <div
+      className="order-card"
+      data-overlay={overlay || undefined}
+      data-locked={order.locked || undefined}
+      data-changed={(order.changed && !order.trial) || undefined}
+      data-trial={order.trial ? true : undefined}
+    >
       <div className="order-card-top">
         <strong className="order-number">{order.external_order_id}</strong>
-        {order.locked && (
-          <span className="lock-badge" title="Маршрут зафіксовано: пункт і тариф більше не змінюються під час розрахунку">
-            <Icon name="lock" size={13} /> Зафіксовано
-          </span>
+        {order.locked && <LockBadge />}
+        {order.trial ? (
+          <span className="trial-badge">Пробний</span>
+        ) : (
+          order.changed && <RouteChanged initial={order.pickup_point_address} />
         )}
-        {delta !== undefined && (
+        {order.trial?.reason === "SAVING" ? (
+          <span className={`chip ${tone(order.trial.customer_saving_kop + (order.trial.store_saving_kop ?? 0))}`} title="Економія проти поточного пункту">
+            {change(order.trial.customer_saving_kop + (order.trial.store_saving_kop ?? 0))}
+          </span>
+        ) : delta !== undefined && (
           <span className={`chip ${tone(delta)}`} title="Різниця тарифу до початкового пункту">
             {change(delta)}
           </span>
