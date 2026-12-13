@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router";
 import { errorMessage, request } from "../api/client";
 import { hasPendingParcels, useBatch, useBatches, usePlan, useWorkingBatch } from "../api/queries";
 import type { Batch, Calculation, Plan, PlanVersion, PlanVersionSummary, RegistrationPage, Strategy } from "../api/types";
-import { amount, batchName, boxes, carrier, change, days, issues, payer, strategies, tone, when } from "../format";
+import { amount, batchName, boxes, carrier, change, days, issues, orders, payer, strategies, tone, when } from "../format";
 import { Assignments } from "../ui/Assignments";
 import { Icon } from "../ui/Icon";
 import { useToast } from "../ui/Toast";
@@ -250,6 +250,10 @@ function PlanTab({ batch, calculation, loading, error, deltas }: { batch: Batch;
 
       {calculation && plan && plan.totals.complete && plan.orders.length > 0 && (
         <div className="card confirm-bar">
+          <p className="small">
+            <strong>План партії: {amount(plan.totals.store_total_kop + plan.totals.customer_total_kop)}</strong>
+            <span className="muted"> · {orders(plan.orders.length)} · збережіть, щоб зафіксувати версію в історії</span>
+          </p>
           {plan.coverage_warnings.length > 0 && (
             <label className="check">
               <input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} />
