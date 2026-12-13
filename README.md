@@ -35,15 +35,18 @@ part of the product.
    ![Batch page](docs/screenshots/cabinet-batch.jpg)
 
 4. **Best option.** **Найкращий варіант** checks every order whose buyer
-   allowed alternatives and lists cheaper or replacement points. The plan
-   changes only after the manager records the buyer's consent. Locked routes,
-   agreed orders, and refusals are skipped.
+   allowed alternatives and shows cheaper or replacement points in place, in
+   the batch and on the board, as dashed cards marked unconfirmed. The plan
+   changes only after the manager records the buyer's consent on the card;
+   an order moved to another point keeps a «Пункт змінено» mark. Locked
+   routes, agreed orders, and refusals are skipped.
 
    ![Suggestions for a batch](docs/screenshots/cabinet-suggestions.jpg)
 
 5. **Shipping.** The manager confirms the plan, locks routes, issues test
    waybills through the carrier simulator, and marks boxes handed over to the
-   carrier. Fully handed-over orders move to **Відправлені**.
+   carrier. Fully handed-over orders move to **Відправлені**, with their boxes,
+   points and batch; a batch closes once every box is handed over.
 
    ![Open batches](docs/screenshots/cabinet-batches.jpg)
 
