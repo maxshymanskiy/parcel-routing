@@ -1,3 +1,10 @@
+"""Database reads and writes of orders, boxes and packing lists.
+
+:class:`OrderRepository` holds the queries behind :class:`~.service.OrderService`.
+Methods named ``lock_*`` take row locks, so they belong in a transaction. The
+work queues are keyed by order state, batch membership and box handover.
+"""
+
 from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
@@ -11,12 +18,20 @@ from .schemas import OrderLine, WorkQueue
 
 
 class OrderRepository:
+    """Queries for orders and their boxes."""
+
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
     async def queue_rows(
         self, shop_id: UUID, *, limit: int, offset: int, state: WorkQueue
     ) -> Sequence[RowMapping]:
+        """One page of orders in a work queue, with ``limit + 1`` rows read.
+
+        ``accepted`` and ``preparing`` are orders outside any batch. ``batched``
+        and ``sent`` are orders in a batch, split by whether every active box
+        is handed over; the newest shipments come first.
+        """
         query = (
             select(
                 ShopOrder.id.label("order_id"),
@@ -130,7 +145,8 @@ class OrderRepository:
     async def lock_work_order(
         self, shop_id: UUID, order_id: UUID, *, read: bool = False
     ) -> ShopOrder | None:
-        order = await self.session.scalar(
+        """Lock an order of the shop that is not a draft (shared with ``read``)."""
+        return await self.session.scalar(
             select(ShopOrder)
             .where(
                 ShopOrder.id == order_id,
@@ -139,7 +155,6 @@ class OrderRepository:
             )
             .with_for_update(read=read)
         )
-        return order
 
     async def current_parcels(self, order_id: UUID) -> list[Parcel]:
         parcels = await self.session.scalars(
@@ -152,6 +167,7 @@ class OrderRepository:
     async def lock_by_reference(
         self, shop_id: UUID, external_order_id: str
     ) -> ShopOrder | None:
+        """Lock the shop's order by the number the shop gave it."""
         return await self.session.scalar(
             select(ShopOrder)
             .where(
@@ -164,6 +180,10 @@ class OrderRepository:
     async def lock_live_draft(
         self, shop_id: UUID, delivery_id: str
     ) -> ShopOrder | None:
+        """Lock the draft with this selection id if it has not expired.
+
+        A ``delivery_id`` that is not a UUID matches nothing.
+        """
         try:
             identifier = UUID(delivery_id)
         except ValueError:
@@ -208,6 +228,7 @@ class OrderRepository:
     async def replace_parcels(
         self, current: Sequence[Parcel], replacement: Sequence[Parcel]
     ) -> None:
+        """Retire the ``current`` boxes and insert ``replacement`` in their place."""
         for row in current:
             row.active = False
         # Release any current numbers before inserting rows that use them.

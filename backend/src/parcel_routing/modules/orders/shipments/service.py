@@ -1,3 +1,15 @@
+"""Registering the shipments of locked orders with carriers, safely repeatable.
+
+A registration row is created once per route group of an order and keeps its ID as the
+simulator's operation ID. :meth:`ShipmentService.register` works in three phases: reserve rows
+and commit, then for each claim talk to the simulator, then save each result in its own commit.
+No database transaction stays open during an HTTP call.
+
+A tracking number, once issued, is never replaced. A retry of a ``pending`` or ``unknown`` row
+first asks the simulator whether it already has a result (reconciliation) and sends a new
+registration only when it is sure there is none.
+"""
+
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -7,12 +19,10 @@ from uuid import UUID, uuid4
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from parcel_routing.modules.auth.service import AuthService
 from parcel_routing.modules.catalog.service import point_details
 from parcel_routing.modules.orders.batches.exceptions import BatchRevisionConflict
-from parcel_routing.modules.orders.batches.service import (
-    get_batch,
-    lock_shop_for_batch_change,
-)
+from parcel_routing.modules.orders.batches.service import get_batch
 from parcel_routing.modules.planning.schemas import Assignment
 from parcel_routing.modules.planning.tariffs import demo_tariffs
 
@@ -37,11 +47,18 @@ from .schemas import (
     RegistrationPage,
 )
 
+#: How long one attempt owns a registration; after that another request may take over.
 ATTEMPT_LEASE = timedelta(minutes=2)
 
 
 @dataclass(frozen=True)
 class _Claim:
+    """The right of one request to work on one registration during one attempt.
+
+    ``reconcile_first`` is set for rows that may already exist at the carrier, and ``may_issue``
+    says that the batch revision is current and all parcels are still pending.
+    """
+
     registration_id: UUID
     attempt_id: UUID
     payload: SandboxShipment
@@ -72,6 +89,11 @@ async def _prepare_registration(
     customer_pays: bool,
     assignments: list[Assignment],
 ) -> ShipmentRegistration:
+    """A new ``pending`` row for one route group, or a ``rejected`` one that is never sent.
+
+    The row is rejected up front when the pickup point is gone, inactive or does not take the
+    chosen service, or when the parcels do not make a valid simulator request.
+    """
     first = assignments[0]
     registration = ShipmentRegistration(
         id=uuid4(),
@@ -129,6 +151,13 @@ async def _prepare_registration(
 def _claim(
     row: ShipmentRegistration, now: datetime, *, is_new: bool, may_issue: bool
 ) -> _Claim | None:
+    """Take the row for a new attempt, or return None when there is nothing to do.
+
+    Issued rows, rows without payload and rows under an unexpired lease are left alone. A
+    rejected row is retried only when ``may_issue`` is true. Taking the row sets a fresh
+    ``attempt_id`` and lease and puts the status back to ``pending``; the attempt ID is how
+    :meth:`ShipmentService._save_result` later knows that the row still belongs to this attempt.
+    """
     if row.payload is None or row.status == "issued":
         return None
     if row.status == "rejected" and not may_issue:
@@ -157,8 +186,10 @@ class ShipmentService:
         self.session = session
         self.shop_id = shop_id
         self.sandbox = sandbox
+        self.auth = AuthService(session)
 
     async def read_page(self, batch_id: UUID) -> RegistrationPage:
+        """The batch's locked orders, shipments still to register and registrations so far."""
         batch = await get_batch(self.session, self.shop_id, batch_id, read_lock=True)
         locked = await repository.locked_orders(self.session, self.shop_id, batch_id)
         total_orders = await repository.count_batch_orders(
@@ -211,7 +242,14 @@ class ShipmentService:
     async def _reserve(
         self, batch_id: UUID, request: RegisterShipments
     ) -> list[_Claim]:
-        await lock_shop_for_batch_change(self.session, self.shop_id)
+        """Phase one: lock rows, create missing registrations, claim the ones to work on.
+
+        New rows are created only when ``request.revision`` is the batch's current revision;
+        for a stale revision existing rows may still be retried to finish earlier work, but
+        they get no right to issue (``may_issue``), and a missing row is a revision conflict.
+        If any selected order has no route group at all, nothing is saved.
+        """
+        await self.auth.lock_shop_for_changes(self.shop_id)
         batch = await get_batch(self.session, self.shop_id, batch_id, lock=True)
         current = batch.revision == request.revision
         selected = set(request.order_ids)
@@ -275,9 +313,14 @@ class ShipmentService:
         return claims
 
     async def _may_send(self, claim: _Claim) -> bool:
+        """Last check before a registration request: the row is still ours and still eligible.
+
+        The order may have been changed while earlier claims were being sent. On success the
+        lease is extended, because the HTTP call is about to start.
+        """
         if not claim.may_issue:
             return False
-        await lock_shop_for_batch_change(self.session, self.shop_id)
+        await self.auth.lock_shop_for_changes(self.shop_id)
         row = await repository.get_registration_for_update(
             self.session, claim.registration_id
         )
@@ -291,6 +334,16 @@ class ShipmentService:
         return eligible
 
     async def _send(self, claim: _Claim) -> WaybillResult:
+        """Phase two: reconcile if needed, then register, and return the outcome.
+
+        A row that may already exist at the carrier (``reconcile_first``) is looked up first. A
+        known result is final: a number is kept, and a rejection becomes "unknown" because a
+        lookup cannot prove that the operation is refused. Only when the simulator reports the
+        operation as missing do we go on to register, and only if :meth:`_may_send` agrees. If it
+        does not, a row that may exist stays "unknown" and a new one is rejected. A conflict on
+        the operation ID means the simulator saw this ID with different content, so it is
+        "unknown", never a fresh rejection. Without a configured simulator nothing is sent.
+        """
         if self.sandbox is None:
             if claim.reconcile_first:
                 return UnknownWaybill("SANDBOX_NOT_CONFIGURED")
@@ -318,6 +371,11 @@ class ShipmentService:
         return result
 
     async def _save_result(self, claim: _Claim, result: WaybillResult) -> None:
+        """Phase three: write the outcome, only if the row is still held by this attempt.
+
+        If another request took the row over after the lease expired, the result is dropped
+        and the row stays as that request left it.
+        """
         row = await repository.get_registration_for_update(
             self.session, claim.registration_id
         )
@@ -340,6 +398,12 @@ class ShipmentService:
     async def register(
         self, batch_id: UUID, request: RegisterShipments
     ) -> RegistrationPage:
+        """Register the selected orders and return the page as it is afterwards.
+
+        Claims are processed one after another, each saved in its own commit, so a failure
+        later in the list does not lose the tracking numbers already issued. A reservation
+        error rolls back and is raised unchanged.
+        """
         try:
             claims = await self._reserve(batch_id, request)
         except Exception:

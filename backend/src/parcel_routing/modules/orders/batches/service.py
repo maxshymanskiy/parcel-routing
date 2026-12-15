@@ -1,3 +1,12 @@
+"""Batches of shop orders that are planned and shipped together.
+
+A batch is created from orders that already have measured parcels. Orders can be added,
+removed or re-planned under a different strategy while the batch is open. Every change
+bumps the batch ``revision``, so a plan or a screen based on an older state is refused
+with ``BatchRevisionConflict``. Batch numbers are not stored: they are the order of
+creation within the shop.
+"""
+
 from collections.abc import Sequence
 from uuid import UUID
 
@@ -31,10 +40,6 @@ from .schemas import (
 )
 
 
-async def lock_shop_for_batch_change(session: AsyncSession, shop_id: UUID) -> None:
-    await AuthService(session).lock_shop_for_changes(shop_id)
-
-
 async def get_batch(
     session: AsyncSession,
     shop_id: UUID,
@@ -45,6 +50,11 @@ async def get_batch(
     read_lock: bool = False,
     allow_closed: bool = False,
 ) -> Batch:
+    """The shop's batch, or an error.
+
+    With ``revision`` the batch must still be at that revision. A batch taken with
+    ``lock`` must be open unless ``allow_closed`` is set.
+    """
     batch = await BatchRepository(session).find(
         shop_id, batch_id, lock=lock, read_lock=read_lock
     )
@@ -58,6 +68,12 @@ async def get_batch(
 
 
 class BatchService:
+    """Creating batches and moving orders in and out of them.
+
+    Every method that returns a snapshot commits the transaction first. Each change of
+    the batch content raises its ``revision``, which makes stale plans visible.
+    """
+
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.repository = BatchRepository(session)
@@ -133,6 +149,7 @@ class BatchService:
     async def _attach_orders(
         self, batch: Batch, orders: list[ShopOrder]
     ) -> BatchSnapshot:
+        """Add measured, preparing orders that are free (or already in ``batch``)."""
         to_attach = [order for order in orders if order.current_batch_id != batch.id]
         if any(order.current_batch_id is not None for order in to_attach):
             raise OrderAlreadyInBatch
@@ -153,6 +170,7 @@ class BatchService:
         return await self._save_snapshot(batch)
 
     async def _save_snapshot(self, batch: Batch) -> BatchSnapshot:
+        """Flush pending changes, read the batch back and commit."""
         await self.session.flush()
         result = await self._snapshot(batch)
         await self.session.commit()

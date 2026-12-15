@@ -1,3 +1,16 @@
+"""What happens to a shop's purchases, from delivery draft to handover.
+
+:class:`OrderService` is the core of the order flow. It turns a buyer's pickup
+point selection into a draft, accepts or cancels the shop's purchase on the
+partner API, and runs the manager's work queues: packing, batching and handing
+the boxes over to the carrier. Orders belong to one shop, and every operation
+that changes one first locks the shop or the order row.
+
+Operations that open their own transaction (``session.begin()``) are the
+partner-facing ones. The cabinet operations run in the session's implicit
+transaction and commit at the end, after the result is built.
+"""
+
 from datetime import UTC, datetime, timedelta
 from hmac import compare_digest
 from typing import Any
@@ -15,7 +28,6 @@ from parcel_routing.modules.catalog.service import (
 )
 
 from .batches.exceptions import BatchRevisionConflict
-from .batches.repository import BatchRepository
 from .batches.service import BatchService, get_batch
 from .exceptions import (
     DeliverySelectionUnavailable,
@@ -57,10 +69,20 @@ from .schemas import (
     WorkQueue,
 )
 
+#: How long a buyer has to finish the order after choosing a pickup point.
 DRAFT_LIFETIME = timedelta(minutes=30)
 
 
+#: The page and item schema of each work queue whose rows need no extra data.
+_QUEUE_PAGES = {
+    "accepted": (NewOrderPage, NewOrderItem),
+    "preparing": (PreparingOrderPage, PreparingOrderItem),
+    "batched": (TransferOrderPage, TransferOrderItem),
+}
+
+
 def _receipt(order: ShopOrder) -> OrderReceipt:
+    """What the partner is told about an order: only its id and whether it stands."""
     status = (
         OrderStatus.CANCELLED if order.state == "cancelled" else OrderStatus.ACCEPTED
     )
@@ -68,14 +90,22 @@ def _receipt(order: ShopOrder) -> OrderReceipt:
 
 
 class OrderService:
+    """Operations on purchases, for the partner API and the cabinet."""
+
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
         self.repository = OrderRepository(session)
+        self.batches = BatchService(session)
         self.auth = AuthService(session)
 
     async def list_work_orders(
         self, shop_id: UUID, *, limit: int, offset: int, state: WorkQueue
     ) -> NewOrderPage | PreparingOrderPage | TransferOrderPage | SentOrderPage:
+        """One page of the shop's orders in the work queue ``state``.
+
+        The page type follows the queue. ``next_offset`` is ``None`` on the
+        last page, which is found by reading one row more than ``limit``.
+        """
         rows = await self.repository.queue_rows(
             shop_id, limit=limit, offset=offset, state=state
         )
@@ -93,23 +123,13 @@ class OrderService:
             for row in items
         ]
         next_offset = offset + limit if len(rows) > limit else None
-        if state == "preparing":
-            return PreparingOrderPage(
-                items=[PreparingOrderItem.model_validate(row) for row in data],
-                next_offset=next_offset,
-            )
         if state == "sent":
             return SentOrderPage(
                 items=await self._sent_items(shop_id, data), next_offset=next_offset
             )
-        if state == "batched":
-            return TransferOrderPage(
-                items=[TransferOrderItem.model_validate(row) for row in data],
-                next_offset=next_offset,
-            )
-        return NewOrderPage(
-            items=[NewOrderItem.model_validate(row) for row in data],
-            next_offset=next_offset,
+        page, item = _QUEUE_PAGES[state]
+        return page(
+            items=[item.model_validate(row) for row in data], next_offset=next_offset
         )
 
     async def _sent_items(
@@ -132,7 +152,7 @@ class OrderService:
         initial = await point_details(
             self.session, {row["pickup_point_id"] for row in rows}
         )
-        numbers = await BatchRepository(self.session).numbers(shop_id)
+        numbers = await self.batches.repository.numbers(shop_id)
         dates = await self.repository.batch_dates(
             list({row["batch_id"] for row in rows})
         )
@@ -140,8 +160,16 @@ class OrderService:
         for row in rows:
             own = initial.get(row["pickup_point_id"])
             boxes = []
+            # Without a route the box goes to the buyer's own point, unpriced.
+            own_route = {
+                "point_id": row["pickup_point_id"],
+                "point_address": row["pickup_point_address"],
+                "carrier_code": own and own.carrier_code,
+                "price_kop": None,
+                "days": None,
+            }
             for parcel in parcels[row["order_id"]]:
-                route = routes.get(parcel.id)
+                place = routes.get(parcel.id) or own_route
                 boxes.append(
                     SentParcelItem(
                         id=parcel.id,
@@ -151,15 +179,11 @@ class OrderService:
                         width_mm=parcel.width_mm,
                         height_mm=parcel.height_mm,
                         handed_over_at=parcel.handed_over_at,
-                        point_id=route["point_id"] if route else row["pickup_point_id"],
-                        point_address=route.get("point_address")
-                        if route
-                        else row["pickup_point_address"],
-                        carrier_code=route["carrier_code"]
-                        if route
-                        else own and own.carrier_code,
-                        price_kop=route["price_kop"] if route else None,
-                        days=route.get("days") if route else None,
+                        point_id=place["point_id"],
+                        point_address=place.get("point_address"),
+                        carrier_code=place["carrier_code"],
+                        price_kop=place["price_kop"],
+                        days=place.get("days"),
                     )
                 )
             items.append(
@@ -178,6 +202,11 @@ class OrderService:
     async def read_contact(
         self, shop_id: UUID, order_id: UUID, protection: OrderDataProtection | None
     ) -> OrderContact:
+        """The buyer's contact of an order in the shop, decrypted.
+
+        Without ``protection`` or with unreadable data the contact is
+        unavailable, which is not the same as the order having no contact.
+        """
         ciphertext = await self.repository.contact(shop_id, order_id)
         if ciphertext is None:
             raise OrderContactNotFound
@@ -191,6 +220,7 @@ class OrderService:
     async def create_delivery_draft(
         self, selection: DeliveryDraftCreate
     ) -> DeliveryDraftReceipt:
+        """Reserve a pickup point choice for a limited time, before the order exists."""
         async with self.session.begin():
             if not await self.auth.is_enabled(selection.shop_id, lock=True):
                 raise DraftSelectionUnavailable
@@ -218,6 +248,11 @@ class OrderService:
         batch_id: UUID | None = None,
         batch_revision: int | None = None,
     ) -> PackingSnapshot:
+        """Move an accepted order to packing, or reopen one that is already there.
+
+        An order in a batch can be reopened only with the batch's current
+        ``batch_id`` and ``batch_revision``; it is then taken out of the batch.
+        """
         await self.auth.lock_shop_for_changes(shop_id)
         order = await self.repository.lock_work_order(shop_id, order_id)
         if order is None:
@@ -227,9 +262,7 @@ class OrderService:
         if order.current_batch_id is not None:
             if batch_revision is None or order.current_batch_id != batch_id:
                 raise BatchRevisionConflict
-            await BatchService(self.session).detach_order(
-                order, revision=batch_revision
-            )
+            await self.batches.detach_order(order, revision=batch_revision)
 
         order.state = "preparing"
         result = packing_snapshot(
@@ -239,6 +272,7 @@ class OrderService:
         return result
 
     async def get_packing(self, shop_id: UUID, order_id: UUID) -> PackingSnapshot:
+        """The boxes of an order in packing, under a shared lock."""
         order = await self.repository.lock_work_order(shop_id, order_id, read=True)
         if order is None:
             raise WorkOrderNotFound
@@ -249,6 +283,11 @@ class OrderService:
     async def save_packing(
         self, shop_id: UUID, order_id: UUID, update: PackingUpdate
     ) -> PackingSnapshot:
+        """Replace the boxes of an order in packing with the submitted set.
+
+        ``update`` must carry the packing revision the client read. The revision
+        grows only when some box is added or retired.
+        """
         order = await self.repository.lock_work_order(shop_id, order_id)
         if order is None:
             raise WorkOrderNotFound
@@ -273,6 +312,11 @@ class OrderService:
         account_id: UUID,
         update: HandoverUpdate,
     ) -> HandoverProgress:
+        """Mark boxes of a batched order as handed over to the carrier.
+
+        Boxes already handed over keep their first time and actor. Any new
+        handover bumps the batch revision and may close the batch.
+        """
         await self.auth.lock_shop_for_changes(shop_id)
         order = await self.repository.lock_work_order(shop_id, order_id)
         if order is None:
@@ -301,10 +345,8 @@ class OrderService:
                 parcel.handed_over_at = confirmed_at
                 parcel.handed_over_by_account_id = account_id
             batch.revision += 1
-
-        if changed:
             await self.session.flush()
-            await BatchService(self.session).close_if_shipped(batch)
+            await self.batches.close_if_shipped(batch)
 
         handed_over_count = sum(
             parcel.handed_over_at is not None for parcel in parcels.values()
@@ -323,6 +365,7 @@ class OrderService:
     async def _absorb_selection(
         self, cancelled_order: ShopOrder, draft: ShopOrder
     ) -> None:
+        """Give a cancelled order the delivery selection of a live draft, and drop the draft."""
         delivery_id = draft.delivery_id
         point_id = draft.initial_pickup_point_id
         expires_at = draft.draft_expires_at
@@ -337,6 +380,13 @@ class OrderService:
         submission: OrderSubmission,
         protection: OrderDataProtection | None,
     ) -> tuple[OrderReceipt, bool]:
+        """Accept the shop's purchase; the flag tells whether it was accepted now.
+
+        A repeated submission with the same content gets the original receipt.
+        The same external number with other content is a conflict. An order
+        the shop cancelled first stays cancelled, and takes over the selection
+        if it had none, so that a late submission cannot revive it.
+        """
         async with self.session.begin():
             shop_id = await self.auth.locked_shop_by_key(key_hash)
             order = await self.repository.lock_by_reference(
@@ -379,6 +429,7 @@ class OrderService:
             return _receipt(draft), True
 
     async def cancel_order(self, key_hash: str, external_order_id: str) -> OrderReceipt:
+        """Cancel the shop's purchase; an unknown external number is recorded as cancelled."""
         async with self.session.begin():
             shop_id = await self.auth.locked_shop_by_key(key_hash)
             order = await self.repository.lock_by_reference(shop_id, external_order_id)
@@ -392,6 +443,6 @@ class OrderService:
                 await self.session.flush()
             else:
                 if order.current_batch_id is not None:
-                    await BatchService(self.session).detach_order(order, cancelled=True)
+                    await self.batches.detach_order(order, cancelled=True)
                 order.state = "cancelled"
             return _receipt(order)
