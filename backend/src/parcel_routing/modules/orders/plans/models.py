@@ -31,8 +31,7 @@ class OrderDecision(Base):
     __table_args__ = (
         UniqueConstraint("order_id", "number", name="uq_order_decision_number"),
         CheckConstraint(
-            "kind IN ('approved', 'required', 'declined')",
-            name="ck_order_decision_kind",
+            "kind IN ('approved', 'required', 'declined')", name="ck_order_decision_kind"
         ),
     )
 
@@ -44,9 +43,7 @@ class OrderDecision(Base):
     kind: Mapped[str] = mapped_column(String(12))
     packing_revision: Mapped[int]
     option: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class RouteLock(Base):
@@ -62,9 +59,7 @@ class RouteLock(Base):
     decision_id: Mapped[UUID | None] = mapped_column(ForeignKey("order_decision.id"))
     packing_revision: Mapped[int]
     assignments: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -81,9 +76,7 @@ class PlanVersion(Base):
 
     __tablename__ = "plan_version"
     __table_args__ = (
-        UniqueConstraint(
-            "batch_id", "revision", "digest", name="uq_plan_version_snapshot"
-        ),
+        UniqueConstraint("batch_id", "revision", "digest", name="uq_plan_version_snapshot"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -92,6 +85,4 @@ class PlanVersion(Base):
     revision: Mapped[int]
     digest: Mapped[str] = mapped_column(String(64))
     snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

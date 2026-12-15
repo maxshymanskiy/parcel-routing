@@ -30,9 +30,7 @@ async def serve_cabinet(path: str, request: Request) -> Response:
         )
     if path.startswith("assets/"):
         try:
-            response = await StaticFiles(directory=directory).get_response(
-                path, request.scope
-            )
+            response = await StaticFiles(directory=directory).get_response(path, request.scope)
         except HTTPException:
             return Response(status_code=404)
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"

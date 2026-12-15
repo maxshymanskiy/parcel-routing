@@ -15,11 +15,7 @@ from fastapi_users.authentication.strategy.db import DatabaseStrategy
 from fastapi_users_db_sqlalchemy.access_token import SQLAlchemyAccessTokenDatabase
 
 from parcel_routing.core.config import settings
-from parcel_routing.core.security import (
-    hash_shop_key,
-    partner_bearer,
-    session_cookie,
-)
+from parcel_routing.core.security import hash_shop_key, partner_bearer, session_cookie
 from parcel_routing.dependencies import SessionDep
 
 from .exceptions import ServiceAccessUnavailable, UnknownShopKey
@@ -61,9 +57,7 @@ cabinet_backend = AuthenticationBackend(
     ),
     get_strategy=get_database_strategy,
 )
-fastapi_users = FastAPIUsers[StaffAccount, UUID](
-    get_staff_user_manager, [cabinet_backend]
-)
+fastapi_users = FastAPIUsers[StaffAccount, UUID](get_staff_user_manager, [cabinet_backend])
 StaffDep = Annotated[StaffAccount, Depends(fastapi_users.current_user(active=True))]
 
 
@@ -76,9 +70,7 @@ CabinetShopDep = Annotated[UUID, Depends(get_cabinet_shop)]
 
 
 def get_shop_key_hash(
-    credentials: Annotated[
-        HTTPAuthorizationCredentials | None, Depends(partner_bearer)
-    ],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(partner_bearer)],
 ) -> str:
     """The hash of the bearer shop key; a missing key is a 401."""
     if credentials is None:

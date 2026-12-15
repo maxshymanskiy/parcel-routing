@@ -70,9 +70,7 @@ def _split_options(
     """
     # A nearer point remains viable while it can take every box sent to the alternative.
     nearer_by_parcel = {
-        parcel.id: sum(
-            1 << index for index, quotes in enumerate(nearer) if quotes[parcel.id]
-        )
+        parcel.id: sum(1 << index for index, quotes in enumerate(nearer) if quotes[parcel.id])
         for parcel in order.parcels
     }
     routes = {SplitState((1 << len(nearer)) - 1, 0, 0): (0, ())}
@@ -166,9 +164,7 @@ def preview_order(
     """
 
     def comparison_quotes(option: OrderOption) -> dict[str, Quote | None]:
-        result: dict[str, Quote | None] = {
-            str(parcel.id): None for parcel in order.parcels
-        }
+        result: dict[str, Quote | None] = {str(parcel.id): None for parcel in order.parcels}
         for assignment in option.assignments:
             result[str(assignment.parcel_id)] = Quote(
                 assignment.carrier_code, assignment.price_kop, assignment.days
@@ -189,9 +185,7 @@ def preview_order(
             **option.model_dump(),
             store_batch_kop=comparison.proposed.store_batch_kop,
             store_delta_kop=comparison.store_delta_kop,
-            recommendation=_recommendation(
-                current, option, comparison.store_delta_kop, strategy
-            ),
+            recommendation=_recommendation(current, option, comparison.store_delta_kop, strategy),
         )
 
     if not order.parcels:
@@ -217,13 +211,9 @@ def preview_order(
     issues = []
     known_point_ids = {order.initial_point_id}
     if origin is None or origin.distance_m is None:
-        issues.append(
-            PlanningIssue(code="MISSING_COORDINATES", point_id=order.initial_point_id)
-        )
+        issues.append(PlanningIssue(code="MISSING_COORDINATES", point_id=order.initial_point_id))
         if not revalidate:
-            return TrialResult(
-                order_id=order.id, current=current_result, issues=tuple(issues)
-            )
+            return TrialResult(order_id=order.id, current=current_result, issues=tuple(issues))
         known_point_ids.update(order.allowed_point_ids or ())
         known_point_ids.update((order.required_point_by_parcel or {}).values())
     nearest: set[str] = set()
@@ -236,9 +226,7 @@ def preview_order(
     )
     for point_id in sorted(known_point_ids):
         if point_id in quotes:
-            single_options.extend(
-                options_for_points(list(quotes[point_id].values()), order.payer)
-            )
+            single_options.extend(options_for_points(list(quotes[point_id].values()), order.payer))
     split_options = []
     for point in sorted(
         points.values(),
@@ -264,9 +252,7 @@ def preview_order(
                 issues.extend(quote_issues[point.id])
         if origin is not None and len(order.parcels) > 1 and any(point_quotes.values()):
             visited = previous_points.setdefault(point.carrier_code, [])
-            split_options.extend(
-                _split_options(order, quotes[origin.id], point_quotes, visited)
-            )
+            split_options.extend(_split_options(order, quotes[origin.id], point_quotes, visited))
             visited.append(point_quotes)
 
     def ranked(options: Sequence[OrderOption]) -> list[TrialOption]:
@@ -308,9 +294,7 @@ def preview_order(
     for option in ranked_single:
         point_id = option.assignments[0].point_id
         if point_id not in by_point:
-            by_point[point_id] = SinglePointTrialOption(
-                **option.model_dump(), point_id=point_id
-            )
+            by_point[point_id] = SinglePointTrialOption(**option.model_dump(), point_id=point_id)
 
     return TrialResult(
         order_id=order.id,

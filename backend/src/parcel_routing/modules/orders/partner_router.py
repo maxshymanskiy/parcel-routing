@@ -10,9 +10,7 @@ from .schemas import OrderCancellation, OrderReceipt, OrderSubmission
 router = APIRouter(prefix="/api/v1/orders", tags=["partner orders"])
 
 
-@router.post(
-    "", status_code=status.HTTP_201_CREATED, responses={200: {"model": OrderReceipt}}
-)
+@router.post("", status_code=status.HTTP_201_CREATED, responses={200: {"model": OrderReceipt}})
 async def accept_purchase(
     submission: OrderSubmission,
     response: Response,

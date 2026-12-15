@@ -75,10 +75,7 @@ async def test_public_vitepress_build_and_api_auth_f30(
         assert (await client.get("/api/v1/cabinet/orders")).status_code == 401
         assert (
             await client.post(
-                "/api/v1/orders/cancellations",
-                json={
-                    "external_order_id": "SYNTHETIC-1",
-                },
+                "/api/v1/orders/cancellations", json={"external_order_id": "SYNTHETIC-1"}
             )
         ).status_code == 401
 

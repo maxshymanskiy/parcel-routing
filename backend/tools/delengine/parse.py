@@ -12,11 +12,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from uuid import UUID
 
-from parcel_routing.modules.catalog import (
-    ADAPTER_CODE_PATTERN,
-    CITY_KATOTTG_PATTERN,
-    PointType,
-)
+from parcel_routing.modules.catalog import ADAPTER_CODE_PATTERN, CITY_KATOTTG_PATTERN, PointType
 from parcel_routing.modules.catalog.imports import ImportedPoint
 
 from .snapshot import CarrierSnapshot, Snapshot, SnapshotError
@@ -106,9 +102,7 @@ def _decimal(value: object, location: str) -> Decimal:
     return number
 
 
-def _coordinates(
-    latitude: object, longitude: object, location: str
-) -> tuple[float, float] | None:
+def _coordinates(latitude: object, longitude: object, location: str) -> tuple[float, float] | None:
     if _missing(latitude) or _missing(longitude):
         return None
     lat = _decimal(latitude, f"{location}.latitude")
@@ -167,14 +161,10 @@ def _point(
     if _nested_uuid(row, "company", location) != company_id:
         raise SnapshotError(f"{location}.company.uuid: does not match the carrier")
     if _nested_uuid(row, "settlement", location) != settlement_id:
-        raise SnapshotError(
-            f"{location}.settlement.uuid: does not match the settlement"
-        )
+        raise SnapshotError(f"{location}.settlement.uuid: does not match the settlement")
     point_type = types.get(_nested_uuid(row, "department_type", location))
     if point_type is None:
-        raise SnapshotError(
-            f"{location}.department_type.uuid: unmapped department type"
-        )
+        raise SnapshotError(f"{location}.department_type.uuid: unmapped department type")
 
     status = row.get("status")
     if type(status) is int:
@@ -182,9 +172,7 @@ def _point(
     else:
         valid_status = isinstance(status, str) and status in ("0", "1", "2", "3", "4")
     if not valid_status:
-        raise SnapshotError(
-            f"{location}.status: expected a provider status from 0 to 4"
-        )
+        raise SnapshotError(f"{location}.status: expected a provider status from 0 to 4")
 
     raw_number = row.get("number")
     if type(raw_number) is int:
@@ -221,9 +209,7 @@ def _carrier(
     if not isinstance(code, str) or not _ADAPTER_CODE.fullmatch(code):
         raise SnapshotError(f"{location}.adapter_code: expected a lowercase slug")
     company_id = _uuid(carrier["company_id"], f"{location}.company_id")
-    types = _department_types(
-        carrier["department_types"], f"{location}.department_types"
-    )
+    types = _department_types(carrier["department_types"], f"{location}.department_types")
     pages = _nonempty_list(carrier["pages"], f"{location}.pages")
 
     pagination = None
@@ -237,9 +223,7 @@ def _carrier(
             raise SnapshotError(f"{page_location}.status: expected success or trial")
         page_meta = _object(page.get("paginate"), f"{page_location}.paginate")
         total = _integer(page_meta.get("total"), 0, f"{page_location}.paginate.total")
-        per_page = _integer(
-            page_meta.get("per_page"), 1, f"{page_location}.paginate.per_page"
-        )
+        per_page = _integer(page_meta.get("per_page"), 1, f"{page_location}.paginate.per_page")
         page_number = _integer(
             page_meta.get("current_page"), 1, f"{page_location}.paginate.current_page"
         )
@@ -255,9 +239,7 @@ def _carrier(
         rows = page.get("data")
         expected = min(per_page, total - (page_number - 1) * per_page)
         if not isinstance(rows, list) or len(rows) != expected:
-            raise SnapshotError(
-                f"{page_location}.data: expected an array of {expected} rows"
-            )
+            raise SnapshotError(f"{page_location}.data: expected an array of {expected} rows")
         for row_index, row in enumerate(rows):
             row_location = f"{page_location}.data[{row_index}]"
             point = _point(row, company_id, settlement_id, types, row_location)
@@ -268,9 +250,7 @@ def _carrier(
 
     if len(seen_pages) != page_count:
         raise SnapshotError(f"{location}.pages: missing one or more pages")
-    return CarrierSnapshot(
-        adapter_code=code, company_id=company_id, points=tuple(points)
-    )
+    return CarrierSnapshot(adapter_code=code, company_id=company_id, points=tuple(points))
 
 
 def load_snapshot(path: Path) -> Snapshot:
@@ -302,12 +282,8 @@ def load_snapshot(path: Path) -> Snapshot:
         if carrier.adapter_code in seen_codes:
             raise SnapshotError(f"{location}.adapter_code: duplicate carrier code")
         if carrier.company_id in seen_companies:
-            raise SnapshotError(
-                f"{location}.company_id: duplicate carrier company UUID"
-            )
+            raise SnapshotError(f"{location}.company_id: duplicate carrier company UUID")
         seen_codes.add(carrier.adapter_code)
         seen_companies.add(carrier.company_id)
         carriers.append(carrier)
-    return Snapshot(
-        captured_at=captured_at, city_katottg=city, carriers=tuple(carriers)
-    )
+    return Snapshot(captured_at=captured_at, city_katottg=city, carriers=tuple(carriers))

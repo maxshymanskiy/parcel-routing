@@ -10,11 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from parcel_routing.models import Carrier, PickupPoint
 from parcel_routing.modules.catalog.imports import ImportedPoint
 from parcel_routing.modules.catalog.repository import POINT_BATCH_SIZE
-from tools.delengine.snapshot import (
-    CarrierSnapshot,
-    Snapshot,
-    SnapshotError,
-)
+from tools.delengine.snapshot import CarrierSnapshot, Snapshot, SnapshotError
 from tools.delengine.store import import_snapshot
 
 pytestmark = pytest.mark.anyio
@@ -23,9 +19,7 @@ CITY_KATOTTG = "UA00000000000000001"
 
 
 def _point(external_id: str) -> ImportedPoint:
-    return ImportedPoint(
-        external_id, "branch", "001", "Fixture address", True, None, 5000
-    )
+    return ImportedPoint(external_id, "branch", "001", "Fixture address", True, None, 5000)
 
 
 def _carrier(*points: ImportedPoint) -> CarrierSnapshot:
@@ -36,9 +30,7 @@ def _snapshot(*carriers: CarrierSnapshot) -> Snapshot:
     return Snapshot(CAPTURED_AT, CITY_KATOTTG, carriers)
 
 
-async def test_only_newer_point_snapshot_updates_source_fields(
-    session: AsyncSession,
-) -> None:
+async def test_only_newer_point_snapshot_updates_source_fields(session: AsyncSession) -> None:
     original = replace(_point("test-04-007"), coordinates=(10.0, 20.0))
     omitted = _point("test-04-008")
     carrier = _carrier(original, omitted)
@@ -151,12 +143,8 @@ async def test_carrier_mapping_conflict_allows_rollback_of_the_whole_snapshot(
         select(Carrier.id).where(Carrier.adapter_code == existing.adapter_code)
     )
     first = CarrierSnapshot(f"a-fixture-{uuid4()}", uuid4(), (_point("first"),))
-    conflicting = CarrierSnapshot(
-        f"zz-fixture-{uuid4()}", uuid4(), (_point("conflict"),)
-    )
-    conflicting = replace(
-        conflicting, **{conflicting_field: getattr(existing, conflicting_field)}
-    )
+    conflicting = CarrierSnapshot(f"zz-fixture-{uuid4()}", uuid4(), (_point("conflict"),))
+    conflicting = replace(conflicting, **{conflicting_field: getattr(existing, conflicting_field)})
 
     with pytest.raises(SnapshotError, match="Conflicting DelEngine company mapping"):
         async with session.begin_nested():
@@ -175,9 +163,7 @@ async def test_carrier_mapping_conflict_allows_rollback_of_the_whole_snapshot(
 
 
 async def test_import_counts_points_across_batches(session: AsyncSession) -> None:
-    points = tuple(
-        _point(f"fixture-point-{number}") for number in range(POINT_BATCH_SIZE + 1)
-    )
+    points = tuple(_point(f"fixture-point-{number}") for number in range(POINT_BATCH_SIZE + 1))
     snapshot = _snapshot(_carrier(*points))
 
     assert await import_snapshot(session, snapshot) == len(points)
@@ -204,9 +190,7 @@ async def test_import_links_existing_carrier_without_replacing_demo_points(
     expected_carrier_id = carrier.id
     expected_point_id = existing.id
     company_id = uuid4()
-    snapshot = _snapshot(
-        CarrierSnapshot(carrier.adapter_code, company_id, (_point("fixture"),))
-    )
+    snapshot = _snapshot(CarrierSnapshot(carrier.adapter_code, company_id, (_point("fixture"),)))
 
     assert await import_snapshot(session, snapshot) == 1
     assert await import_snapshot(session, snapshot) == 0
@@ -214,12 +198,9 @@ async def test_import_links_existing_carrier_without_replacing_demo_points(
     assert carrier.id == expected_carrier_id
     assert carrier.delengine_company_id == company_id
     points = (
-        await session.scalars(
-            select(PickupPoint).where(PickupPoint.carrier_id == carrier.id)
-        )
+        await session.scalars(select(PickupPoint).where(PickupPoint.carrier_id == carrier.id))
     ).all()
     assert {point.source for point in points} == {"synthetic-demo", "delengine"}
     assert (
-        next(point.id for point in points if point.source == "synthetic-demo")
-        == expected_point_id
+        next(point.id for point in points if point.source == "synthetic-demo") == expected_point_id
     )

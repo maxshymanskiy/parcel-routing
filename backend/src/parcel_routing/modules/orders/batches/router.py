@@ -6,13 +6,7 @@ from fastapi import APIRouter, Query, status
 from parcel_routing.modules.auth.dependencies import CabinetShopDep
 
 from .dependencies import BatchServiceDep
-from .schemas import (
-    AddBatchOrders,
-    BatchPage,
-    BatchSnapshot,
-    ChangeBatchStrategy,
-    CreateBatch,
-)
+from .schemas import AddBatchOrders, BatchPage, BatchSnapshot, ChangeBatchStrategy, CreateBatch
 
 router = APIRouter(prefix="/api/v1/cabinet/batches", tags=["cabinet"])
 

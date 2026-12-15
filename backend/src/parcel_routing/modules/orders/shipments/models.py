@@ -42,9 +42,7 @@ class ShipmentRegistration(Base):
             "num_nonnulls(attempt_id, lease_until) IN (0, 2)",
             name="ck_shipment_registration_attempt",
         ),
-        CheckConstraint(
-            "cardinality(parcel_ids) > 0", name="ck_shipment_registration_parcels"
-        ),
+        CheckConstraint("cardinality(parcel_ids) > 0", name="ck_shipment_registration_parcels"),
     )
 
     # The primary key is also the simulator's stable operation ID.
@@ -63,6 +61,4 @@ class ShipmentRegistration(Base):
     error_code: Mapped[str | None] = mapped_column(String(60))
     attempt_id: Mapped[UUID | None]
     lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

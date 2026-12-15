@@ -37,17 +37,13 @@ def packing_snapshot(order: ShopOrder, parcels: list[Parcel]) -> PackingSnapshot
         order_id=order.id,
         packing_revision=order.packing_revision,
         parcels=[
-            ParcelItem(
-                id=parcel.id, number=parcel.number, **_measurements(parcel).model_dump()
-            )
+            ParcelItem(id=parcel.id, number=parcel.number, **_measurements(parcel).model_dump())
             for parcel in parcels
         ],
     )
 
 
-def compare_packing(
-    order_id: UUID, current: list[Parcel], update: PackingUpdate
-) -> PackingChanges:
+def compare_packing(order_id: UUID, current: list[Parcel], update: PackingUpdate) -> PackingChanges:
     """Compare the current boxes of ``order_id`` with the submitted ``update``.
 
     Boxes are numbered by their position in the update. A box keeps its row
@@ -65,10 +61,7 @@ def compare_packing(
             parcel = remaining.pop(change.id, None)
             if parcel is None:
                 raise InvalidCurrentParcel
-            if (
-                parcel.number == number
-                and _measurements(parcel).model_dump() == measurements
-            ):
+            if parcel.number == number and _measurements(parcel).model_dump() == measurements:
                 result_parcels.append(parcel)
                 continue
             retired_parcels.append(parcel)
@@ -76,6 +69,4 @@ def compare_packing(
         result_parcels.append(replacement)
         new_parcels.append(replacement)
 
-    return PackingChanges(
-        result_parcels, new_parcels, [*retired_parcels, *remaining.values()]
-    )
+    return PackingChanges(result_parcels, new_parcels, [*retired_parcels, *remaining.values()])

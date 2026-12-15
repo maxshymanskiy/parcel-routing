@@ -2,12 +2,9 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 
-type NonEmptyString = Annotated[
-    str, StringConstraints(min_length=1, strip_whitespace=True)
-]
+type NonEmptyString = Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)]
 type ExternalOrderId = Annotated[
-    str,
-    StringConstraints(strip_whitespace=True, max_length=255, pattern=r"^[^\x00]+$"),
+    str, StringConstraints(strip_whitespace=True, max_length=255, pattern=r"^[^\x00]+$")
 ]
 
 

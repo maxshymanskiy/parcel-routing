@@ -52,19 +52,13 @@ async def test_carrier_identifiers_are_unique(
 async def test_external_point_id_is_unique_per_source_and_carrier_f04(
     session: AsyncSession, carrier: Carrier
 ) -> None:
-    other_carrier = Carrier(
-        adapter_code=f"fixture-{uuid4()}", delengine_company_id=uuid4()
-    )
+    other_carrier = Carrier(adapter_code=f"fixture-{uuid4()}", delengine_company_id=uuid4())
     session.add(other_carrier)
     await session.flush()
 
     point = pickup_point(carrier.id, address="Test address")
-    same_address = pickup_point(
-        carrier.id, external_id="point-04-008", address=point.address
-    )
-    other_source = pickup_point(
-        carrier.id, source="fixture-archive", address=point.address
-    )
+    same_address = pickup_point(carrier.id, external_id="point-04-008", address=point.address)
+    other_source = pickup_point(carrier.id, source="fixture-archive", address=point.address)
     other_point = pickup_point(other_carrier.id, address=point.address)
     session.add_all([point, same_address, other_source, other_point])
     await session.flush()
@@ -78,13 +72,9 @@ async def test_external_point_id_is_unique_per_source_and_carrier_f04(
     assert error.value.orig.diag.constraint_name == "uq_pickup_point_source_id"
 
 
-async def test_missing_catalog_fields_remain_null(
-    session: AsyncSession, carrier: Carrier
-) -> None:
+async def test_missing_catalog_fields_remain_null(session: AsyncSession, carrier: Carrier) -> None:
     point = pickup_point(carrier.id, active=False)
-    weighed_point = pickup_point(
-        carrier.id, external_id="point-04-008", max_weight_g=1500
-    )
+    weighed_point = pickup_point(carrier.id, external_id="point-04-008", max_weight_g=1500)
     session.add_all([point, weighed_point])
     await session.flush()
     await session.refresh(point)
@@ -154,9 +144,7 @@ async def test_location_is_a_wgs84_point_with_meter_distances_f11(
     assert within_100_m is False
 
 
-async def test_pickup_point_has_exactly_one_gist_location_index(
-    session: AsyncSession,
-) -> None:
+async def test_pickup_point_has_exactly_one_gist_location_index(session: AsyncSession) -> None:
     result = await session.execute(
         text("""
             SELECT indexname, indexdef

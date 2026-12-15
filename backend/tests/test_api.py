@@ -33,9 +33,7 @@ async def test_health_does_not_connect_to_database(
     monkeypatch.setattr(AsyncEngine, "connect", unexpected_connection)
     async with (
         app.router.lifespan_context(app),
-        httpx.AsyncClient(
-            transport=httpx.ASGITransport(app), base_url="http://test"
-        ) as client,
+        httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client,
     ):
         response = await client.get("/health")
 
@@ -43,9 +41,7 @@ async def test_health_does_not_connect_to_database(
     assert response.json() == {"status": "ok"}
 
 
-def import_app(
-    cwd: Path, database_url: str | None = None
-) -> subprocess.CompletedProcess[str]:
+def import_app(cwd: Path, database_url: str | None = None) -> subprocess.CompletedProcess[str]:
     environment = {
         name: value
         for name, value in os.environ.items()
@@ -73,9 +69,7 @@ def import_app(
     ("database_url", "error"),
     [(None, "Field required"), ("sqlite:///test.db", "URL scheme should be")],
 )
-def test_app_requires_a_postgres_dsn(
-    tmp_path: Path, database_url: str | None, error: str
-) -> None:
+def test_app_requires_a_postgres_dsn(tmp_path: Path, database_url: str | None, error: str) -> None:
     result = import_app(tmp_path, database_url)
 
     assert result.returncode != 0
@@ -110,12 +104,9 @@ async def test_session_factory_binding_and_engine_disposal(
 
 
 @pytest.mark.parametrize("startup_directory", [".", "src"])
-def test_app_loads_database_url_from_local_env_file(
-    tmp_path: Path, startup_directory: str
-) -> None:
+def test_app_loads_database_url_from_local_env_file(tmp_path: Path, startup_directory: str) -> None:
     (tmp_path / ".env").write_text(
-        f"{DATABASE_URL_SETTING}={TEST_DSN}\nPOSTGRES_PORT=55432\n",
-        encoding="utf-8",
+        f"{DATABASE_URL_SETTING}={TEST_DSN}\nPOSTGRES_PORT=55432\n", encoding="utf-8"
     )
     working_directory = tmp_path / startup_directory
     working_directory.mkdir(exist_ok=True)
@@ -142,10 +133,7 @@ async def test_session_is_shared_and_closed_per_request(
     monkeypatch.setattr(AsyncSession, "close", track_close)
 
     @app_with_sessions.get("/session")
-    async def session_endpoint(
-        session: SessionDep,
-        repeated_session: SessionDep,
-    ) -> None:
+    async def session_endpoint(session: SessionDep, repeated_session: SessionDep) -> None:
         seen_sessions.append((session, repeated_session))
 
     async with (
@@ -172,9 +160,7 @@ async def test_request_session_can_query_postgis(app: FastAPI) -> None:
     app_with_postgis = FastAPI(lifespan=app.router.lifespan_context)
 
     @app_with_postgis.get("/postgis-version")
-    async def postgis_version(
-        session: SessionDep,
-    ) -> str:
+    async def postgis_version(session: SessionDep) -> str:
         return (await session.execute(text("SELECT PostGIS_Version()"))).scalar_one()
 
     async with (
@@ -198,9 +184,7 @@ async def pickup_points_client(
     async def use_test_session() -> AsyncIterator[AsyncSession]:
         yield session
 
-    monkeypatch.setitem(
-        app.dependency_overrides, db_helper.get_session, use_test_session
-    )
+    monkeypatch.setitem(app.dependency_overrides, db_helper.get_session, use_test_session)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app), base_url="http://test"
     ) as client:
@@ -300,15 +284,11 @@ async def test_pickup_points_can_be_filtered_by_carrier_type_and_text_f04(
         ({"q": "%"}, [(first_carrier, "007"), (first_carrier, "044")]),
         ({"carrier_code": second_carrier, "point_type": "locker"}, []),
     ):
-        response = await pickup_points_client.get(
-            PICKUP_POINTS_URL, params=base_params | filters
-        )
+        response = await pickup_points_client.get(PICKUP_POINTS_URL, params=base_params | filters)
         assert response.status_code == 200
         page = response.json()
         assert page["next_offset"] is None
-        assert [
-            (item["carrier_code"], item["number"]) for item in page["items"]
-        ] == expected
+        assert [(item["carrier_code"], item["number"]) for item in page["items"]] == expected
 
 
 @pytest.mark.parametrize(

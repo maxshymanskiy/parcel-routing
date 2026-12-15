@@ -20,9 +20,7 @@ type Measurement = Annotated[int, Field(strict=True, gt=0, le=2**31 - 1)]
 
 type ItemName = Annotated[
     str,
-    StringConstraints(
-        min_length=1, max_length=255, strip_whitespace=True, pattern=r"^[^\x00]+$"
-    ),
+    StringConstraints(min_length=1, max_length=255, strip_whitespace=True, pattern=r"^[^\x00]+$"),
 ]
 
 
@@ -148,12 +146,9 @@ class HandoverProgress(BaseModel):
     batch_closed: bool
 
 
-type NonEmptyString = Annotated[
-    str, StringConstraints(min_length=1, strip_whitespace=True)
-]
+type NonEmptyString = Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)]
 type ExternalOrderId = Annotated[
-    str,
-    StringConstraints(strip_whitespace=True, max_length=255, pattern=r"^[^\x00]+$"),
+    str, StringConstraints(strip_whitespace=True, max_length=255, pattern=r"^[^\x00]+$")
 ]
 
 

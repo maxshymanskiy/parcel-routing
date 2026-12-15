@@ -53,16 +53,13 @@ async def test_selection_creates_separate_drafts_per_enabled_shop_f04(
     delivery_ids = set()
     for shop in (first_shop, second_shop):
         response = await transactional_client.post(
-            SELECTIONS_URL,
-            json={"shop_id": str(shop.id), "pickup_point_id": str(active_point.id)},
+            SELECTIONS_URL, json={"shop_id": str(shop.id), "pickup_point_id": str(active_point.id)}
         )
         assert response.status_code == 201
         receipt = response.json()
         delivery_id = UUID(receipt["delivery_id"])
         expires_at = datetime.fromisoformat(receipt["expires_at"])
-        draft = await session.scalar(
-            select(ShopOrder).where(ShopOrder.delivery_id == delivery_id)
-        )
+        draft = await session.scalar(select(ShopOrder).where(ShopOrder.delivery_id == delivery_id))
         assert draft is not None
         assert draft.id != delivery_id
         assert draft.shop_id == shop.id
@@ -89,16 +86,13 @@ async def test_unavailable_shop_or_point_creates_no_draft_f04(
         (enabled_shop.id, uuid4()),
     ):
         response = await transactional_client.post(
-            SELECTIONS_URL,
-            json={"shop_id": str(shop_id), "pickup_point_id": str(point_id)},
+            SELECTIONS_URL, json={"shop_id": str(shop_id), "pickup_point_id": str(point_id)}
         )
         assert response.status_code == 404
         assert response.json() == {"detail": "DELIVERY_SELECTION_UNAVAILABLE"}
 
     drafts = await session.scalars(
-        select(ShopOrder).where(
-            ShopOrder.shop_id.in_((enabled_shop.id, disabled_shop.id))
-        )
+        select(ShopOrder).where(ShopOrder.shop_id.in_((enabled_shop.id, disabled_shop.id)))
     )
     assert drafts.all() == []
 

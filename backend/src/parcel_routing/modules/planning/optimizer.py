@@ -25,9 +25,7 @@ class BatchChoice:
     delivery_kop: int
 
 
-def order_option(
-    assignments: Sequence[Assignment], payer: DeliveryPayer
-) -> OrderOption:
+def order_option(assignments: Sequence[Assignment], payer: DeliveryPayer) -> OrderOption:
     """Bundle assignments into an option; only a customer-paid order charges the customer.
 
     ``days`` is the slowest parcel, or None when there are no assignments or any parcel's
@@ -53,8 +51,7 @@ def quote_cost_key(quote: Assignment) -> tuple[int, bool, int, str]:
 
 
 def options_for_points(
-    quote_groups: Sequence[Sequence[Assignment]],
-    payer: DeliveryPayer,
+    quote_groups: Sequence[Sequence[Assignment]], payer: DeliveryPayer
 ) -> tuple[OrderOption, ...]:
     """Whole-order options for one route, one offer group per parcel (at most two).
 
@@ -69,14 +66,11 @@ def options_for_points(
     """
     if not quote_groups or not all(quote_groups):
         return ()
-    cheapest = order_option(
-        [min(group, key=quote_cost_key) for group in quote_groups], payer
-    )
+    cheapest = order_option([min(group, key=quote_cost_key) for group in quote_groups], payer)
     if payer is DeliveryPayer.CUSTOMER:
         return (cheapest,)
     known_times = [
-        [quote.days for quote in group if quote.days is not None]
-        for group in quote_groups
+        [quote.days for quote in group if quote.days is not None] for group in quote_groups
     ]
     if not all(known_times):
         return (cheapest,)
@@ -84,11 +78,7 @@ def options_for_points(
     fastest = order_option(
         [
             min(
-                (
-                    quote
-                    for quote in group
-                    if quote.days is not None and quote.days <= minimum_days
-                ),
+                (quote for quote in group if quote.days is not None and quote.days <= minimum_days),
                 key=quote_cost_key,
             )
             for group in quote_groups
@@ -126,9 +116,7 @@ def allowed_by_strategy(
     if not options:
         return ()
     min_customer_kop = min(option.customer_kop for option in options)
-    protected = tuple(
-        option for option in options if option.customer_kop == min_customer_kop
-    )
+    protected = tuple(option for option in options if option.customer_kop == min_customer_kop)
     if strategy == "FASTEST":
         known_days = [option.days for option in protected if option.days is not None]
         if known_days:
@@ -171,9 +159,7 @@ def select_batch(
         next_choices = {}
         for carriers, partial in choices.items():
             for option in candidates:
-                used = carriers.union(
-                    quote.carrier_code for quote in option.assignments
-                )
+                used = carriers.union(quote.carrier_code for quote in option.assignments)
                 amount = partial.delivery_kop
                 if order.payer is DeliveryPayer.STORE:
                     amount += sum(quote.price_kop for quote in option.assignments)

@@ -46,18 +46,14 @@ async def seed_staff(
     account = StaffAccount(login=f"Manager-{uuid4()}", password_hash=password_hash)
     session.add_all([shop, account])
     await session.flush()
-    membership = ShopMember(
-        shop_id=shop.id, account_id=account.id, role="manager", active=True
-    )
+    membership = ShopMember(shop_id=shop.id, account_id=account.id, role="manager", active=True)
     session.add(membership)
     await session.flush()
     return account, shop, membership
 
 
 async def sign_in(client: httpx.AsyncClient, account: StaffAccount) -> httpx.Response:
-    return await client.post(
-        LOGIN, data={"username": account.login, "password": PASSWORD}
-    )
+    return await client.post(LOGIN, data={"username": account.login, "password": PASSWORD})
 
 
 async def test_login_cookie_and_server_side_logout_f01(
@@ -84,10 +80,7 @@ async def test_login_cookie_and_server_side_logout_f01(
     } <= set(flags)
     token = transactional_client.cookies.get(COOKIE)
     assert token
-    assert (await transactional_client.get(ORDERS)).json() == {
-        "items": [],
-        "next_offset": None,
-    }
+    assert (await transactional_client.get(ORDERS)).json() == {"items": [], "next_offset": None}
 
     logout = await transactional_client.post(LOGOUT)
     assert logout.status_code == 204
@@ -98,9 +91,7 @@ async def test_login_cookie_and_server_side_logout_f01(
         )
         is None
     )
-    replay = await transactional_client.get(
-        ORDERS, headers={"Cookie": f"{COOKIE}={token}"}
-    )
+    replay = await transactional_client.get(ORDERS, headers={"Cookie": f"{COOKIE}={token}"})
     assert replay.status_code == 401
 
 
@@ -167,9 +158,7 @@ async def test_checkout_purchase_appears_only_in_its_cabinet_f06_f32_f34(
     from parcel_routing.modules.orders.dependencies import get_order_protection
 
     protection = OrderDataProtection(Fernet.generate_key().decode("ascii"))
-    monkeypatch.setitem(
-        app.dependency_overrides, get_order_protection, lambda: protection
-    )
+    monkeypatch.setitem(app.dependency_overrides, get_order_protection, lambda: protection)
     key_a, key_b = str(uuid4()), str(uuid4())
     account_a, shop_a, _ = await seed_staff(session, key_a, password_hash)
     account_b, shop_b, _ = await seed_staff(session, key_b, password_hash)
@@ -193,12 +182,8 @@ async def test_checkout_purchase_appears_only_in_its_cabinet_f06_f32_f34(
             "allow_alternatives": True,
         }
         headers = {"Authorization": f"Bearer {key}"}
-        created = await transactional_client.post(
-            "/api/v1/orders", headers=headers, json=body
-        )
-        repeated = await transactional_client.post(
-            "/api/v1/orders", headers=headers, json=body
-        )
+        created = await transactional_client.post("/api/v1/orders", headers=headers, json=body)
+        repeated = await transactional_client.post("/api/v1/orders", headers=headers, json=body)
         assert created.status_code == 201 and repeated.status_code == 200
         assert repeated.json() == created.json()
         return created.json()["order_id"]
@@ -227,9 +212,7 @@ async def test_checkout_purchase_appears_only_in_its_cabinet_f06_f32_f34(
         "next_offset": 1,
     }
     second = (
-        await transactional_client.get(
-            ORDERS, params={"limit": 1, "offset": first["next_offset"]}
-        )
+        await transactional_client.get(ORDERS, params={"limit": 1, "offset": first["next_offset"]})
     ).json()
     assert [item["order_id"] for item in second["items"]] == [order_a2]
     assert second["next_offset"] is None
@@ -259,9 +242,7 @@ async def test_order_preparation_and_repacking_f07(
     from parcel_routing.modules.orders.dependencies import get_order_protection
 
     protection = OrderDataProtection(Fernet.generate_key().decode("ascii"))
-    monkeypatch.setitem(
-        app.dependency_overrides, get_order_protection, lambda: protection
-    )
+    monkeypatch.setitem(app.dependency_overrides, get_order_protection, lambda: protection)
     shop_key = str(uuid4())
     account, shop, _ = await seed_staff(session, shop_key, password_hash)
     other_account, _, _ = await seed_staff(session, str(uuid4()), password_hash)
@@ -295,13 +276,7 @@ async def test_order_preparation_and_repacking_f07(
     assert (await client.post(preparation)).status_code == 404
     assert (await client.get(parcels_url)).status_code == 404
     assert (
-        await client.put(
-            parcels_url,
-            json={
-                "packing_revision": 0,
-                "parcels": [],
-            },
-        )
+        await client.put(parcels_url, json={"packing_revision": 0, "parcels": []})
     ).status_code == 404
 
     assert (await sign_in(client, account)).status_code == 204
@@ -321,8 +296,7 @@ async def test_order_preparation_and_repacking_f07(
     )
     assert invalid.status_code == 422
     saved = await client.put(
-        parcels_url,
-        json={"packing_revision": 0, "parcels": [first_box, {}, {"weight_g": 875}]},
+        parcels_url, json={"packing_revision": 0, "parcels": [first_box, {}, {"weight_g": 875}]}
     )
     assert saved.status_code == 200
     first_snapshot = saved.json()
@@ -341,10 +315,7 @@ async def test_order_preparation_and_repacking_f07(
 
     repack = {
         "packing_revision": 1,
-        "parcels": [
-            {"id": first["id"], **first_box},
-            {"id": third["id"], "weight_g": 1100},
-        ],
+        "parcels": [{"id": first["id"], **first_box}, {"id": third["id"], "weight_g": 1100}],
     }
     saved = await client.put(parcels_url, json=repack)
     assert saved.status_code == 200
@@ -361,8 +332,7 @@ async def test_order_preparation_and_repacking_f07(
     assert stale.json() == {"detail": "PACKING_REVISION_CONFLICT"}
     for invalid_id in (third["id"], str(uuid4())):
         invalid = await client.put(
-            parcels_url,
-            json={"packing_revision": 2, "parcels": [{"id": invalid_id}]},
+            parcels_url, json={"packing_revision": 2, "parcels": [{"id": invalid_id}]}
         )
         assert invalid.status_code == 422
         assert invalid.json() == {"detail": "INVALID_CURRENT_PARCEL"}
@@ -371,8 +341,7 @@ async def test_order_preparation_and_repacking_f07(
         for parcel in repacked["parcels"]
     ]
     duplicate = await client.put(
-        parcels_url,
-        json={"packing_revision": 2, "parcels": [updates[0], updates[0]]},
+        parcels_url, json={"packing_revision": 2, "parcels": [updates[0], updates[0]]}
     )
     assert duplicate.status_code == 422
     no_change = {"packing_revision": 2, "parcels": updates}
@@ -386,9 +355,7 @@ async def test_order_preparation_and_repacking_f07(
         json={"external_order_id": purchase["external_order_id"]},
     )
     assert cancelled.status_code == 200
-    assert (await client.get(ORDERS, params={"state": "preparing"})).json()[
-        "items"
-    ] == []
+    assert (await client.get(ORDERS, params={"state": "preparing"})).json()["items"] == []
     assert (await client.get(parcels_url)).status_code == 409
     assert (await client.post(preparation)).status_code == 409
     assert (await client.put(parcels_url, json=no_change)).status_code == 409

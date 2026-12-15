@@ -15,9 +15,7 @@ class AuthRepository:
         self.session = session
 
     async def staff_by_login(self, login: str) -> StaffAccount | None:
-        return await self.session.scalar(
-            select(StaffAccount).where(StaffAccount.login == login)
-        )
+        return await self.session.scalar(select(StaffAccount).where(StaffAccount.login == login))
 
     async def active_shop_id(self, account_id: UUID) -> UUID | None:
         return await self.session.scalar(
@@ -38,9 +36,7 @@ class AuthRepository:
         )
 
     async def lock_shop(self, shop_id: UUID) -> None:
-        await self.session.scalar(
-            select(Shop.id).where(Shop.id == shop_id).with_for_update()
-        )
+        await self.session.scalar(select(Shop.id).where(Shop.id == shop_id).with_for_update())
 
     async def is_enabled(self, shop_id: UUID, *, lock: bool) -> bool:
         query = select(Shop.id).where(Shop.id == shop_id, Shop.access_enabled)

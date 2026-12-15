@@ -29,10 +29,7 @@ class PartnerApplicationInput(BaseModel):
     email: Annotated[EmailStr, Field(max_length=254)]
     comment: (
         Annotated[
-            str,
-            StringConstraints(
-                strip_whitespace=True, max_length=2000, pattern=r"^[^\x00]*$"
-            ),
+            str, StringConstraints(strip_whitespace=True, max_length=2000, pattern=r"^[^\x00]*$")
         ]
         | None
     ) = None

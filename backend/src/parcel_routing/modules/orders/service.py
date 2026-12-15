@@ -21,11 +21,7 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from parcel_routing.modules.auth.service import AuthService
-from parcel_routing.modules.catalog.service import (
-    is_active_point,
-    point_addresses,
-    point_details,
-)
+from parcel_routing.modules.catalog.service import is_active_point, point_addresses, point_details
 
 from .batches.exceptions import BatchRevisionConflict
 from .batches.service import BatchService, get_batch
@@ -83,9 +79,7 @@ _QUEUE_PAGES = {
 
 def _receipt(order: ShopOrder) -> OrderReceipt:
     """What the partner is told about an order: only its id and whether it stands."""
-    status = (
-        OrderStatus.CANCELLED if order.state == "cancelled" else OrderStatus.ACCEPTED
-    )
+    status = OrderStatus.CANCELLED if order.state == "cancelled" else OrderStatus.ACCEPTED
     return OrderReceipt(order_id=str(order.id), status=status)
 
 
@@ -106,13 +100,9 @@ class OrderService:
         The page type follows the queue. ``next_offset`` is ``None`` on the
         last page, which is found by reading one row more than ``limit``.
         """
-        rows = await self.repository.queue_rows(
-            shop_id, limit=limit, offset=offset, state=state
-        )
+        rows = await self.repository.queue_rows(shop_id, limit=limit, offset=offset, state=state)
         items = rows[:limit]
-        addresses = await point_addresses(
-            self.session, {row["pickup_point_id"] for row in items}
-        )
+        addresses = await point_addresses(self.session, {row["pickup_point_id"] for row in items})
         lines = await order_lines(self.session, [row["order_id"] for row in items])
         data = [
             dict(
@@ -128,13 +118,9 @@ class OrderService:
                 items=await self._sent_items(shop_id, data), next_offset=next_offset
             )
         page, item = _QUEUE_PAGES[state]
-        return page(
-            items=[item.model_validate(row) for row in data], next_offset=next_offset
-        )
+        return page(items=[item.model_validate(row) for row in data], next_offset=next_offset)
 
-    async def _sent_items(
-        self, shop_id: UUID, rows: list[dict[str, Any]]
-    ) -> list[SentOrderItem]:
+    async def _sent_items(self, shop_id: UUID, rows: list[dict[str, Any]]) -> list[SentOrderItem]:
         """Each box with the point it went to: the locked route, else the buyer's agreement, else the buyer's own point."""
         order_ids = [row["order_id"] for row in rows]
         if not order_ids:
@@ -149,13 +135,9 @@ class OrderService:
         parcels: dict[UUID, list[Any]] = {order_id: [] for order_id in order_ids}
         for parcel in await self.repository.sent_parcels(order_ids):
             parcels[parcel.order_id].append(parcel)
-        initial = await point_details(
-            self.session, {row["pickup_point_id"] for row in rows}
-        )
+        initial = await point_details(self.session, {row["pickup_point_id"] for row in rows})
         numbers = await self.batches.repository.numbers(shop_id)
-        dates = await self.repository.batch_dates(
-            list({row["batch_id"] for row in rows})
-        )
+        dates = await self.repository.batch_dates(list({row["batch_id"] for row in rows}))
         items = []
         for row in rows:
             own = initial.get(row["pickup_point_id"])
@@ -191,9 +173,7 @@ class OrderService:
                     **row,
                     batch_number=numbers[row["batch_id"]],
                     batch_created_at=dates[row["batch_id"]],
-                    route_changed=any(
-                        box.point_id != row["pickup_point_id"] for box in boxes
-                    ),
+                    route_changed=any(box.point_id != row["pickup_point_id"] for box in boxes),
                     parcels=boxes,
                 )
             )
@@ -217,16 +197,12 @@ class OrderService:
         except InvalidToken, ValidationError:
             raise OrderContactUnavailable from None
 
-    async def create_delivery_draft(
-        self, selection: DeliveryDraftCreate
-    ) -> DeliveryDraftReceipt:
+    async def create_delivery_draft(self, selection: DeliveryDraftCreate) -> DeliveryDraftReceipt:
         """Reserve a pickup point choice for a limited time, before the order exists."""
         async with self.session.begin():
             if not await self.auth.is_enabled(selection.shop_id, lock=True):
                 raise DraftSelectionUnavailable
-            if not await is_active_point(
-                self.session, selection.pickup_point_id, lock=True
-            ):
+            if not await is_active_point(self.session, selection.pickup_point_id, lock=True):
                 raise DraftSelectionUnavailable
             delivery_id = uuid4()
             expires_at = datetime.now(UTC) + DRAFT_LIFETIME
@@ -265,9 +241,7 @@ class OrderService:
             await self.batches.detach_order(order, revision=batch_revision)
 
         order.state = "preparing"
-        result = packing_snapshot(
-            order, await self.repository.current_parcels(order.id)
-        )
+        result = packing_snapshot(order, await self.repository.current_parcels(order.id))
         await self.session.commit()
         return result
 
@@ -324,13 +298,8 @@ class OrderService:
         if order.state != "preparing" or order.current_batch_id is None:
             raise OrderNotReadyForHandover
 
-        batch = await get_batch(
-            self.session, shop_id, order.current_batch_id, lock=True
-        )
-        parcels = {
-            parcel.id: parcel
-            for parcel in await self.repository.current_parcels(order.id)
-        }
+        batch = await get_batch(self.session, shop_id, order.current_batch_id, lock=True)
+        parcels = {parcel.id: parcel for parcel in await self.repository.current_parcels(order.id)}
         if not update.parcel_ids <= parcels.keys():
             raise InvalidHandoverParcel
 
@@ -348,9 +317,7 @@ class OrderService:
             await self.session.flush()
             await self.batches.close_if_shipped(batch)
 
-        handed_over_count = sum(
-            parcel.handed_over_at is not None for parcel in parcels.values()
-        )
+        handed_over_count = sum(parcel.handed_over_at is not None for parcel in parcels.values())
         result = HandoverProgress(
             order_id=order.id,
             handed_over_count=handed_over_count,
@@ -362,9 +329,7 @@ class OrderService:
         await self.session.commit()
         return result
 
-    async def _absorb_selection(
-        self, cancelled_order: ShopOrder, draft: ShopOrder
-    ) -> None:
+    async def _absorb_selection(self, cancelled_order: ShopOrder, draft: ShopOrder) -> None:
         """Give a cancelled order the delivery selection of a live draft, and drop the draft."""
         delivery_id = draft.delivery_id
         point_id = draft.initial_pickup_point_id
@@ -389,18 +354,14 @@ class OrderService:
         """
         async with self.session.begin():
             shop_id = await self.auth.locked_shop_by_key(key_hash)
-            order = await self.repository.lock_by_reference(
-                shop_id, submission.external_order_id
-            )
+            order = await self.repository.lock_by_reference(shop_id, submission.external_order_id)
             if (
                 order is not None
                 and order.state == "cancelled"
                 and order.submission_fingerprint is None
             ):
                 if order.delivery_id is None:
-                    draft = await self.repository.lock_live_draft(
-                        shop_id, submission.delivery_id
-                    )
+                    draft = await self.repository.lock_live_draft(shop_id, submission.delivery_id)
                     if draft is not None:
                         await self._absorb_selection(order, draft)
                 return _receipt(order), False
@@ -414,9 +375,7 @@ class OrderService:
                     raise OrderConflict
                 return _receipt(order), False
 
-            draft = await self.repository.lock_live_draft(
-                shop_id, submission.delivery_id
-            )
+            draft = await self.repository.lock_live_draft(shop_id, submission.delivery_id)
             if draft is None:
                 raise DeliverySelectionUnavailable
             draft.state = "accepted"

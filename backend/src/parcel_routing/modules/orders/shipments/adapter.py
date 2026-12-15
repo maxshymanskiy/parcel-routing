@@ -112,11 +112,7 @@ def _nova_poshta_payload(shipment: SandboxShipment, key: str) -> dict:
         recipient_address=shipment.point_code,
         payer="Recipient" if shipment.customer_pays else "Sender",
         payment_method="Cash" if shipment.customer_pays else "NonCash",
-        service=(
-            "WarehousePostomat"
-            if shipment.point_type == "locker"
-            else "WarehouseWarehouse"
-        ),
+        service=("WarehousePostomat" if shipment.point_type == "locker" else "WarehouseWarehouse"),
         weight_kg=sum(parcel.weight_g for parcel in shipment.parcels) / 1000,
         seats=len(places),
         places=places,
@@ -144,9 +140,7 @@ def _ukrposhta_payload(shipment: SandboxShipment) -> dict:
         for parcel in shipment.parcels
     ]
     # A local recipient record for each destination models an already saved client.
-    recipient_id = uuid5(
-        NAMESPACE_URL, f"parcel-routing-sandbox:ukrposhta:{shipment.point_code}"
-    )
+    recipient_id = uuid5(NAMESPACE_URL, f"parcel-routing-sandbox:ukrposhta:{shipment.point_code}")
     request = UkrposhtaRequest(
         sender=UkrposhtaCounterparty(uuid=TEST_SENDER),
         recipient=UkrposhtaCounterparty(uuid=recipient_id),
@@ -210,9 +204,7 @@ def _number(value: object) -> WaybillResult:
     return UnknownWaybill("INVALID_SANDBOX_RESPONSE")
 
 
-def _registration_result(
-    response: httpx.Response, carrier: CarrierCode
-) -> WaybillResult:
+def _registration_result(response: httpx.Response, carrier: CarrierCode) -> WaybillResult:
     if not response.is_success:
         return _failure(response)
     try:
@@ -261,9 +253,7 @@ class CarrierSandbox:
                         json=_nova_poshta_payload(shipment, key),
                     )
                 case "ukrposhta":
-                    headers["Authorization"] = (
-                        f"Bearer {self.ukrposhta_bearer.get_secret_value()}"
-                    )
+                    headers["Authorization"] = f"Bearer {self.ukrposhta_bearer.get_secret_value()}"
                     response = await self.client.post(
                         UKRPOSHTA_PATH,
                         headers=headers,
@@ -275,16 +265,12 @@ class CarrierSandbox:
                     if payload is None:
                         return RejectedWaybill("MEEST_DIMENSIONS_REQUIRED")
                     headers["token"] = key
-                    response = await self.client.post(
-                        MEEST_PATH, headers=headers, json=payload
-                    )
+                    response = await self.client.post(MEEST_PATH, headers=headers, json=payload)
         except httpx.RequestError:
             return UnknownWaybill("SANDBOX_UNAVAILABLE")
         return _registration_result(response, shipment.carrier_code)
 
-    async def reconcile(
-        self, carrier: CarrierCode, operation_id: UUID
-    ) -> ReconcileResult:
+    async def reconcile(self, carrier: CarrierCode, operation_id: UUID) -> ReconcileResult:
         """Ask the simulator what it committed for ``operation_id``.
 
         Only a 404 with the detail ``OPERATION_NOT_FOUND`` means "missing": the simulator has
@@ -302,10 +288,7 @@ class CarrierSandbox:
                 payload = response.json()
             except ValueError:
                 payload = None
-            if (
-                isinstance(payload, dict)
-                and payload.get("detail") == "OPERATION_NOT_FOUND"
-            ):
+            if isinstance(payload, dict) and payload.get("detail") == "OPERATION_NOT_FOUND":
                 return MissingWaybill()
             return UnknownWaybill("INVALID_SANDBOX_RESPONSE")
         if not response.is_success:

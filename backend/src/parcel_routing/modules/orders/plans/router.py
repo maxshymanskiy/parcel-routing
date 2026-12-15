@@ -81,9 +81,7 @@ async def record_decision(
     service: BatchPlanServiceDep,
 ) -> BatchRevision:
     return BatchRevision(
-        revision=await service.record_decision(
-            shop_id, staff.id, batch_id, order_id, request
-        )
+        revision=await service.record_decision(shop_id, staff.id, batch_id, order_id, request)
     )
 
 
@@ -97,9 +95,7 @@ async def lock_route(
     service: BatchPlanServiceDep,
 ) -> BatchRevision:
     return BatchRevision(
-        revision=await service.lock_route(
-            shop_id, staff.id, batch_id, order_id, request
-        )
+        revision=await service.lock_route(shop_id, staff.id, batch_id, order_id, request)
     )
 
 

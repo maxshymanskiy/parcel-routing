@@ -28,15 +28,11 @@ from .protocol import (
 from .repository import OperationConflict, Registration, SimulatorRepository
 
 
-async def invalid_request(
-    _request: Request, _exception: RequestValidationError
-) -> JSONResponse:
+async def invalid_request(_request: Request, _exception: RequestValidationError) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": "INVALID_FIELDS"})
 
 
-async def operation_conflict(
-    _request: Request, _exception: OperationConflict
-) -> JSONResponse:
+async def operation_conflict(_request: Request, _exception: OperationConflict) -> JSONResponse:
     return JSONResponse(status_code=409, content={"detail": "OPERATION_ID_CONFLICT"})
 
 
@@ -60,8 +56,7 @@ def create_app(settings: SimulatorSettings | None = None) -> FastAPI:
         if properties.seats != len(properties.places):
             raise HTTPException(status_code=422, detail="INVALID_FIELDS")
         number = repository.issue_number(
-            Registration(shop_id, "novaposhta", operation_id),
-            properties.model_dump_json(),
+            Registration(shop_id, "novaposhta", operation_id), properties.model_dump_json()
         )
         return {
             "success": True,
@@ -100,10 +95,7 @@ def create_app(settings: SimulatorSettings | None = None) -> FastAPI:
         number = repository.issue_number(
             Registration(shop_id, "meest", operation_id), request.model_dump_json()
         )
-        return {
-            "status": "OK",
-            "result": {"parcelID": str(operation_id), "barCode": number},
-        }
+        return {"status": "OK", "result": {"parcelID": str(operation_id), "barCode": number}}
 
     @app.get(RECONCILIATION_PATH + "/{carrier_code}/{operation_id}")
     def read_registration(
@@ -114,9 +106,7 @@ def create_app(settings: SimulatorSettings | None = None) -> FastAPI:
         authorization: Authorization = None,
     ) -> dict[str, str]:
         shop_id = authorize_shop(settings, bearer_token(authorization))
-        number = repository.read_number(
-            Registration(shop_id, carrier_code, operation_id)
-        )
+        number = repository.read_number(Registration(shop_id, carrier_code, operation_id))
         if number is None:
             raise HTTPException(status_code=404, detail="OPERATION_NOT_FOUND")
         return {"tracking_number": number}

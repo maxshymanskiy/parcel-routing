@@ -50,9 +50,7 @@ async def locked_orders(
     return [(route_lock, order) for route_lock, order in rows.tuples()]
 
 
-async def count_batch_orders(
-    session: AsyncSession, shop_id: UUID, batch_id: UUID
-) -> int:
+async def count_batch_orders(session: AsyncSession, shop_id: UUID, batch_id: UUID) -> int:
     return (
         await session.scalar(
             select(func.count())
@@ -68,10 +66,7 @@ async def registrations_in_batch(
 ) -> list[ShipmentRegistration]:
     query = (
         select(ShipmentRegistration)
-        .where(
-            ShipmentRegistration.shop_id == shop_id,
-            ShipmentRegistration.batch_id == batch_id,
-        )
+        .where(ShipmentRegistration.shop_id == shop_id, ShipmentRegistration.batch_id == batch_id)
         .order_by(ShipmentRegistration.created_at, ShipmentRegistration.id)
     )
     if lock:
@@ -103,9 +98,7 @@ async def get_registration_for_update(
     ).one()
 
 
-async def pending_parcel_ids(
-    session: AsyncSession, order_ids: Iterable[UUID]
-) -> set[UUID]:
+async def pending_parcel_ids(session: AsyncSession, order_ids: Iterable[UUID]) -> set[UUID]:
     """Active parcels of the orders that have not been handed over yet."""
     return set(
         await session.scalars(

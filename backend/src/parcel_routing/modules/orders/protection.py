@@ -32,9 +32,7 @@ class OrderDataProtection:
         self._contacts = Fernet(
             urlsafe_b64encode(digest(key, b"parcel-routing/order-contact/v1", "sha256"))
         )
-        self._submission_key = digest(
-            key, b"parcel-routing/order-submission/v1", "sha256"
-        )
+        self._submission_key = digest(key, b"parcel-routing/order-submission/v1", "sha256")
 
     def encrypt_contact(self, contact: OrderContact) -> bytes:
         return self._contacts.encrypt(contact.model_dump_json().encode())
@@ -53,10 +51,7 @@ class OrderDataProtection:
                 order.contact.name,
                 order.contact.phone,
                 order.allow_alternatives,
-                [
-                    [line.name, line.quantity, line.unit_price_kop]
-                    for line in order.items
-                ],
+                [[line.name, line.quantity, line.unit_price_kop] for line in order.items],
             ],
             ensure_ascii=False,
             separators=(",", ":"),

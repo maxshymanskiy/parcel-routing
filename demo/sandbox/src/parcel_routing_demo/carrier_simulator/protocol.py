@@ -32,9 +32,7 @@ class NovaPoshtaProperties(WireModel):
     payer: Literal["Sender", "Recipient"] = Field(alias="PayerType")
     payment_method: Literal["Cash", "NonCash"] = Field(alias="PaymentMethod")
     cargo: Literal["Parcel"] = Field(default="Parcel", alias="CargoType")
-    service: Literal["WarehouseWarehouse", "WarehousePostomat"] = Field(
-        alias="ServiceType"
-    )
+    service: Literal["WarehouseWarehouse", "WarehousePostomat"] = Field(alias="ServiceType")
     weight_kg: PositiveFloat = Field(alias="Weight")
     seats: PositiveInt = Field(alias="SeatsAmount")
     places: Annotated[list[NovaPoshtaPlace], Field(min_length=1, alias="OptionsSeat")]

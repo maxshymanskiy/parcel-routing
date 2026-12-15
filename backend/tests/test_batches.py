@@ -59,9 +59,7 @@ async def test_batch_operations_validate_shop_packing_and_revision_f10_f32(
 ) -> None:
     client = transactional_client
     account, shop, _ = await seed_staff(session, uuid4().hex, staff_password_hash)
-    outsider, other_shop, _ = await seed_staff(
-        session, uuid4().hex, staff_password_hash
-    )
+    outsider, other_shop, _ = await seed_staff(session, uuid4().hex, staff_password_hash)
     point = await seed_pickup_point(session)
     first = await prepared_order(session, shop, point, [2700, 1100])
     second = await prepared_order(session, shop, point, [800])
@@ -71,9 +69,7 @@ async def test_batch_operations_validate_shop_packing_and_revision_f10_f32(
     assert (await client.get(BATCHES)).status_code == 401
     assert (await sign_in(client, account)).status_code == 204
 
-    blocked = await client.post(
-        BATCHES, json={"order_ids": [str(first.id), str(incomplete.id)]}
-    )
+    blocked = await client.post(BATCHES, json={"order_ids": [str(first.id), str(incomplete.id)]})
     assert blocked.status_code == 409
     assert blocked.json()["detail"] == "ORDER_NOT_READY"
     assert await session.scalar(select(func.count()).select_from(Batch)) == 0
@@ -93,16 +89,13 @@ async def test_batch_operations_validate_shop_packing_and_revision_f10_f32(
     assert batch["strategy"] == "MIN_COST"
     assert batch["order_count"] == 1
     listed = (await client.get(BATCHES)).json()["items"]
-    assert {item["id"]: item["created_at"] for item in listed}[batch["id"]] == batch[
-        "created_at"
-    ]
+    assert {item["id"]: item["created_at"] for item in listed}[batch["id"]] == batch["created_at"]
     grouped = batch["orders"][0]
     assert grouped["order_id"] == str(first.id)
     assert [box["weight_g"] for box in grouped["parcels"]] == [2700, 1100]
     assert (await client.get(f"{ORDERS}?state=preparing")).json()["items"]
     assert str(first.id) not in {
-        item["order_id"]
-        for item in (await client.get(f"{ORDERS}?state=preparing")).json()["items"]
+        item["order_id"] for item in (await client.get(f"{ORDERS}?state=preparing")).json()["items"]
     }
 
     path = f"{BATCHES}/{batch['id']}"
@@ -111,25 +104,19 @@ async def test_batch_operations_validate_shop_packing_and_revision_f10_f32(
     assert (await client.get(path)).status_code == 404
     assert (await client.get(BATCHES)).json() == {"items": []}
     assert (
-        await client.patch(
-            path, json={"revision": batch["revision"], "strategy": "FASTEST"}
-        )
+        await client.patch(path, json={"revision": batch["revision"], "strategy": "FASTEST"})
     ).status_code == 404
 
     assert (await sign_in(client, account)).status_code == 204
     foreign_add = await client.post(
-        f"{path}/orders",
-        json={"revision": batch["revision"], "order_ids": [str(foreign.id)]},
+        f"{path}/orders", json={"revision": batch["revision"], "order_ids": [str(foreign.id)]}
     )
     assert foreign_add.status_code == 404
     adding = await client.post(f"{path}/orders", json=add)
     assert adding.status_code == 200
     updated = adding.json()
     assert updated["revision"] == batch["revision"] + 1
-    assert {order["order_id"] for order in updated["orders"]} == {
-        str(first.id),
-        str(second.id),
-    }
+    assert {order["order_id"] for order in updated["orders"]} == {str(first.id), str(second.id)}
     assert (await client.post(f"{path}/orders", json=add)).status_code == 409
     assert (await client.post(BATCHES, json={"order_ids": [str(first.id)]})).json()[
         "detail"
@@ -142,9 +129,9 @@ async def test_batch_operations_validate_shop_packing_and_revision_f10_f32(
     revision = strategy.json()["revision"]
     assert revision == updated["revision"] + 1
     assert strategy.json()["strategy"] == "FASTEST"
-    assert (
-        await client.patch(path, json={"revision": revision, "strategy": "FASTEST"})
-    ).json()["revision"] == revision
+    assert (await client.patch(path, json={"revision": revision, "strategy": "FASTEST"})).json()[
+        "revision"
+    ] == revision
 
     packing_path = f"{ORDERS}/{first.id}/parcels"
     assert (
@@ -153,9 +140,7 @@ async def test_batch_operations_validate_shop_packing_and_revision_f10_f32(
         )
     ).status_code == 409
     assert (
-        await client.delete(
-            f"{path}/orders/{first.id}", params={"revision": updated["revision"]}
-        )
+        await client.delete(f"{path}/orders/{first.id}", params={"revision": updated["revision"]})
     ).status_code == 409
     detach = await client.post(
         f"{ORDERS}/{first.id}/preparation",
@@ -196,9 +181,7 @@ async def test_handover_progress_and_partner_cancellation_f34_f40(
     revision = batch["revision"]
 
     assert (await sign_in(client, outsider)).status_code == 204
-    assert (
-        await client.post(handover, json={"parcel_ids": [first]})
-    ).status_code == 404
+    assert (await client.post(handover, json={"parcel_ids": [first]})).status_code == 404
     assert (await sign_in(client, account)).status_code == 204
 
     invalid = await client.post(handover, json={"parcel_ids": [first, str(uuid4())]})
@@ -235,9 +218,7 @@ async def test_handover_progress_and_partner_cancellation_f34_f40(
     assert active[0]["batch_id"] == batch["id"]
     assert (await client.get(ORDERS, params={"state": "sent"})).json()["items"] == []
     assert (
-        await client.delete(
-            f"{batch_path}/orders/{order.id}", params={"revision": revision + 1}
-        )
+        await client.delete(f"{batch_path}/orders/{order.id}", params={"revision": revision + 1})
     ).json()["detail"] == "ORDER_ALREADY_HANDED_OVER"
 
     closed = await client.post(handover, json={"parcel_ids": [first, third]})
@@ -273,14 +254,10 @@ async def test_handover_progress_and_partner_cancellation_f34_f40(
     )
 
 
-async def test_same_order_cannot_enter_two_batches_concurrently_f10(
-    session: AsyncSession,
-) -> None:
+async def test_same_order_cannot_enter_two_batches_concurrently_f10(session: AsyncSession) -> None:
     session_factory = async_sessionmaker(session.bind, expire_on_commit=False)
     key = uuid4().hex
-    shop = Shop(
-        name="Concurrent batch fixture", access_enabled=True, integration_key_hash=key
-    )
+    shop = Shop(name="Concurrent batch fixture", access_enabled=True, integration_key_hash=key)
     session.add(shop)
     point = await seed_pickup_point(session)
     order = await prepared_order(session, shop, point, [2700])
@@ -304,14 +281,10 @@ async def test_same_order_cannot_enter_two_batches_concurrently_f10(
                 return None
 
     try:
-        outcomes = await asyncio.wait_for(
-            asyncio.gather(attach(), attach()), timeout=10
-        )
+        outcomes = await asyncio.wait_for(asyncio.gather(attach(), attach()), timeout=10)
         (winner,) = [batch_id for batch_id in outcomes if batch_id is not None]
         assert (
-            await session.scalar(
-                select(ShopOrder.current_batch_id).where(ShopOrder.id == order_id)
-            )
+            await session.scalar(select(ShopOrder.current_batch_id).where(ShopOrder.id == order_id))
             == winner
         )
         assert (
@@ -376,9 +349,7 @@ async def test_sent_orders_keep_batch_and_agreed_route_f34(
     )
     await session.flush()
 
-    handed = await client.post(
-        f"{ORDERS}/{shipped.id}/handover", json={"parcel_ids": [box["id"]]}
-    )
+    handed = await client.post(f"{ORDERS}/{shipped.id}/handover", json={"parcel_ids": [box["id"]]})
     assert handed.json()["batch_closed"] is True
     sent = (await client.get(ORDERS, params={"state": "sent"})).json()["items"]
     assert len(sent) == 1
@@ -415,9 +386,7 @@ async def test_removing_the_last_waiting_order_closes_a_shipped_batch_f34(
     waiting = await prepared_order(session, shop, point, [800])
     assert (await sign_in(client, account)).status_code == 204
     batch = (
-        await client.post(
-            BATCHES, json={"order_ids": [str(shipped.id), str(waiting.id)]}
-        )
+        await client.post(BATCHES, json={"order_ids": [str(shipped.id), str(waiting.id)]})
     ).json()
     path = f"{BATCHES}/{batch['id']}"
     box = next(
@@ -425,14 +394,11 @@ async def test_removing_the_last_waiting_order_closes_a_shipped_batch_f34(
         for order in batch["orders"]
         if order["order_id"] == str(shipped.id)
     )
-    handed = await client.post(
-        f"{ORDERS}/{shipped.id}/handover", json={"parcel_ids": [box]}
-    )
+    handed = await client.post(f"{ORDERS}/{shipped.id}/handover", json={"parcel_ids": [box]})
     assert handed.json()["batch_closed"] is False
 
     removed = await client.delete(
-        f"{path}/orders/{waiting.id}",
-        params={"revision": handed.json()["batch_revision"]},
+        f"{path}/orders/{waiting.id}", params={"revision": handed.json()["batch_revision"]}
     )
     assert removed.status_code == 200
     assert removed.json()["is_open"] is False

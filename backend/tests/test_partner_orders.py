@@ -46,9 +46,7 @@ async def choose_point(client: httpx.AsyncClient, shop_id: UUID, point_id: UUID)
     return response.json()["delivery_id"]
 
 
-async def seed_partner(
-    session: AsyncSession, key: str, *, enabled: bool = True
-) -> Shop:
+async def seed_partner(session: AsyncSession, key: str, *, enabled: bool = True) -> Shop:
     shop = Shop(
         name=f"Test {uuid4()}",
         access_enabled=enabled,
@@ -82,9 +80,7 @@ def protection(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> OrderDataProtec
     from parcel_routing.modules.orders.dependencies import get_order_protection
 
     protector = OrderDataProtection(urlsafe_b64encode(TEST_MASTER_KEY).decode("ascii"))
-    monkeypatch.setitem(
-        app.dependency_overrides, get_order_protection, lambda: protector
-    )
+    monkeypatch.setitem(app.dependency_overrides, get_order_protection, lambda: protector)
     return protector
 
 
@@ -121,14 +117,9 @@ async def test_submission_consumes_draft_and_retries_original_purchase_f06(
     assert OrderContact.model_validate_json(
         Fernet(contact_key).decrypt(order.contact_ciphertext)
     ) == (OrderContact(name="Test Buyer", phone="+380000000001"))
-    assert (
-        order.submission_fingerprint is not None
-        and len(order.submission_fingerprint) == 32
-    )
+    assert order.submission_fingerprint is not None and len(order.submission_fingerprint) == 32
 
-    edited_contact = protection.encrypt_contact(
-        OrderContact(name="Edited", phone="+380000000002")
-    )
+    edited_contact = protection.encrypt_contact(OrderContact(name="Edited", phone="+380000000002"))
     order.contact_ciphertext = edited_contact
     order.draft_expires_at = datetime.now(UTC) - timedelta(seconds=1)
     await session.flush()
@@ -148,8 +139,7 @@ async def test_submission_consumes_draft_and_retries_original_purchase_f06(
     recomposed = await transactional_client.post(
         ORDERS,
         headers=headers,
-        json=submitted
-        | {"items": [{"name": "Кобзар", "quantity": 2, "unit_price_kop": 32000}]},
+        json=submitted | {"items": [{"name": "Кобзар", "quantity": 2, "unit_price_kop": 32000}]},
     )
     assert retried.status_code == 200
     assert retried.json() == created.json()
@@ -227,12 +217,8 @@ async def test_cancellation_before_purchase_reserves_order_and_consumes_late_dra
     headers = authorization(key)
     shop = await seed_partner(session, key)
     point = await seed_point(session)
-    first = await transactional_client.post(
-        CANCELLATIONS, headers=headers, json=REFERENCE
-    )
-    repeated = await transactional_client.post(
-        CANCELLATIONS, headers=headers, json=REFERENCE
-    )
+    first = await transactional_client.post(CANCELLATIONS, headers=headers, json=REFERENCE)
+    repeated = await transactional_client.post(CANCELLATIONS, headers=headers, json=REFERENCE)
     assert first.status_code == repeated.status_code == 200
     assert first.json() == repeated.json()
     assert first.json()["status"] == "CANCELLED"
@@ -240,9 +226,7 @@ async def test_cancellation_before_purchase_reserves_order_and_consumes_late_dra
     assert reserved is not None and reserved.delivery_id is None
 
     delivery_id = await choose_point(transactional_client, shop.id, point.id)
-    late = await transactional_client.post(
-        ORDERS, headers=headers, json=purchase(delivery_id)
-    )
+    late = await transactional_client.post(ORDERS, headers=headers, json=purchase(delivery_id))
     assert late.status_code == 200
     assert late.json() == first.json()
     await session.refresh(reserved)
@@ -323,22 +307,15 @@ async def test_concurrent_submission_and_cancellation_keep_one_order(
                     client.post(CANCELLATIONS, json=REFERENCE),
                 )
                 retry = await client.post(ORDERS, json=purchase(delivery_id))
-            assert sorted((first.status_code, second.status_code)) in (
-                [200, 200],
-                [200, 201],
-            )
+            assert sorted((first.status_code, second.status_code)) in ([200, 200], [200, 201])
             assert cancelled.status_code == retry.status_code == 200
             assert cancelled.json() == retry.json()
             assert cancelled.json()["status"] == "CANCELLED"
-            identifiers = {
-                response.json()["order_id"] for response in (first, second, cancelled)
-            }
+            identifiers = {response.json()["order_id"] for response in (first, second, cancelled)}
             assert len(identifiers) == 1
             async with db_helper.factory_session() as session:
                 rows = (
-                    await session.scalars(
-                        select(ShopOrder).where(ShopOrder.shop_id == shop_id)
-                    )
+                    await session.scalars(select(ShopOrder).where(ShopOrder.shop_id == shop_id))
                 ).all()
                 assert len(rows) == 1 and rows[0].state == "cancelled"
         finally:
@@ -350,11 +327,7 @@ async def test_concurrent_submission_and_cancellation_keep_one_order(
                         )
                     )
                 )
-                await session.execute(
-                    delete(ShopOrder).where(ShopOrder.shop_id == shop_id)
-                )
-                await session.execute(
-                    delete(PickupPoint).where(PickupPoint.id == point_id)
-                )
+                await session.execute(delete(ShopOrder).where(ShopOrder.shop_id == shop_id))
+                await session.execute(delete(PickupPoint).where(PickupPoint.id == point_id))
                 await session.execute(delete(Carrier).where(Carrier.id == carrier_id))
                 await session.execute(delete(Shop).where(Shop.id == shop_id))

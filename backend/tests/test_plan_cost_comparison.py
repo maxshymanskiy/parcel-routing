@@ -1,10 +1,6 @@
 import pytest
 
-from parcel_routing.modules.planning.costs import (
-    FixedAssignment,
-    Quote,
-    compare_order_reassignment,
-)
+from parcel_routing.modules.planning.costs import FixedAssignment, Quote, compare_order_reassignment
 from parcel_routing.shared.delivery import DeliveryPayer
 
 

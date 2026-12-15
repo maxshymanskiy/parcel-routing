@@ -9,12 +9,7 @@ from collections.abc import Sequence
 
 from sqlalchemy import RowMapping
 
-from parcel_routing.modules.planning.schemas import (
-    Assignment,
-    OrderInput,
-    ParcelInput,
-    TrialOption,
-)
+from parcel_routing.modules.planning.schemas import Assignment, OrderInput, ParcelInput, TrialOption
 
 from ..models import Parcel
 from .models import OrderDecision, RouteLock
@@ -45,9 +40,7 @@ def order_input(
         option = TrialOption.model_validate(decision.option)
         points = tuple(dict.fromkeys(item.point_id for item in option.assignments))
         if len(points) > 1:
-            assignment_points = {
-                item.parcel_id: item.point_id for item in option.assignments
-            }
+            assignment_points = {item.parcel_id: item.point_id for item in option.assignments}
         elif decision.kind == "required":
             approved_points = points
         else:
@@ -66,12 +59,9 @@ def order_input(
         approved_customer_kop=approved_price,
         approved_days=approved_days,
         decision_needs_revalidation=(
-            decision is not None
-            and decision.packing_revision != order["packing_revision"]
+            decision is not None and decision.packing_revision != order["packing_revision"]
         ),
-        locked_assignments=tuple(
-            Assignment.model_validate(item) for item in lock.assignments
-        )
+        locked_assignments=tuple(Assignment.model_validate(item) for item in lock.assignments)
         if lock
         else (),
     )

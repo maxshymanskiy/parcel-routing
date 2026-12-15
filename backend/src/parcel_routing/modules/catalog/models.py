@@ -5,14 +5,7 @@ from uuid import UUID, uuid4
 
 from geoalchemy2 import Geography
 from geoalchemy2.elements import WKBElement
-from sqlalchemy import (
-    CheckConstraint,
-    DateTime,
-    ForeignKey,
-    Index,
-    Text,
-    UniqueConstraint,
-)
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from parcel_routing.core.database import Base
@@ -22,9 +15,7 @@ class Carrier(Base):
     __tablename__ = "carrier"
     __table_args__ = (
         UniqueConstraint("adapter_code", name="uq_carrier_adapter_code"),
-        UniqueConstraint(
-            "delengine_company_id", name="uq_carrier_delengine_company_id"
-        ),
+        UniqueConstraint("delengine_company_id", name="uq_carrier_delengine_company_id"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -35,9 +26,7 @@ class Carrier(Base):
 class PickupPoint(Base):
     __tablename__ = "pickup_point"
     __table_args__ = (
-        UniqueConstraint(
-            "source", "carrier_id", "external_id", name="uq_pickup_point_source_id"
-        ),
+        UniqueConstraint("source", "carrier_id", "external_id", name="uq_pickup_point_source_id"),
         CheckConstraint("max_weight_g > 0", name="ck_pickup_point_positive_weight"),
         CheckConstraint("max_length_mm > 0", name="ck_pickup_point_positive_length"),
         CheckConstraint("max_width_mm > 0", name="ck_pickup_point_positive_width"),

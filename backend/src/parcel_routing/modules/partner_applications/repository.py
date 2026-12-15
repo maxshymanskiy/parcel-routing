@@ -40,9 +40,7 @@ async def lock_application(
     session: AsyncSession, application_id: UUID
 ) -> PartnerApplication | None:
     return await session.scalar(
-        select(PartnerApplication)
-        .where(PartnerApplication.id == application_id)
-        .with_for_update()
+        select(PartnerApplication).where(PartnerApplication.id == application_id).with_for_update()
     )
 
 

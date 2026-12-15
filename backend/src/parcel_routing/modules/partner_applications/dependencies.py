@@ -11,6 +11,4 @@ def get_partner_applications(session: SessionDep) -> PartnerApplicationService:
     return PartnerApplicationService(session)
 
 
-PartnerApplicationsDep = Annotated[
-    PartnerApplicationService, Depends(get_partner_applications)
-]
+PartnerApplicationsDep = Annotated[PartnerApplicationService, Depends(get_partner_applications)]

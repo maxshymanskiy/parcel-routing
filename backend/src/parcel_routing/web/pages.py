@@ -19,9 +19,7 @@ def page_headers(frame_ancestors: str = "'none'") -> dict[str, str]:
     }
 
 
-def render_page(
-    name: str, *, frame_ancestors: str = "'none'", **context: str
-) -> HTMLResponse:
+def render_page(name: str, *, frame_ancestors: str = "'none'", **context: str) -> HTMLResponse:
     """Fill the ``$name`` placeholders of a page template with escaped values."""
     source = (DIRECTORY / "pages" / name).read_text(encoding="utf-8")
     output = Template(source).substitute(

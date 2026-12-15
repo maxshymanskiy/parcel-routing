@@ -14,9 +14,7 @@ password_helper = PasswordHelper()
 partner_bearer = HTTPBearer(auto_error=False)
 
 
-def session_cookie(
-    *, name: str, lifetime: int, path: str, secure: bool
-) -> CookieTransport:
+def session_cookie(*, name: str, lifetime: int, path: str, secure: bool) -> CookieTransport:
     return CookieTransport(
         cookie_name=name,
         cookie_max_age=lifetime,

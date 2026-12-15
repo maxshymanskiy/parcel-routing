@@ -108,14 +108,11 @@ def _prepare_order(
             return PreparedOrder(
                 {}, {}, {}, (), None, (PlanningIssue(code="NO_ALLOWED_ASSIGNMENT"),)
             )
-        locked = order_option(
-            [assignments[parcel.id] for parcel in order.parcels], order.payer
-        )
+        locked = order_option([assignments[parcel.id] for parcel in order.parcels], order.payer)
         missing_fees = tuple(
             PlanningIssue(code="NO_HANDOVER_FEE", carrier_code=carrier)
             for carrier in sorted(
-                {item.carrier_code for item in locked.assignments}
-                - handover_costs.keys()
+                {item.carrier_code for item in locked.assignments} - handover_costs.keys()
             )
         )
         return PreparedOrder(
@@ -128,9 +125,7 @@ def _prepare_order(
             locked.assignments,
         )
     if not order.parcels:
-        return PreparedOrder(
-            {}, {}, {}, (), None, (PlanningIssue(code="NO_ALLOWED_ASSIGNMENT"),)
-        )
+        return PreparedOrder({}, {}, {}, (), None, (PlanningIssue(code="NO_ALLOWED_ASSIGNMENT"),))
 
     required_points = order.required_point_by_parcel
     allowed_points, changed_decision = point_selection(order)
@@ -160,18 +155,13 @@ def _prepare_order(
         ]
     else:
         routes = [
-            tuple(quotes[point_id].values())
-            for point_id in allowed_points
-            if point_id in quotes
+            tuple(quotes[point_id].values()) for point_id in allowed_points if point_id in quotes
         ]
     candidates = []
     offers = []
     for route in routes:
         offers.extend(offer for group in route for offer in group)
-        groups = [
-            tuple(offer for offer in group if not after_deadline(offer))
-            for group in route
-        ]
+        groups = [tuple(offer for offer in group if not after_deadline(offer)) for group in route]
         candidates.extend(options_for_points(groups, order.payer))
 
     cheapest_by_parcel = {}
@@ -205,19 +195,14 @@ def _prepare_order(
     ]
     origin = points.get(order.initial_point_id)
     if order.allow_alternatives and (origin is None or origin.distance_m is None):
-        issues.append(
-            PlanningIssue(code="MISSING_COORDINATES", point_id=order.initial_point_id)
-        )
+        issues.append(PlanningIssue(code="MISSING_COORDINATES", point_id=order.initial_point_id))
     if not options:
         issues.append(
             PlanningIssue(
                 code="DECISION_REQUIRES_REVIEW"
                 if candidates
                 or changed_decision
-                or (
-                    order.approved_days is not None
-                    and any(all(route) for route in routes)
-                )
+                or (order.approved_days is not None and any(all(route) for route in routes))
                 else "NO_ALLOWED_ASSIGNMENT"
             )
         )
@@ -255,9 +240,7 @@ def calculate_plan(
     defaults to the fees in ``tariffs``, and ``tariffs`` to :func:`.tariffs.demo_tariffs`.
     """
     tariffs = tariffs or demo_tariffs()
-    handover_costs = (
-        tariffs.handover_costs if handover_costs is None else handover_costs
-    )
+    handover_costs = tariffs.handover_costs if handover_costs is None else handover_costs
     if any(fee < 0 for fee in handover_costs.values()):
         raise ValueError("Handover fees must be nonnegative")
     prepared = {}
@@ -267,10 +250,7 @@ def calculate_plan(
         )
     selected_options = select_batch(
         orders,
-        {
-            order_id: prepared_order.options
-            for order_id, prepared_order in prepared.items()
-        },
+        {order_id: prepared_order.options for order_id, prepared_order in prepared.items()},
         handover_costs,
         strategy,
     )
@@ -306,9 +286,7 @@ def calculate_plan(
     )
 
     trial = None
-    selected_order = next(
-        (order for order in orders if order.id == trial_order_id), None
-    )
+    selected_order = next((order for order in orders if order.id == trial_order_id), None)
     if selected_order is not None:
         fixed = {}
         for order in orders:
@@ -321,17 +299,13 @@ def calculate_plan(
                 ).assignments
             }
             for parcel in order.parcels:
-                fixed[str(parcel.id)] = FixedAssignment(
-                    order.payer, assignments.get(parcel.id)
-                )
+                fixed[str(parcel.id)] = FixedAssignment(order.payer, assignments.get(parcel.id))
         trial_prepared = prepared[selected_order.id]
         trial = preview_order(
             selected_order,
             trial_prepared.points,
             trial_prepared.quotes,
-            selected_options.get(
-                selected_order.id, order_option((), selected_order.payer)
-            ),
+            selected_options.get(selected_order.id, order_option((), selected_order.payer)),
             fixed,
             handover_costs,
             strategy,
@@ -349,9 +323,7 @@ def calculate_plan(
         if issue.code in _COVERAGE_ISSUES
     )
     if trial is not None:
-        coverage.extend(
-            issue for issue in trial.issues if issue.code in _COVERAGE_ISSUES
-        )
+        coverage.extend(issue for issue in trial.issues if issue.code in _COVERAGE_ISSUES)
     return PlanResult(
         strategy=strategy,
         tariff_version=tariffs.version,

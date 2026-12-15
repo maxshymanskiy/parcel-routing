@@ -23,12 +23,7 @@ from parcel_routing.modules.planning.catalog_inputs import (
     calculate_catalog_plan,
     initial_pickup_tariffs,
 )
-from parcel_routing.modules.planning.schemas import (
-    OrderInput,
-    PlanResult,
-    PlanTotals,
-    TrialOption,
-)
+from parcel_routing.modules.planning.schemas import OrderInput, PlanResult, PlanTotals, TrialOption
 from parcel_routing.modules.planning.trial import allow_preview
 
 from ..batches.exceptions import BatchOrderNotFound, BatchRevisionConflict
@@ -118,13 +113,10 @@ def _best_option(
             return choice, option
         if (
             option.recommendation not in ("RECOMMENDED", "MANAGER_DECISION")
-            or {item.parcel_id: item.point_id for item in option.assignments}
-            == current_points
+            or {item.parcel_id: item.point_id for item in option.assignments} == current_points
         ):
             continue
-        gain = (current.customer_kop - option.customer_kop) - (
-            option.store_delta_kop or 0
-        )
+        gain = (current.customer_kop - option.customer_kop) - (option.store_delta_kop or 0)
         if best is None or gain > best[0]:
             best = (gain, choice, option)
     return (best[1], best[2]) if best else None
@@ -173,20 +165,14 @@ class BatchPlanService:
         committed before the tariff search, so the batch is not locked during it.
         ``include_display`` adds the map points or the initial-point tariffs and totals.
         """
-        batch = await get_batch(
-            self.session, shop_id, batch_id, revision=revision, read_lock=True
-        )
+        batch = await get_batch(self.session, shop_id, batch_id, revision=revision, read_lock=True)
         strategy = batch.strategy
         rows = await self.batches.list_orders(batch.id)
-        packing = await self.batches.packing_by_order(
-            [order["order_id"] for order in rows]
-        )
+        packing = await self.batches.packing_by_order([order["order_id"] for order in rows])
         working = [
             order
             for order in rows
-            if any(
-                parcel.handed_over_at is None for parcel in packing[order["order_id"]]
-            )
+            if any(parcel.handed_over_at is None for parcel in packing[order["order_id"]])
         ]
         ids = [order["order_id"] for order in working]
         if trial_order_id is not None and trial_order_id not in ids:
@@ -194,9 +180,7 @@ class BatchPlanService:
         decisions = await self.repository.latest_decisions(ids)
         locks = await self.repository.active_locks(batch.id)
         inputs = [
-            order_input(
-                order, packing[order_id], decisions.get(order_id), locks.get(order_id)
-            )
+            order_input(order, packing[order_id], decisions.get(order_id), locks.get(order_id))
             for order, order_id in zip(working, ids, strict=True)
         ]
         locked_ids = [order_id for order_id in ids if order_id in locks]
@@ -256,9 +240,7 @@ class BatchPlanService:
             plan, locked_ids, map_points, initial_tariffs, initial_totals, inputs
         )
 
-    async def suggest(
-        self, shop_id: UUID, batch_id: UUID, revision: int
-    ) -> SuggestionPage:
+    async def suggest(self, shop_id: UUID, batch_id: UUID, revision: int) -> SuggestionPage:
         """Try every order that allows alternatives; nothing changes until a buyer agrees.
 
         At most :data:`MAX_SUGGESTED_ORDERS` candidates are tried. Orders that are
@@ -269,9 +251,7 @@ class BatchPlanService:
         names = {order.id: order.external_order_id for order in base.inputs}
         skipped = []
         candidates = []
-        declined = await self.repository.declined_orders(
-            [order.id for order in base.inputs]
-        )
+        declined = await self.repository.declined_orders([order.id for order in base.inputs])
         await self.session.commit()
         for order in base.inputs:
             reason = _skip_reason(order, declined)
@@ -293,10 +273,7 @@ class BatchPlanService:
                 continue
             best = _best_option(
                 trial.current,
-                [
-                    ("best_single_point", trial.best_single_point),
-                    ("best_split", trial.best_split),
-                ],
+                [("best_single_point", trial.best_single_point), ("best_split", trial.best_split)],
             )
             if best is None:
                 continue
@@ -340,16 +317,12 @@ class BatchPlanService:
         trial_order_id: UUID | None = None,
     ) -> PlanResult:
         """Recalculate the plan and require it to be the one the manager reviewed."""
-        result = await self.calculate(
-            shop_id, batch_id, request.revision, trial_order_id
-        )
+        result = await self.calculate(shop_id, batch_id, request.revision, trial_order_id)
         if plan_token(result.plan) != request.token:
             raise BatchRevisionConflict
         return result.plan
 
-    async def _lock_order(
-        self, shop_id: UUID, batch_id: UUID, order_id: UUID
-    ) -> ShopOrder:
+    async def _lock_order(self, shop_id: UUID, batch_id: UUID, order_id: UUID) -> ShopOrder:
         await self.auth.lock_shop_for_changes(shop_id)
         order = await self.orders.lock_work_order(shop_id, order_id)
         if order is None or order.current_batch_id != batch_id:
@@ -370,11 +343,7 @@ class BatchPlanService:
         batch revision; a refusal is stored without it, so the plan stays valid.
         """
         plan = await self._reviewed_plan(shop_id, batch_id, request, order_id)
-        option = (
-            getattr(plan.trial, request.choice)
-            if plan.trial and request.choice
-            else None
-        )
+        option = getattr(plan.trial, request.choice) if plan.trial and request.choice else None
         if request.point_id is not None and plan.trial is not None:
             option = next(
                 (
@@ -401,9 +370,7 @@ class BatchPlanService:
                 kind=request.kind,
                 number=last + 1,
                 packing_revision=order.packing_revision,
-                option=option.model_dump(mode="json", exclude={"point_id"})
-                if option
-                else None,
+                option=option.model_dump(mode="json", exclude={"point_id"}) if option else None,
             )
         )
         if option is not None:
@@ -426,9 +393,7 @@ class BatchPlanService:
         the assignments until :meth:`release_route`.
         """
         plan = await self._reviewed_plan(shop_id, batch_id, request)
-        proposed = next(
-            (order for order in plan.orders if order.order_id == order_id), None
-        )
+        proposed = next((order for order in plan.orders if order.order_id == order_id), None)
         if proposed is None or not proposed.assignments:
             raise IncompletePlan
         order = await self._lock_order(shop_id, batch_id, order_id)
@@ -449,9 +414,7 @@ class BatchPlanService:
                 author_id=author_id,
                 decision_id=decision.id if decision else None,
                 packing_revision=order.packing_revision,
-                assignments=[
-                    item.model_dump(mode="json") for item in proposed.assignments
-                ],
+                assignments=[item.model_dump(mode="json") for item in proposed.assignments],
             )
         )
         batch.revision += 1
@@ -464,15 +427,13 @@ class BatchPlanService:
     ) -> int:
         """Release the order's route lock; without a lock the revision is unchanged."""
         await self._lock_order(shop_id, batch_id, order_id)
-        batch = await get_batch(
-            self.session, shop_id, batch_id, revision=revision, lock=True
-        )
+        batch = await get_batch(self.session, shop_id, batch_id, revision=revision, lock=True)
         lock = await self.repository.active_lock(order_id)
         if lock is None:
             return batch.revision
-        if await self.batches.has_handover(
-            order_id
-        ) or await has_blocking_registrations(self.session, lock.id):
+        if await self.batches.has_handover(order_id) or await has_blocking_registrations(
+            self.session, lock.id
+        ):
             raise PlanningConflict
         lock.released_at = datetime.now(UTC)
         batch.revision += 1
@@ -480,21 +441,15 @@ class BatchPlanService:
         await self.session.commit()
         return new_revision
 
-    async def list_versions(
-        self, shop_id: UUID, batch_id: UUID
-    ) -> list[VersionSummary]:
+    async def list_versions(self, shop_id: UUID, batch_id: UUID) -> list[VersionSummary]:
         await get_batch(self.session, shop_id, batch_id)
         versions = await self.repository.list_versions(batch_id)
         return [
-            VersionSummary(
-                id=version.id, revision=version.revision, created_at=version.created_at
-            )
+            VersionSummary(id=version.id, revision=version.revision, created_at=version.created_at)
             for version in versions
         ]
 
-    async def read_version(
-        self, shop_id: UUID, batch_id: UUID, version_id: UUID
-    ) -> VersionDetail:
+    async def read_version(self, shop_id: UUID, batch_id: UUID, version_id: UUID) -> VersionDetail:
         await get_batch(self.session, shop_id, batch_id)
         version = await self.repository.find_version(batch_id, version_id)
         if version is None:
@@ -530,9 +485,7 @@ class BatchPlanService:
         if plan.coverage_warnings and not request.acknowledge_coverage:
             raise CoverageAcknowledgementRequired
         await self.auth.lock_shop_for_changes(shop_id)
-        await get_batch(
-            self.session, shop_id, batch_id, revision=request.revision, lock=True
-        )
+        await get_batch(self.session, shop_id, batch_id, revision=request.revision, lock=True)
         version = await self.repository.version_for_review(
             batch_id, request.revision, request.token
         )

@@ -60,33 +60,23 @@ class SeedConflict(Exception):
 async def ensure_demo_manager(
     session: AsyncSession, shop_id: UUID, login: str, password: str
 ) -> None:
-    account = await session.scalar(
-        select(StaffAccount).where(StaffAccount.login == login)
-    )
+    account = await session.scalar(select(StaffAccount).where(StaffAccount.login == login))
     if account is None:
         active_member = await session.scalar(
             select(ShopMember).where(ShopMember.shop_id == shop_id, ShopMember.active)
         )
         if active_member is not None:
             raise SeedConflict("The shop already has an active staff member.")
-        account = StaffAccount(
-            login=login, password_hash=password_helper.hash(password)
-        )
+        account = StaffAccount(login=login, password_hash=password_helper.hash(password))
         session.add(account)
         await session.flush()
-        session.add(
-            ShopMember(
-                shop_id=shop_id, account_id=account.id, role="manager", active=True
-            )
-        )
+        session.add(ShopMember(shop_id=shop_id, account_id=account.id, role="manager", active=True))
         return
 
     member = await session.get(ShopMember, (shop_id, account.id))
     if member is None or not member.active:
         raise SeedConflict("The configured login already belongs to another account.")
-    password_matches, _ = password_helper.verify_and_update(
-        password, account.password_hash
-    )
+    password_matches, _ = password_helper.verify_and_update(password, account.password_hash)
     if not password_matches:
         raise SeedConflict("The configured password differs from the existing fixture.")
 
@@ -96,9 +86,7 @@ async def _seed_point(session: AsyncSession, point: DemoPoint) -> None:
         select(Carrier).where(Carrier.adapter_code == point.carrier_code)
     )
     if carrier is None:
-        carrier = Carrier(
-            adapter_code=point.carrier_code,
-        )
+        carrier = Carrier(adapter_code=point.carrier_code)
         session.add(carrier)
         await session.flush()
 
@@ -121,9 +109,7 @@ async def _seed_point(session: AsyncSession, point: DemoPoint) -> None:
                 address=point.address,
                 active=True,
                 snapshot_at=datetime.now(UTC),
-                location=WKTElement(
-                    f"POINT({point.longitude} {point.latitude})", srid=4326
-                ),
+                location=WKTElement(f"POINT({point.longitude} {point.latitude})", srid=4326),
                 max_weight_g=point.max_weight_g,
                 max_length_mm=600,
                 max_width_mm=450,
@@ -149,9 +135,7 @@ async def seed_demo(
     key_hash = hash_shop_key(shop_key)
     shop = await session.get(Shop, shop_id)
     if shop is None:
-        if await session.scalar(
-            select(Shop.id).where(Shop.integration_key_hash == key_hash)
-        ):
+        if await session.scalar(select(Shop.id).where(Shop.integration_key_hash == key_hash)):
             raise SeedConflict("Another shop already uses the configured key.")
         session.add(
             Shop(
@@ -206,9 +190,7 @@ def main() -> None:
     shop_key = os.environ.get("DEMO_STORE__SHOP_KEY")
     password = os.environ.get("PARCEL_ROUTING_DEMO_MANAGER_PASSWORD")
     if not shop_key or not password:
-        parser.error(
-            "set DEMO_STORE__SHOP_KEY and PARCEL_ROUTING_DEMO_MANAGER_PASSWORD"
-        )
+        parser.error("set DEMO_STORE__SHOP_KEY and PARCEL_ROUTING_DEMO_MANAGER_PASSWORD")
 
     login = os.environ.get("PARCEL_ROUTING_DEMO_MANAGER_LOGIN", "demo-manager")
     if not login.strip():

@@ -55,9 +55,7 @@ class AuthService:
         return await self._repository.enabled_shop(shop_id)
 
     @staticmethod
-    def widget_origin(
-        shop: Shop, legacy_origins: dict[UUID, BrowserOrigin]
-    ) -> str | None:
+    def widget_origin(shop: Shop, legacy_origins: dict[UUID, BrowserOrigin]) -> str | None:
         """The origin allowed to embed the widget: the shop's own, else the legacy one."""
         configured = legacy_origins.get(shop.id)
         return shop.widget_origin or (str(configured) if configured else None)

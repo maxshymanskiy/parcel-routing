@@ -32,9 +32,7 @@ async def get_new_orders(
     offset: Annotated[int, Query(ge=0, le=2**63 - 1)] = 0,
     state: WorkQueue = "accepted",
 ) -> NewOrderPage | PreparingOrderPage | TransferOrderPage | SentOrderPage:
-    return await service.list_work_orders(
-        shop_id, limit=limit, offset=offset, state=state
-    )
+    return await service.list_work_orders(shop_id, limit=limit, offset=offset, state=state)
 
 
 @router.post("/orders/{order_id}/preparation")

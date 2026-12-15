@@ -55,9 +55,7 @@ class PartnerApplicationService:
     async def submit(self, data: PartnerApplicationInput) -> PartnerApplicationReceipt:
         async with self.session.begin():
             application = await create_application(self.session, data)
-            return PartnerApplicationReceipt(
-                id=application.id, status=application.status
-            )
+            return PartnerApplicationReceipt(id=application.id, status=application.status)
 
     async def review_queue(self, *, limit: int, offset: int) -> ApplicationReviewPage:
         rows = await list_applications(self.session, limit=limit + 1, offset=offset)
@@ -66,9 +64,7 @@ class PartnerApplicationService:
             next_offset=offset + limit if len(rows) > limit else None,
         )
 
-    async def issue_invite(
-        self, application_id: UUID, data: InviteRequest
-    ) -> InviteReceipt:
+    async def issue_invite(self, application_id: UUID, data: InviteRequest) -> InviteReceipt:
         """Create an invitation token valid for :data:`INVITE_LIFETIME`.
 
         A pending application is invited; with ``resend``, an already invited one gets
@@ -81,10 +77,7 @@ class PartnerApplicationService:
         if application.status != expected_status:
             raise ApplicationStateChanged
 
-        if (
-            await AuthRepository(self.session).staff_by_login(application.email)
-            is not None
-        ):
+        if await AuthRepository(self.session).staff_by_login(application.email) is not None:
             raise OwnerLoginUnavailable
 
         token = token_urlsafe(32)
@@ -108,9 +101,7 @@ class PartnerApplicationService:
 
         try:
             async with self.session.begin():
-                application = await lock_application_by_invite(
-                    self.session, hash_shop_key(token)
-                )
+                application = await lock_application_by_invite(self.session, hash_shop_key(token))
                 if (
                     application is None
                     or application.invite_expires_at is None
@@ -123,8 +114,7 @@ class PartnerApplicationService:
                     raise InvalidInvitePassword
 
                 owner = await staff_user_manager(self.session).create(
-                    schemas.BaseUserCreate(email=application.email, password=password),
-                    safe=True,
+                    schemas.BaseUserCreate(email=application.email, password=password), safe=True
                 )
                 shop = Shop(
                     name=application.shop_name,
@@ -134,9 +124,7 @@ class PartnerApplicationService:
                 self.session.add(shop)
                 await self.session.flush()
                 self.session.add(
-                    ShopMember(
-                        shop_id=shop.id, account_id=owner.id, role="owner", active=True
-                    )
+                    ShopMember(shop_id=shop.id, account_id=owner.id, role="owner", active=True)
                 )
                 application.shop_id = shop.id
                 application.status = "active"

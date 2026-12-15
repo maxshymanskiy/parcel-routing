@@ -75,10 +75,7 @@ def test_checkout_defaults_alternatives_and_keeps_contact_phone(checkout_payload
 
     submission = OrderSubmission.model_validate(checkout_payload)
 
-    assert submission.model_dump(mode="json") == {
-        **checkout_payload,
-        "allow_alternatives": False,
-    }
+    assert submission.model_dump(mode="json") == {**checkout_payload, "allow_alternatives": False}
 
 
 @pytest.mark.parametrize(

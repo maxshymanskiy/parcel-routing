@@ -8,9 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from parcel_routing.modules.catalog.models import Carrier, PickupPoint
 from parcel_routing.modules.catalog.schemas import Point
 from parcel_routing.modules.catalog.service import load_points
-from parcel_routing.modules.planning.catalog_inputs import (
-    calculate_catalog_plan as calculate_plan,
-)
+from parcel_routing.modules.planning.catalog_inputs import calculate_catalog_plan as calculate_plan
 from parcel_routing.modules.planning.schemas import OrderInput, ParcelInput
 from parcel_routing.modules.planning.tariffs import (
     Band,
@@ -22,13 +20,9 @@ from parcel_routing.modules.planning.tariffs import (
 from parcel_routing.shared.delivery import DeliveryPayer
 
 
-def parcel(
-    number: int, weight_g: int, sides: tuple[int, int, int] | None = None
-) -> ParcelInput:
+def parcel(number: int, weight_g: int, sides: tuple[int, int, int] | None = None) -> ParcelInput:
     dimensions = (
-        dict(zip(("length_mm", "width_mm", "height_mm"), sides, strict=True))
-        if sides
-        else {}
+        dict(zip(("length_mm", "width_mm", "height_mm"), sides, strict=True)) if sides else {}
     )
     return ParcelInput(id=uuid4(), number=number, weight_g=weight_g, **dimensions)
 
@@ -50,9 +44,7 @@ def test_demo_tariffs_use_weight_bands_and_physical_limits_f15() -> None:
     higher, _ = quote_parcel(nova, parcel(1, 3_010), tariffs, tariffs.handover_costs)
     assert higher[0].category == "До 5 кг"
     low_limit = Point(uuid4(), "novaposhta", "branch", max_weight_g=3_000)
-    rejected, issues = quote_parcel(
-        low_limit, parcel(1, 3_500), tariffs, tariffs.handover_costs
-    )
+    rejected, issues = quote_parcel(low_limit, parcel(1, 3_500), tariffs, tariffs.handover_costs)
     assert not rejected and issues[0].code == "POINT_LIMIT_EXCEEDED"
     assert issues[0].fields == ("weight_g",)
 
@@ -66,18 +58,12 @@ def test_ukrposhta_branch_continues_with_unspecified_limits_f11_f15() -> None:
         )
         assert not issues
         assert (quotes[0].price_kop, quotes[0].weight_g) == (price, 2_700)
-    missing_height = ParcelInput(
-        id=uuid4(), number=1, weight_g=2_700, length_mm=200, width_mm=200
-    )
-    quotes, issues = quote_parcel(
-        branch, missing_height, tariffs, tariffs.handover_costs
-    )
+    missing_height = ParcelInput(id=uuid4(), number=1, weight_g=2_700, length_mm=200, width_mm=200)
+    quotes, issues = quote_parcel(branch, missing_height, tariffs, tariffs.handover_costs)
     assert not quotes and issues[0].code == "MISSING_MEASUREMENTS"
     assert issues[0].fields == ("height_mm",)
     other = Point(uuid4(), "meest", "branch")
-    quotes, issues = quote_parcel(
-        other, missing_height, tariffs, tariffs.handover_costs
-    )
+    quotes, issues = quote_parcel(other, missing_height, tariffs, tariffs.handover_costs)
     assert not quotes and issues[0].code == "UNKNOWN_POINT_LIMIT"
 
 
@@ -157,20 +143,13 @@ async def test_postgis_filters_limits_and_uses_nearest_priced_point_per_carrier_
         awaiting_fallback.id,
     }
     assert not {irrelevant.id, too_far.id, inactive.id, no_coords.id} & db_points.keys()
-    assert (
-        db_points[no_tariff.id].distance_m
-        < 500
-        < db_points[branch_b.id].distance_m
-        < 1000
-    )
+    assert db_points[no_tariff.id].distance_m < 500 < db_points[branch_b.id].distance_m < 1000
 
     order = working_order(branch_a, boxes)
     plan = await calculate_plan(session, [order], trial_order_id=order.id)
     assert {quote.point_id for quote in plan.orders[0].assignments} == {branch_a.id}
     assert plan.trial is not None and plan.trial.best_single_point is not None
-    assert {quote.point_id for quote in plan.trial.best_single_point.assignments} == {
-        branch_b.id
-    }
+    assert {quote.point_id for quote in plan.trial.best_single_point.assignments} == {branch_b.id}
     assert plan.trial.best_single_point.store_delta_kop == -1_000
     assert any(issue.code == "NO_SERVICE" for issue in plan.coverage_warnings)
 
@@ -203,21 +182,15 @@ async def test_trial_keeps_other_orders_fixed_and_does_not_authorize_points_f12_
     assert plan.trial.best_single_point.recommendation == "RECOMMENDED"
     assert {quote.point_id for quote in plan.orders[0].assignments} == {branch_a.id}
 
-    approved = first.model_copy(
-        update={"allowed_point_ids": (branch_a.id, branch_b.id)}
-    )
+    approved = first.model_copy(update={"allowed_point_ids": (branch_a.id, branch_b.id)})
     after_agreement = await calculate_plan(session, (approved, second, third))
     assert after_agreement.totals.store_total_kop == 28_000
-    assert {quote.point_id for quote in after_agreement.orders[0].assignments} == {
-        branch_b.id
-    }
+    assert {quote.point_id for quote in after_agreement.orders[0].assignments} == {branch_b.id}
     assert after_agreement.baseline.totals.store_total_kop == 30_000
     assert after_agreement.baseline.delta_store_kop == -2_000
 
 
-def price_table(
-    defaults: dict[str, list[tuple[int, int | None, int | None]]],
-) -> TariffCatalog:
+def price_table(defaults: dict[str, list[tuple[int, int | None, int | None]]]) -> TariffCatalog:
     return TariffCatalog(
         version="test",
         currency="UAH",
@@ -244,9 +217,7 @@ def price_table(
 
 
 @pytest.mark.anyio
-async def test_three_box_split_keeps_price_and_rest_of_batch_f12(
-    session: AsyncSession,
-) -> None:
+async def test_three_box_split_keeps_price_and_rest_of_batch_f12(session: AsyncSession) -> None:
     tariffs = price_table(
         {
             "example-a": [(2_100, 5_000, 2), (3_500, 6_000, 2)],
@@ -293,19 +264,13 @@ async def test_fastest_respects_buyer_price_and_known_agreement_f13_f17_f19(
     fast = await point(session, await carrier(session, "fast"), 0.002)
     optional_points = (slow.id, fast.id)
     order = working_order(slow, (parcel(1, 2_000),), allowed_point_ids=optional_points)
-    store_paid = await calculate_plan(
-        session, [order], strategy="FASTEST", tariffs=tariffs
-    )
+    store_paid = await calculate_plan(session, [order], strategy="FASTEST", tariffs=tariffs)
     assert store_paid.orders[0].assignments[0].point_id == fast.id
-    min_cost = await calculate_plan(
-        session, [order], strategy="MIN_COST", tariffs=tariffs
-    )
+    min_cost = await calculate_plan(session, [order], strategy="MIN_COST", tariffs=tariffs)
     assert min_cost.orders[0].assignments[0].point_id == slow.id
 
     customer = order.model_copy(update={"payer": DeliveryPayer.CUSTOMER})
-    customer_paid = await calculate_plan(
-        session, [customer], strategy="FASTEST", tariffs=tariffs
-    )
+    customer_paid = await calculate_plan(session, [customer], strategy="FASTEST", tariffs=tariffs)
     assert customer_paid.orders[0].assignments[0].point_id == slow.id
     assert customer_paid.orders[0].customer_kop == 6_000
 
@@ -314,18 +279,14 @@ async def test_fastest_respects_buyer_price_and_known_agreement_f13_f17_f19(
     )
     review = await calculate_plan(session, [promised], tariffs=tariffs)
     assert not review.totals.complete and not review.orders[0].assignments
-    assert any(
-        issue.code == "DECISION_REQUIRES_REVIEW" for issue in review.orders[0].issues
-    )
+    assert any(issue.code == "DECISION_REQUIRES_REVIEW" for issue in review.orders[0].issues)
 
 
 @pytest.mark.anyio
 async def test_partial_plan_has_explicit_issue_and_no_comparison_delta_f22(
     session: AsyncSession,
 ) -> None:
-    tariffs = price_table(
-        {"known": [(10_000, 5_000, None)], "unpriced": [(10_000, None, 1)]}
-    )
+    tariffs = price_table({"known": [(10_000, 5_000, None)], "unpriced": [(10_000, None, 1)]})
     known = await point(session, await carrier(session, "known"), None)
     unavailable = await point(session, await carrier(session, "unpriced"), 0.002)
     first = working_order(known, (parcel(1, 2_000),))
@@ -349,9 +310,7 @@ async def test_partial_plan_has_explicit_issue_and_no_comparison_delta_f22(
 
 
 @pytest.mark.anyio
-async def test_split_falls_back_per_assigned_boxes_f11_f12(
-    session: AsyncSession,
-) -> None:
+async def test_split_falls_back_per_assigned_boxes_f11_f12(session: AsyncSession) -> None:
     tariffs = price_table(
         {
             "origin": [(2_000, 5_000, 2), (4_000, 12_000, 2)],
@@ -366,9 +325,7 @@ async def test_split_falls_back_per_assigned_boxes_f11_f12(
     boxes = (parcel(1, 700), parcel(2, 3_000))
     order = working_order(initial, boxes, DeliveryPayer.CUSTOMER)
 
-    plan = await calculate_plan(
-        session, [order], trial_order_id=order.id, tariffs=tariffs
-    )
+    plan = await calculate_plan(session, [order], trial_order_id=order.id, tariffs=tariffs)
     assert plan.trial is not None and plan.trial.best_split is not None
     assert [quote.point_id for quote in plan.trial.best_split.assignments] == [
         initial.id,
@@ -380,9 +337,7 @@ async def test_split_falls_back_per_assigned_boxes_f11_f12(
     ] * 2
 
     lightweight = order.model_copy(update={"parcels": (boxes[0], parcel(2, 900))})
-    plan = await calculate_plan(
-        session, [lightweight], trial_order_id=order.id, tariffs=tariffs
-    )
+    plan = await calculate_plan(session, [lightweight], trial_order_id=order.id, tariffs=tariffs)
     assert plan.trial is not None and plan.trial.best_split is not None
     assert {quote.point_id for quote in plan.trial.best_split.assignments} == {
         initial.id,
@@ -431,7 +386,5 @@ async def test_agreement_uses_cheapest_service_within_promised_term_f13_f17(
     assert [(issue.code, issue.carrier_code) for issue in plan.coverage_warnings] == [
         ("NO_TARIFF_DATA", "uncovered")
     ]
-    fastest = await calculate_plan(
-        session, [order], strategy="FASTEST", tariffs=tariffs
-    )
+    fastest = await calculate_plan(session, [order], strategy="FASTEST", tariffs=tariffs)
     assert fastest.orders[0].assignments[0].service_code == "express"

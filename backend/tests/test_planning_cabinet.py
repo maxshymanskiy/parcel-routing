@@ -28,9 +28,7 @@ async def setup_batch(
     second = await prepared_order(session, shop, second_point, [6000])
     await session.flush()
     assert (await sign_in(client, account)).status_code == 204
-    created = await client.post(
-        BATCHES, json={"order_ids": [str(first.id), str(second.id)]}
-    )
+    created = await client.post(BATCHES, json={"order_ids": [str(first.id), str(second.id)]})
     assert created.status_code == 201, created.text
     return created.json(), first, second, first_point, second_point, shop, account
 
@@ -50,9 +48,7 @@ def request_for(snapshot: dict) -> dict:
 
 
 def planned_order(snapshot: dict, order_id: str) -> dict:
-    return next(
-        order for order in snapshot["plan"]["orders"] if order["order_id"] == order_id
-    )
+    return next(order for order in snapshot["plan"]["orders"] if order["order_id"] == order_id)
 
 
 @pytest.mark.parametrize("kind", ["approved", "required"])
@@ -85,9 +81,9 @@ async def test_trial_decisions_and_stale_previews_f12_f13_f14_f24(
     assert trial["initial_tariffs_kop"] == {}
     assert trial["plan"]["trial"]["best_single_point"]["store_delta_kop"] == -2_000
     assert trial["plan"]["trial"]["best_single_point"]["customer_kop"] == 0
-    assert {
-        item["point_id"] for item in planned_order(trial, first_id)["assignments"]
-    } == {initial_id}
+    assert {item["point_id"] for item in planned_order(trial, first_id)["assignments"]} == {
+        initial_id
+    }
     assert (
         planned_order(trial, second_id)["assignments"]
         == planned_order(initial_plan, second_id)["assignments"]
@@ -95,31 +91,23 @@ async def test_trial_decisions_and_stale_previews_f12_f13_f14_f24(
     assert await calculate(client, path, revision) == initial_plan
 
     endpoint = f"{path}/orders/{first_id}/decisions"
-    declined = await client.post(
-        endpoint, json={**request_for(trial), "kind": "declined"}
-    )
+    declined = await client.post(endpoint, json={**request_for(trial), "kind": "declined"})
     assert declined.status_code == 200 and declined.json() == {"revision": revision}
     assert await calculate(client, path, revision) == initial_plan
 
-    changed = await client.patch(
-        path, json={"revision": revision, "strategy": "FASTEST"}
-    )
+    changed = await client.patch(path, json={"revision": revision, "strategy": "FASTEST"})
     assert changed.status_code == 200
     revision = changed.json()["revision"]
     approve = {"kind": kind, "choice": "best_single_point"}
     stale = await client.post(endpoint, json={**request_for(trial), **approve})
-    assert (
-        stale.status_code == 409 and stale.json()["detail"] == "BATCH_REVISION_CONFLICT"
-    )
+    assert stale.status_code == 409 and stale.json()["detail"] == "BATCH_REVISION_CONFLICT"
     stale_token = await client.post(
         endpoint, json={"revision": revision, "token": trial["token"], **approve}
     )
     assert stale_token.status_code == 409
 
     current_trial = await calculate(client, path, revision, order_id=first_id)
-    approved = await client.post(
-        endpoint, json={**request_for(current_trial), **approve}
-    )
+    approved = await client.post(endpoint, json={**request_for(current_trial), **approve})
     assert approved.status_code == 200, approved.text
     assert approved.json() == {"revision": revision + 1}
     renewed = await calculate(client, path, revision + 1)
@@ -155,9 +143,7 @@ async def test_route_lock_partial_handover_and_plan_history_f23_f25_f26_f32_f34_
     assert new["locked_order_ids"] == [first_id]
     assert new_first["assignments"] == planned_order(old, first_id)["assignments"]
     assert (await client.post(lock_path, json=request_for(new))).status_code == 409
-    blocked = await client.delete(
-        f"{path}/orders/{first_id}", params={"revision": revision}
-    )
+    blocked = await client.delete(f"{path}/orders/{first_id}", params={"revision": revision})
     assert blocked.status_code == 409 and blocked.json()["detail"] == "ORDER_LOCKED"
     blocked = await client.post(
         f"{ORDERS}/{first_id}/preparation",
@@ -175,16 +161,12 @@ async def test_route_lock_partial_handover_and_plan_history_f23_f25_f26_f32_f34_
     assert frozen["plan"] == new["plan"]
     assert frozen["cancelled_order_ids"] == []
     assert (await client.post(versions, json=request_for(new))).json() == frozen
-    assert [item["id"] for item in (await client.get(versions)).json()] == [
-        frozen["id"]
-    ]
+    assert [item["id"] for item in (await client.get(versions)).json()] == [frozen["id"]]
 
     assert (await sign_in(client, outsider)).status_code == 204
     assert (await client.get(versions)).status_code == 404
     assert (await client.get(version_path)).status_code == 404
-    assert (
-        await client.post(f"{path}/calculate", json={"revision": revision})
-    ).status_code == 404
+    assert (await client.post(f"{path}/calculate", json={"revision": revision})).status_code == 404
     assert (await client.post(lock_path, json=request_for(new))).status_code == 404
     assert (await sign_in(client, account)).status_code == 204
 
@@ -193,16 +175,10 @@ async def test_route_lock_partial_handover_and_plan_history_f23_f25_f26_f32_f34_
         json={"parcel_ids": [new_first["assignments"][0]["parcel_id"]]},
     )
     assert marked.status_code == 200, marked.text
-    assert (
-        marked.json()["handed_over_count"] == 1
-        and marked.json()["is_complete"] is False
-    )
+    assert marked.json()["handed_over_count"] == 1 and marked.json()["is_complete"] is False
     after_handover = marked.json()["batch_revision"]
     remaining = await calculate(client, path, after_handover)
-    assert (
-        planned_order(remaining, first_id)["assignments"]
-        == new_first["assignments"][1:]
-    )
+    assert planned_order(remaining, first_id)["assignments"] == new_first["assignments"][1:]
     assert (
         planned_order(remaining, second_id)["assignments"]
         == planned_order(new, second_id)["assignments"]
@@ -219,9 +195,7 @@ async def test_route_lock_partial_handover_and_plan_history_f23_f25_f26_f32_f34_
     historical = await client.get(version_path)
     assert historical.status_code == 200
     assert historical.json() == {**frozen, "cancelled_order_ids": [second_id]}
-    assert (
-        await client.post(versions, json=request_for(new))
-    ).json() == historical.json()
+    assert (await client.post(versions, json=request_for(new))).json() == historical.json()
     current = await calculate(client, path, after_handover + 1)
     assert [order["order_id"] for order in current["plan"]["orders"]] == [first_id]
 
@@ -233,9 +207,7 @@ async def test_confirmation_blocks_incomplete_plans_and_requires_cover_ack_f22_f
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client = transactional_client
-    batch, _, second, _, _, shop, _ = await setup_batch(
-        client, session, staff_password_hash
-    )
+    batch, _, second, _, _, shop, _ = await setup_batch(client, session, staff_password_hash)
     path = f"{BATCHES}/{batch['id']}"
     revision = batch["revision"]
 
@@ -246,8 +218,7 @@ async def test_confirmation_blocks_incomplete_plans_and_requires_cover_ack_f22_f
     assert incomplete["plan"]["totals"]["complete"] is False
     assert incomplete["initial_tariffs_kop"][str(second.id)] is None
     failed = await client.post(
-        f"{path}/plan-versions",
-        json={**request_for(incomplete), "acknowledge_coverage": True},
+        f"{path}/plan-versions", json={**request_for(incomplete), "acknowledge_coverage": True}
     )
     assert failed.status_code == 409 and failed.json()["detail"] == "INCOMPLETE_PLAN"
     assert (await client.get(f"{path}/plan-versions")).json() == []
@@ -259,17 +230,14 @@ async def test_confirmation_blocks_incomplete_plans_and_requires_cover_ack_f22_f
     )
     covered = await calculate(client, path, revision)
     assert covered["plan"]["totals"]["complete"] is True
-    assert [item["code"] for item in covered["plan"]["coverage_warnings"]] == [
-        "NO_TARIFF_DATA"
-    ]
+    assert [item["code"] for item in covered["plan"]["coverage_warnings"]] == ["NO_TARIFF_DATA"]
     needs_ack = await client.post(f"{path}/plan-versions", json=request_for(covered))
     assert (
         needs_ack.status_code == 409
         and needs_ack.json()["detail"] == "COVERAGE_ACKNOWLEDGEMENT_REQUIRED"
     )
     confirmed = await client.post(
-        f"{path}/plan-versions",
-        json={**request_for(covered), "acknowledge_coverage": True},
+        f"{path}/plan-versions", json={**request_for(covered), "acknowledge_coverage": True}
     )
     assert confirmed.status_code == 200
     assert confirmed.json()["plan"] == covered["plan"]
@@ -295,8 +263,7 @@ async def test_changed_split_needs_fresh_approval_after_repacking_f07_f13(
     }
 
     approved = await client.post(
-        decisions,
-        json={**request_for(trial), "kind": "approved", "choice": "best_split"},
+        decisions, json={**request_for(trial), "kind": "approved", "choice": "best_split"}
     )
     assert approved.status_code == 200, approved.text
     revision = approved.json()["revision"]
@@ -348,9 +315,9 @@ async def test_changed_split_needs_fresh_approval_after_repacking_f07_f13(
     assert approved.status_code == 200, approved.text
     fresh = await calculate(client, path, approved.json()["revision"])
     assert fresh["plan"]["totals"]["complete"]
-    assert [
-        item["parcel_id"] for item in planned_order(fresh, order_id)["assignments"]
-    ] == [new_box_id]
+    assert [item["parcel_id"] for item in planned_order(fresh, order_id)["assignments"]] == [
+        new_box_id
+    ]
 
 
 @pytest.mark.parametrize("kind", ["approved", "required"])
@@ -364,9 +331,7 @@ async def test_record_named_nonbest_pickup_point_f13_f14(
     batch, first, second, initial, alternative, _, account = await setup_batch(
         client, session, staff_password_hash
     )
-    other_account, other_shop, _ = await seed_staff(
-        session, uuid4().hex, staff_password_hash
-    )
+    other_account, other_shop, _ = await seed_staff(session, uuid4().hex, staff_password_hash)
     operator = await carrier(session, "ukrposhta")
     named_point = await point(session, operator, 0.004)
     unoffered_point = await point(session, operator, 0.007)
@@ -375,9 +340,7 @@ async def test_record_named_nonbest_pickup_point_f13_f14(
 
     path = f"{BATCHES}/{batch['id']}"
     first_id = str(first.id)
-    initial_id, alternative_id, named_id = map(
-        str, (initial.id, alternative.id, named_point.id)
-    )
+    initial_id, alternative_id, named_id = map(str, (initial.id, alternative.id, named_point.id))
     trial = await calculate(client, path, batch["revision"], order_id=first_id)
     trial_result = trial["plan"]["trial"]
     offers = trial_result["single_point_options"]
@@ -389,10 +352,11 @@ async def test_record_named_nonbest_pickup_point_f13_f14(
     assert trial_result["best_single_point"] == {
         name: value for name, value in offers[0].items() if name != "point_id"
     }
-    assert [
-        {assignment["point_id"] for assignment in item["assignments"]}
-        for item in offers
-    ] == [{alternative_id}, {initial_id}, {named_id}]
+    assert [{assignment["point_id"] for assignment in item["assignments"]} for item in offers] == [
+        {alternative_id},
+        {initial_id},
+        {named_id},
+    ]
 
     decisions = f"{path}/orders/{first_id}/decisions"
     payload = {**request_for(trial), "kind": kind, "choice": "best_single_point"}
@@ -407,15 +371,11 @@ async def test_record_named_nonbest_pickup_point_f13_f14(
     )
     assert with_split.status_code == 422
     assert (await sign_in(client, other_account)).status_code == 204
-    assert (
-        await client.post(decisions, json={**payload, "point_id": named_id})
-    ).status_code == 404
+    assert (await client.post(decisions, json={**payload, "point_id": named_id})).status_code == 404
     assert (await sign_in(client, account)).status_code == 204
 
     for hidden_id in (uuid4(), unoffered_point.id, foreign_point.id):
-        refused = await client.post(
-            decisions, json={**payload, "point_id": str(hidden_id)}
-        )
+        refused = await client.post(decisions, json={**payload, "point_id": str(hidden_id)})
         assert refused.status_code == 409
         assert refused.json()["detail"] == "PLAN_CONFLICT"
 
@@ -431,9 +391,7 @@ async def test_record_named_nonbest_pickup_point_f13_f14(
         assert allowed_ids == chosen_ids == {named_id}
         review = await calculate(client, path, revision, order_id=first_id)
         assert review["plan"]["trial"]["single_point_options"] == []
-        assert (
-            review["plan"]["trial"]["issues"][0]["code"] == "ALTERNATIVES_NOT_ALLOWED"
-        )
+        assert review["plan"]["trial"]["issues"][0]["code"] == "ALTERNATIVES_NOT_ALLOWED"
     else:
         assert allowed_ids == {initial_id, named_id}
         assert chosen_ids == {initial_id}
@@ -535,10 +493,7 @@ async def test_batch_suggestions_wait_for_buyer_consent_f12_f13_f20(
 
     again = await client.post(f"{path}/suggestions", json={"revision": revision + 1})
     assert again.json()["items"] == []
-    assert {item["reason"] for item in again.json()["skipped"]} == {
-        "DECIDED",
-        "NOT_ALLOWED",
-    }
+    assert {item["reason"] for item in again.json()["skipped"]} == {"DECIDED", "NOT_ALLOWED"}
 
     listed = (await client.get(BATCHES)).json()["items"]
     summary = next(item for item in listed if item["id"] == batch["id"])

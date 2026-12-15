@@ -20,15 +20,11 @@ class PlanRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def latest_decisions(
-        self, order_ids: Sequence[UUID]
-    ) -> dict[UUID, OrderDecision]:
+    async def latest_decisions(self, order_ids: Sequence[UUID]) -> dict[UUID, OrderDecision]:
         """The newest approval or required point per order; refusals are ignored."""
         decisions = await self.session.scalars(
             select(OrderDecision)
-            .where(
-                OrderDecision.order_id.in_(order_ids), OrderDecision.kind != "declined"
-            )
+            .where(OrderDecision.order_id.in_(order_ids), OrderDecision.kind != "declined")
             .distinct(OrderDecision.order_id)
             .order_by(OrderDecision.order_id, OrderDecision.number.desc())
         )
@@ -46,25 +42,19 @@ class PlanRepository:
 
     async def last_decision_number(self, order_id: UUID) -> int:
         last = await self.session.scalar(
-            select(func.max(OrderDecision.number)).where(
-                OrderDecision.order_id == order_id
-            )
+            select(func.max(OrderDecision.number)).where(OrderDecision.order_id == order_id)
         )
         return last or 0
 
     async def active_locks(self, batch_id: UUID) -> dict[UUID, RouteLock]:
         locks = await self.session.scalars(
-            select(RouteLock).where(
-                RouteLock.batch_id == batch_id, RouteLock.released_at.is_(None)
-            )
+            select(RouteLock).where(RouteLock.batch_id == batch_id, RouteLock.released_at.is_(None))
         )
         return {lock.order_id: lock for lock in locks}
 
     async def active_lock(self, order_id: UUID) -> RouteLock | None:
         return await self.session.scalar(
-            select(RouteLock).where(
-                RouteLock.order_id == order_id, RouteLock.released_at.is_(None)
-            )
+            select(RouteLock).where(RouteLock.order_id == order_id, RouteLock.released_at.is_(None))
         )
 
     async def working_parcel_ids(self, order_id: UUID) -> set[UUID]:
@@ -78,9 +68,7 @@ class PlanRepository:
             )
         )
 
-    async def find_version(
-        self, batch_id: UUID, version_id: UUID
-    ) -> PlanVersion | None:
+    async def find_version(self, batch_id: UUID, version_id: UUID) -> PlanVersion | None:
         return await self.session.scalar(
             select(PlanVersion).where(
                 PlanVersion.batch_id == batch_id, PlanVersion.id == version_id
@@ -106,9 +94,7 @@ class PlanRepository:
         )
         return rows.all()
 
-    async def cancelled_order_ids(
-        self, shop_id: UUID, order_ids: Sequence[UUID]
-    ) -> list[UUID]:
+    async def cancelled_order_ids(self, shop_id: UUID, order_ids: Sequence[UUID]) -> list[UUID]:
         return list(
             await self.session.scalars(
                 select(ShopOrder.id).where(

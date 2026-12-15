@@ -19,17 +19,13 @@ app.mount("/assets", StaticFiles(directory=ASSETS), name="assets")
 
 @app.exception_handler(httpx.RequestError)
 async def partner_unavailable(_request: Request, _error: Exception) -> JSONResponse:
-    return JSONResponse(
-        {"detail": "PARTNER_UNAVAILABLE"}, status_code=status.HTTP_502_BAD_GATEWAY
-    )
+    return JSONResponse({"detail": "PARTNER_UNAVAILABLE"}, status_code=status.HTTP_502_BAD_GATEWAY)
 
 
 @app.get("/", response_class=HTMLResponse)
 async def storefront() -> HTMLResponse:
     origin = str(settings.parcel_routing_origin).rstrip("/")
-    query = urlencode(
-        {"shop_id": str(settings.shop_id), "city_katottg": settings.city_katottg}
-    )
+    query = urlencode({"shop_id": str(settings.shop_id), "city_katottg": settings.city_katottg})
     return render_page(
         "store.html",
         widget_origin=origin,
@@ -58,9 +54,7 @@ async def storefront() -> HTMLResponse:
 @app.get("/demo", response_class=HTMLResponse)
 async def widget_demo() -> HTMLResponse:
     origin = str(settings.parcel_routing_origin).rstrip("/")
-    query = urlencode(
-        {"shop_id": str(settings.shop_id), "city_katottg": settings.city_katottg}
-    )
+    query = urlencode({"shop_id": str(settings.shop_id), "city_katottg": settings.city_katottg})
     return render_page(
         "widget-demo.html", widget_origin=origin, widget_url=f"{origin}/widget?{query}"
     )
@@ -72,8 +66,7 @@ async def checkout(order: CheckoutOrder, client: PartnerClientDep) -> JSONRespon
     for line in order.cart:
         if line.book_id not in BOOKS_BY_ID:
             return JSONResponse(
-                {"detail": "UNKNOWN_BOOK"},
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                {"detail": "UNKNOWN_BOOK"}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT
             )
         quantities[line.book_id] += line.quantity
     # Names and prices come from the shop catalog, never from the browser.
@@ -95,9 +88,7 @@ async def checkout(order: CheckoutOrder, client: PartnerClientDep) -> JSONRespon
 
 @app.post("/checkout/cancel")
 async def cancel(order: OrderCancellation, client: PartnerClientDep) -> JSONResponse:
-    response = await client.post(
-        "/api/v1/orders/cancellations", json=order.model_dump(mode="json")
-    )
+    response = await client.post("/api/v1/orders/cancellations", json=order.model_dump(mode="json"))
     return partner_receipt(response)
 
 

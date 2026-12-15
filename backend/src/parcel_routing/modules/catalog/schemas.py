@@ -16,10 +16,7 @@ class PickupPointQuery(BaseModel):
     point_type: PointType | None = None
     q: (
         Annotated[
-            str,
-            StringConstraints(
-                strip_whitespace=True, max_length=100, pattern=r"^[^\x00]+$"
-            ),
+            str, StringConstraints(strip_whitespace=True, max_length=100, pattern=r"^[^\x00]+$")
         ]
         | None
     ) = None

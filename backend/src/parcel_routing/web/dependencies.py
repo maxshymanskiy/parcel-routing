@@ -31,9 +31,7 @@ async def get_widget_config(
     """
     auth = AuthService(session)
     shop = await auth.enabled_shop(shop_id)
-    origin = (
-        auth.widget_origin(shop, settings.widget_origins) if shop is not None else None
-    )
+    origin = auth.widget_origin(shop, settings.widget_origins) if shop is not None else None
     if origin is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "WIDGET_UNAVAILABLE")
     return WidgetConfig(shop_id, city_katottg, origin.rstrip("/"))

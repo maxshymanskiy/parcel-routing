@@ -121,9 +121,7 @@ class Baseline(PlanningModel):
 class TrialOption(OrderOption):
     store_batch_kop: int
     store_delta_kop: int | None
-    recommendation: Literal[
-        "RECOMMENDED", "MANAGER_DECISION", "NO_IMPROVEMENT", "INCOMPLETE"
-    ]
+    recommendation: Literal["RECOMMENDED", "MANAGER_DECISION", "NO_IMPROVEMENT", "INCOMPLETE"]
 
 
 class SinglePointTrialOption(TrialOption):

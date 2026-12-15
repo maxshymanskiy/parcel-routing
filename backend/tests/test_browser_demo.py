@@ -23,9 +23,7 @@ async def test_widget_uses_only_the_configured_parent_origin_f04(
 ) -> None:
     from parcel_routing.core.config import settings
 
-    shop = Shop(
-        name="Widget test", integration_key_hash=str(uuid4()), access_enabled=True
-    )
+    shop = Shop(name="Widget test", integration_key_hash=str(uuid4()), access_enabled=True)
     session.add(shop)
     await session.flush()
     params = {"shop_id": str(shop.id), "city_katottg": CITY}
@@ -34,8 +32,7 @@ async def test_widget_uses_only_the_configured_parent_origin_f04(
     origin = TypeAdapter(BrowserOrigin).validate_python(STORE_ORIGIN)
     monkeypatch.setitem(settings.widget_origins, shop.id, origin)
     page = await transactional_client.get(
-        "/widget",
-        params=params | {"origin": "https://unregistered.example", "theme": "dark"},
+        "/widget", params=params | {"origin": "https://unregistered.example", "theme": "dark"}
     )
     assert page.status_code == 200
     assert page.headers["Content-Security-Policy"] == f"frame-ancestors {STORE_ORIGIN}"
@@ -57,8 +54,7 @@ async def test_cabinet_serves_the_react_build_for_client_routes(
 
     (tmp_path / "assets").mkdir()
     (tmp_path / "index.html").write_text(
-        '<meta name="map-tiles" content="__MAP_TILES__"><div id="root"></div>',
-        encoding="utf-8",
+        '<meta name="map-tiles" content="__MAP_TILES__"><div id="root"></div>', encoding="utf-8"
     )
     (tmp_path / "assets" / "index-abc.js").write_text("export {}", encoding="utf-8")
     monkeypatch.setattr(settings, "cabinet_dist", tmp_path)

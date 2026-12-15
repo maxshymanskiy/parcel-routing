@@ -40,10 +40,7 @@ class OrderRepository:
                 ShopOrder.delivery_payer,
                 ShopOrder.allow_alternatives,
             )
-            .where(
-                ShopOrder.shop_id == shop_id,
-                ShopOrder.initial_pickup_point_id.is_not(None),
-            )
+            .where(ShopOrder.shop_id == shop_id, ShopOrder.initial_pickup_point_id.is_not(None))
             .order_by(ShopOrder.external_order_id, ShopOrder.id)
             .offset(offset)
             .limit(limit + 1)
@@ -67,17 +64,12 @@ class OrderRepository:
                     counts.c.handed_over_count,
                 )
                 .join(counts, ShopOrder.id == counts.c.order_id)
-                .where(
-                    ShopOrder.state == "preparing",
-                    ShopOrder.current_batch_id.is_not(None),
-                )
+                .where(ShopOrder.state == "preparing", ShopOrder.current_batch_id.is_not(None))
             )
             ready_count = counts.c.handed_over_count
             total_count = counts.c.parcel_count
             query = query.where(
-                ready_count == total_count
-                if state == "sent"
-                else ready_count < total_count
+                ready_count == total_count if state == "sent" else ready_count < total_count
             )
             if state == "sent":
                 # The newest shipments come first.
@@ -103,9 +95,7 @@ class OrderRepository:
                     & (packing.c.parcel_count == packing.c.weighed_count)
                 ).label("ready_for_batch"),
             )
-        query = query.where(
-            ShopOrder.state == state, ShopOrder.current_batch_id.is_(None)
-        )
+        query = query.where(ShopOrder.state == state, ShopOrder.current_batch_id.is_(None))
         return (await self.session.execute(query)).mappings().all()
 
     async def sent_parcels(self, order_ids: Sequence[UUID]) -> list[Parcel]:
@@ -128,9 +118,7 @@ class OrderRepository:
         """The latest buyer agreement per order, as the planner applies it."""
         decisions = await self.session.scalars(
             select(OrderDecision)
-            .where(
-                OrderDecision.order_id.in_(order_ids), OrderDecision.kind != "declined"
-            )
+            .where(OrderDecision.order_id.in_(order_ids), OrderDecision.kind != "declined")
             .distinct(OrderDecision.order_id)
             .order_by(OrderDecision.order_id, OrderDecision.number.desc())
         )
@@ -158,28 +146,19 @@ class OrderRepository:
 
     async def current_parcels(self, order_id: UUID) -> list[Parcel]:
         parcels = await self.session.scalars(
-            select(Parcel)
-            .where(Parcel.order_id == order_id, Parcel.active)
-            .order_by(Parcel.number)
+            select(Parcel).where(Parcel.order_id == order_id, Parcel.active).order_by(Parcel.number)
         )
         return list(parcels)
 
-    async def lock_by_reference(
-        self, shop_id: UUID, external_order_id: str
-    ) -> ShopOrder | None:
+    async def lock_by_reference(self, shop_id: UUID, external_order_id: str) -> ShopOrder | None:
         """Lock the shop's order by the number the shop gave it."""
         return await self.session.scalar(
             select(ShopOrder)
-            .where(
-                ShopOrder.shop_id == shop_id,
-                ShopOrder.external_order_id == external_order_id,
-            )
+            .where(ShopOrder.shop_id == shop_id, ShopOrder.external_order_id == external_order_id)
             .with_for_update()
         )
 
-    async def lock_live_draft(
-        self, shop_id: UUID, delivery_id: str
-    ) -> ShopOrder | None:
+    async def lock_live_draft(self, shop_id: UUID, delivery_id: str) -> ShopOrder | None:
         """Lock the draft with this selection id if it has not expired.
 
         A ``delivery_id`` that is not a UUID matches nothing.
@@ -251,8 +230,6 @@ async def order_lines(
     )
     for row in rows:
         lines[row.order_id].append(
-            OrderLine(
-                name=row.name, quantity=row.quantity, unit_price_kop=row.unit_price_kop
-            )
+            OrderLine(name=row.name, quantity=row.quantity, unit_price_kop=row.unit_price_kop)
         )
     return lines

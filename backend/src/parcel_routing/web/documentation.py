@@ -17,6 +17,4 @@ async def serve_documentation(path: str, request: Request) -> Response:
             '<p><a href="/#quick-start">Швидкий старт</a></p></body></html>',
             status_code=503,
         )
-    return await StaticFiles(directory=directory, html=True).get_response(
-        path, request.scope
-    )
+    return await StaticFiles(directory=directory, html=True).get_response(path, request.scope)

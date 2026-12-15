@@ -66,9 +66,7 @@ async def test_each_carrier_serializes_its_multi_parcel_request(
             case "ukrposhta":
                 return httpx.Response(201, json={"barcode": number})
             case "meest":
-                return httpx.Response(
-                    200, json={"status": "OK", "result": {"barCode": number}}
-                )
+                return httpx.Response(200, json={"status": "OK", "result": {"barCode": number}})
 
     shipment = example_shipment(carrier)
     async with httpx.AsyncClient(
@@ -96,9 +94,7 @@ async def test_each_carrier_serializes_its_multi_parcel_request(
             assert first["volumetricLength"] == 25.1
             assert second["weight"] == 0.9
         case "ukrposhta":
-            assert (
-                post.headers["Authorization"] == "Bearer " + BEARER.get_secret_value()
-            )
+            assert post.headers["Authorization"] == "Bearer " + BEARER.get_secret_value()
             assert post.url.params["token"] == KEY_A.get_secret_value()
             assert data["paidByRecipient"] is True
             first, second = data["parcels"]
@@ -121,17 +117,10 @@ async def test_each_carrier_serializes_its_multi_parcel_request(
         (b'{"detail":"OPERATION_NOT_FOUND"}', MissingWaybill()),
     ],
 )
-async def test_only_sandbox_operation_not_found_allows_a_retry_f37(
-    body, expected
-) -> None:
+async def test_only_sandbox_operation_not_found_allows_a_retry_f37(body, expected) -> None:
     transport = httpx.MockTransport(lambda _: httpx.Response(404, content=body))
-    async with httpx.AsyncClient(
-        transport=transport, base_url="http://sandbox"
-    ) as client:
-        assert (
-            await CarrierSandbox(client, KEY_A, BEARER).reconcile("meest", uuid4())
-            == expected
-        )
+    async with httpx.AsyncClient(transport=transport, base_url="http://sandbox") as client:
+        assert await CarrierSandbox(client, KEY_A, BEARER).reconcile("meest", uuid4()) == expected
 
 
 async def test_meest_requires_dimensions_before_the_request() -> None:
@@ -142,6 +131,6 @@ async def test_meest_requires_dimensions_before_the_request() -> None:
     async with httpx.AsyncClient(
         transport=httpx.MockTransport(unexpected_request), base_url="http://sandbox"
     ) as client:
-        assert await CarrierSandbox(client, KEY_A, BEARER).register(
-            shipment
-        ) == RejectedWaybill("MEEST_DIMENSIONS_REQUIRED")
+        assert await CarrierSandbox(client, KEY_A, BEARER).register(shipment) == RejectedWaybill(
+            "MEEST_DIMENSIONS_REQUIRED"
+        )

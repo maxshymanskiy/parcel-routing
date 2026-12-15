@@ -26,9 +26,7 @@ class BatchRepository:
         """The shop's batch; ``lock`` takes a write lock and ``read_lock`` a shared one."""
         query = select(Batch).where(Batch.id == batch_id, Batch.shop_id == shop_id)
         if lock or read_lock:
-            query = query.with_for_update(read=read_lock).execution_options(
-                populate_existing=True
-            )
+            query = query.with_for_update(read=read_lock).execution_options(populate_existing=True)
         return await self.session.scalar(query)
 
     async def list_open(self, shop_id: UUID) -> Sequence[RowMapping]:
@@ -52,9 +50,7 @@ class BatchRepository:
                 .scalar_subquery()
             )
 
-        locked = exists().where(
-            RouteLock.order_id == ShopOrder.id, RouteLock.released_at.is_(None)
-        )
+        locked = exists().where(RouteLock.order_id == ShopOrder.id, RouteLock.released_at.is_(None))
         rows = await self.session.execute(
             select(
                 Batch.id,
@@ -74,9 +70,7 @@ class BatchRepository:
     async def numbers(self, shop_id: UUID) -> dict[UUID, int]:
         """Stable batch numbers: the position among every batch of the shop by creation."""
         ids = await self.session.scalars(
-            select(Batch.id)
-            .where(Batch.shop_id == shop_id)
-            .order_by(Batch.created_at, Batch.id)
+            select(Batch.id).where(Batch.shop_id == shop_id).order_by(Batch.created_at, Batch.id)
         )
         return {batch_id: number for number, batch_id in enumerate(ids, start=1)}
 
@@ -84,8 +78,7 @@ class BatchRepository:
         """True when the batch has orders and the carrier took every active box."""
         boxes = await self.session.execute(
             select(
-                func.count(Parcel.id),
-                func.count(Parcel.id).filter(Parcel.handed_over_at.is_(None)),
+                func.count(Parcel.id), func.count(Parcel.id).filter(Parcel.handed_over_at.is_(None))
             )
             .join(ShopOrder, Parcel.order_id == ShopOrder.id)
             .where(ShopOrder.current_batch_id == batch_id, Parcel.active)
@@ -93,9 +86,7 @@ class BatchRepository:
         total, pending = boxes.one()
         return total > 0 and pending == 0
 
-    async def packing_by_order(
-        self, order_ids: Sequence[UUID]
-    ) -> dict[UUID, list[Parcel]]:
+    async def packing_by_order(self, order_ids: Sequence[UUID]) -> dict[UUID, list[Parcel]]:
         """Active parcels of each order by number; every order has a key, maybe empty."""
         if not order_ids:
             return {}
@@ -125,9 +116,7 @@ class BatchRepository:
         )
         return rows.mappings().all()
 
-    async def lock_orders(
-        self, shop_id: UUID, order_ids: Sequence[UUID]
-    ) -> list[ShopOrder]:
+    async def lock_orders(self, shop_id: UUID, order_ids: Sequence[UUID]) -> list[ShopOrder]:
         """Lock the shop's non-draft orders among ``order_ids``, in id order."""
         return list(
             await self.session.scalars(

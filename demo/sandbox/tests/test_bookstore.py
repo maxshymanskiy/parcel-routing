@@ -14,9 +14,7 @@ DEMO_SHOP_ID = "74b0804a-1ce3-41d3-9d67-04d6b5f11543"
 
 
 @pytest.fixture(params=["CUSTOMER", "STORE"])
-def demo_app(
-    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
-) -> FastAPI:
+def demo_app(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> FastAPI:
     monkeypatch.setenv("DEMO_STORE__SHOP_ID", DEMO_SHOP_ID)
     monkeypatch.setenv("DEMO_STORE__SHOP_KEY", "test-private-demo-key")
     monkeypatch.setenv("DEMO_STORE__PARCEL_ROUTING_ORIGIN", ROUTING_ORIGIN)
@@ -51,10 +49,7 @@ async def test_bookstore_embeds_widget_without_exposing_its_server_key_f29(
             assert "cart" not in body
         return httpx.Response(
             200 if cancelled else 201,
-            json={
-                "order_id": "test-order",
-                "status": "CANCELLED" if cancelled else "ACCEPTED",
-            },
+            json={"order_id": "test-order", "status": "CANCELLED" if cancelled else "ACCEPTED"},
         )
 
     async def mock_partner_client() -> AsyncIterator[httpx.AsyncClient]:
@@ -63,9 +58,7 @@ async def test_bookstore_embeds_widget_without_exposing_its_server_key_f29(
         ) as client:
             yield client
 
-    monkeypatch.setitem(
-        demo_app.dependency_overrides, get_partner_client, mock_partner_client
-    )
+    monkeypatch.setitem(demo_app.dependency_overrides, get_partner_client, mock_partner_client)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(demo_app), base_url=STORE_ORIGIN
     ) as client:
@@ -76,9 +69,7 @@ async def test_bookstore_embeds_widget_without_exposing_its_server_key_f29(
             json={
                 "external_order_id": "DEMO-1042",
                 "delivery_id": str(uuid4()),
-                "delivery_payer": "STORE"
-                if settings.delivery_payer == "CUSTOMER"
-                else "CUSTOMER",
+                "delivery_payer": "STORE" if settings.delivery_payer == "CUSTOMER" else "CUSTOMER",
                 "contact": {"name": "Test Customer", "phone": "+380000000000"},
                 "cart": [
                     {"book_id": "kobzar", "quantity": 1},
@@ -101,15 +92,10 @@ async def test_bookstore_embeds_widget_without_exposing_its_server_key_f29(
         )
 
     assert page.status_code == script.status_code == 200
-    assert (
-        f"{ROUTING_ORIGIN}/widget?shop_id={DEMO_SHOP_ID}&amp;city_katottg={CITY}"
-        in page.text
-    )
+    assert f"{ROUTING_ORIGIN}/widget?shop_id={DEMO_SHOP_ID}&amp;city_katottg={CITY}" in page.text
     assert "test-private-demo-key" not in page.text + script.text
     assert order.status_code == 201 and order.json()["status"] == "ACCEPTED"
-    assert (
-        cancellation.status_code == 200 and cancellation.json()["status"] == "CANCELLED"
-    )
+    assert cancellation.status_code == 200 and cancellation.json()["status"] == "CANCELLED"
     assert upstream_requests == ["/api/v1/orders", "/api/v1/orders/cancellations"]
     assert forwarded_payers == [settings.delivery_payer]
     assert forwarded_items == [

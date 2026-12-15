@@ -26,9 +26,7 @@ class Batch(Base):
     __tablename__ = "batch"
     __table_args__ = (
         UniqueConstraint("id", "shop_id", name="uq_batch_id_shop"),
-        CheckConstraint(
-            "strategy IN ('MIN_COST', 'FASTEST')", name="ck_batch_strategy"
-        ),
+        CheckConstraint("strategy IN ('MIN_COST', 'FASTEST')", name="ck_batch_strategy"),
         CheckConstraint("revision >= 0", name="ck_batch_revision"),
     )
 
@@ -37,9 +35,7 @@ class Batch(Base):
     strategy: Mapped[str] = mapped_column(Text, server_default="MIN_COST")
     revision: Mapped[int] = mapped_column(server_default="0")
     is_open: Mapped[bool] = mapped_column(server_default=true())
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class ShopOrder(Base):
@@ -55,9 +51,7 @@ class ShopOrder(Base):
             "current_batch_id IS NULL OR state = 'preparing'",
             name="ck_shop_order_batch_preparation",
         ),
-        UniqueConstraint(
-            "shop_id", "external_order_id", name="uq_shop_order_shop_external_id"
-        ),
+        UniqueConstraint("shop_id", "external_order_id", name="uq_shop_order_shop_external_id"),
         CheckConstraint(
             "num_nonnulls(delivery_id, initial_pickup_point_id, draft_expires_at) IN (0, 3)",
             name="ck_shop_order_selection",
@@ -67,9 +61,7 @@ class ShopOrder(Base):
             "submission_fingerprint) IN (0, 4)",
             name="ck_shop_order_submission",
         ),
-        CheckConstraint(
-            "delivery_payer IN ('STORE', 'CUSTOMER')", name="ck_shop_order_payer"
-        ),
+        CheckConstraint("delivery_payer IN ('STORE', 'CUSTOMER')", name="ck_shop_order_payer"),
         CheckConstraint(
             "(state = 'draft' AND external_order_id IS NULL AND delivery_id IS NOT NULL "
             "AND submission_fingerprint IS NULL) OR "
@@ -84,9 +76,7 @@ class ShopOrder(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     shop_id: Mapped[UUID] = mapped_column(ForeignKey("shop.id"))
     delivery_id: Mapped[UUID | None]
-    initial_pickup_point_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("pickup_point.id")
-    )
+    initial_pickup_point_id: Mapped[UUID | None] = mapped_column(ForeignKey("pickup_point.id"))
     draft_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     state: Mapped[str] = mapped_column(Text, server_default="draft")
     external_order_id: Mapped[str | None] = mapped_column(String(255))

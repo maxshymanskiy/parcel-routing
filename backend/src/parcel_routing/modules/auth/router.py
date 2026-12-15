@@ -4,13 +4,7 @@ from fastapi import APIRouter, Request, Response
 
 from parcel_routing.core.config import settings
 
-from .dependencies import (
-    AuthServiceDep,
-    CabinetShopDep,
-    StaffDep,
-    cabinet_backend,
-    fastapi_users,
-)
+from .dependencies import AuthServiceDep, CabinetShopDep, StaffDep, cabinet_backend, fastapi_users
 from .exceptions import CabinetAccessUnavailable
 from .schemas import IntegrationInfo, KeyReceipt, KeyRequest
 

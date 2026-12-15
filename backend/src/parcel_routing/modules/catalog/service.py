@@ -31,22 +31,14 @@ class CatalogService:
         """One page of active points; ``next_offset`` is ``None`` on the last page."""
         rows = await repository.fetch_pickup_points(self.session, filters)
         return PickupPointPage(
-            items=[
-                PickupPointItem.model_validate(row) for row in rows[: filters.limit]
-            ],
-            next_offset=(
-                filters.offset + filters.limit if len(rows) > filters.limit else None
-            ),
+            items=[PickupPointItem.model_validate(row) for row in rows[: filters.limit]],
+            next_offset=(filters.offset + filters.limit if len(rows) > filters.limit else None),
         )
 
 
-async def is_active_point(
-    session: AsyncSession, point_id: UUID, *, lock: bool = False
-) -> bool:
+async def is_active_point(session: AsyncSession, point_id: UUID, *, lock: bool = False) -> bool:
     """Whether the point exists and is active; ``lock`` holds a shared row lock."""
-    return (
-        await repository.fetch_active_point_id(session, point_id, lock=lock) is not None
-    )
+    return await repository.fetch_active_point_id(session, point_id, lock=lock) is not None
 
 
 async def point_addresses(
@@ -73,8 +65,7 @@ async def load_points(
 ) -> dict[UUID, Point]:
     """Candidate points for one search, keyed by point ID."""
     points = await load_candidate_points(
-        session,
-        {origin_id: PointSearch(origin_id, requested_ids, nearby_for, radius_m)},
+        session, {origin_id: PointSearch(origin_id, requested_ids, nearby_for, radius_m)}
     )
     return points.get(origin_id, {})
 

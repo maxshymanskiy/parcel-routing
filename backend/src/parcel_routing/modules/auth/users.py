@@ -54,10 +54,7 @@ class StaffUserManager(UUIDIDMixin, BaseUserManager[StaffAccount, UUID]):
     pass
 
 
-def staff_user_manager(
-    session: AsyncSession, *, cabinet_only: bool = False
-) -> StaffUserManager:
+def staff_user_manager(session: AsyncSession, *, cabinet_only: bool = False) -> StaffUserManager:
     return StaffUserManager(
-        StaffUserDatabase(session, cabinet_only=cabinet_only),
-        password_helper=password_helper,
+        StaffUserDatabase(session, cabinet_only=cabinet_only), password_helper=password_helper
     )

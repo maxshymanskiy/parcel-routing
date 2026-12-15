@@ -242,9 +242,7 @@ def test_rejects_duplicate_carriers(bundle, parse):
 
 def test_read_errors_keep_file_and_contents_private(tmp_path):
     path = tmp_path / "private-file.json"
-    with pytest.raises(
-        SnapshotError, match="^snapshot: could not read the input file$"
-    ):
+    with pytest.raises(SnapshotError, match="^snapshot: could not read the input file$"):
         load_snapshot(path)
 
     path.write_text('{"private-field": "private-value"', encoding="utf-8")

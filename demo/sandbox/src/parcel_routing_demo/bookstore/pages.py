@@ -8,9 +8,7 @@ DIRECTORY = Path(__file__).parent
 ASSETS = DIRECTORY / "assets"
 
 
-def render_page(
-    name: str, *, frame_ancestors: str = "'none'", **context: str
-) -> HTMLResponse:
+def render_page(name: str, *, frame_ancestors: str = "'none'", **context: str) -> HTMLResponse:
     source = (DIRECTORY / "pages" / name).read_text(encoding="utf-8")
     output = Template(source).substitute(
         {key: escape(value, quote=True) for key, value in context.items()}

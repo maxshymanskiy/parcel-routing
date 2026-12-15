@@ -73,9 +73,9 @@ def _shipment_groups(
     for value in assignments:
         assignment = Assignment.model_validate(value)
         if assignment.parcel_id in pending:
-            groups[
-                (assignment.carrier_code, assignment.point_id, assignment.service_code)
-            ].append(assignment)
+            groups[(assignment.carrier_code, assignment.point_id, assignment.service_code)].append(
+                assignment
+            )
     return groups
 
 
@@ -114,8 +114,7 @@ async def _prepare_registration(
         or not point.active
         or point.carrier_code != first.carrier_code
         or not any(
-            service.code == first.service_code
-            and point.point_type in service.point_types
+            service.code == first.service_code and point.point_type in service.point_types
             for service in compatible_services
         )
     ):
@@ -192,9 +191,7 @@ class ShipmentService:
         """The batch's locked orders, shipments still to register and registrations so far."""
         batch = await get_batch(self.session, self.shop_id, batch_id, read_lock=True)
         locked = await repository.locked_orders(self.session, self.shop_id, batch_id)
-        total_orders = await repository.count_batch_orders(
-            self.session, self.shop_id, batch_id
-        )
+        total_orders = await repository.count_batch_orders(self.session, self.shop_id, batch_id)
         registrations = await repository.registrations_in_batch(
             self.session, self.shop_id, batch_id
         )
@@ -223,25 +220,19 @@ class ShipmentService:
             locked_orders=len(locked),
             total_orders=total_orders,
             orders=[
-                LockedOrderItem(
-                    order_id=order.id, external_order_id=order.external_order_id
-                )
+                LockedOrderItem(order_id=order.id, external_order_id=order.external_order_id)
                 for _, order in locked
             ],
             drafts=drafts,
             registrations=[
                 RegistrationItem.model_validate(registration).model_copy(
-                    update={
-                        "order_external_id": order_numbers.get(registration.order_id)
-                    }
+                    update={"order_external_id": order_numbers.get(registration.order_id)}
                 )
                 for registration in registrations
             ],
         )
 
-    async def _reserve(
-        self, batch_id: UUID, request: RegisterShipments
-    ) -> list[_Claim]:
+    async def _reserve(self, batch_id: UUID, request: RegisterShipments) -> list[_Claim]:
         """Phase one: lock rows, create missing registrations, claim the ones to work on.
 
         New rows are created only when ``request.revision`` is the batch's current revision;
@@ -302,11 +293,7 @@ class ShipmentService:
         claims = [
             claim
             for row in registrations
-            if (
-                claim := _claim(
-                    row, now, is_new=row.id in new_ids, may_issue=row.id in may_issue
-                )
-            )
+            if (claim := _claim(row, now, is_new=row.id in new_ids, may_issue=row.id in may_issue))
             is not None
         ]
         await self.session.commit()
@@ -321,12 +308,9 @@ class ShipmentService:
         if not claim.may_issue:
             return False
         await self.auth.lock_shop_for_changes(self.shop_id)
-        row = await repository.get_registration_for_update(
-            self.session, claim.registration_id
-        )
-        eligible = (
-            row.attempt_id == claim.attempt_id
-            and await repository.registration_eligibility(self.session, row)
+        row = await repository.get_registration_for_update(self.session, claim.registration_id)
+        eligible = row.attempt_id == claim.attempt_id and await repository.registration_eligibility(
+            self.session, row
         )
         if eligible:
             row.lease_until = datetime.now(UTC) + ATTEMPT_LEASE
@@ -363,10 +347,7 @@ class ShipmentService:
                 return UnknownWaybill("OPERATION_NOT_FOUND")
             return RejectedWaybill("ORDER_NO_LONGER_ELIGIBLE")
         result = await self.sandbox.register(claim.payload)
-        if (
-            isinstance(result, RejectedWaybill)
-            and result.code == "OPERATION_ID_CONFLICT"
-        ):
+        if isinstance(result, RejectedWaybill) and result.code == "OPERATION_ID_CONFLICT":
             return UnknownWaybill(result.code)
         return result
 
@@ -376,9 +357,7 @@ class ShipmentService:
         If another request took the row over after the lease expired, the result is dropped
         and the row stays as that request left it.
         """
-        row = await repository.get_registration_for_update(
-            self.session, claim.registration_id
-        )
+        row = await repository.get_registration_for_update(self.session, claim.registration_id)
         if row.attempt_id == claim.attempt_id:
             row.attempt_id = None
             row.lease_until = None
@@ -395,9 +374,7 @@ class ShipmentService:
                     row.error_code = code
         await self.session.commit()
 
-    async def register(
-        self, batch_id: UUID, request: RegisterShipments
-    ) -> RegistrationPage:
+    async def register(self, batch_id: UUID, request: RegisterShipments) -> RegistrationPage:
         """Register the selected orders and return the page as it is afterwards.
 
         Claims are processed one after another, each saved in its own commit, so a failure

@@ -9,12 +9,7 @@ import sys
 from secrets import token_urlsafe
 from uuid import UUID
 
-from demo_seed import (
-    LOCAL_HOSTS,
-    SeedConflict,
-    ensure_demo_manager,
-    seed_demo,
-)
+from demo_seed import LOCAL_HOSTS, SeedConflict, ensure_demo_manager, seed_demo
 from pydantic import PostgresDsn
 from sqlalchemy import select
 from sqlalchemy.engine import make_url
@@ -62,17 +57,9 @@ async def prepare_manager(shop_id: UUID, shop_key: str) -> tuple[str, str | None
     try:
         async with db_helper.factory_session.begin() as session:
             shop = await session.get(Shop, shop_id, with_for_update=True)
-            if (
-                shop is None
-                and os.environ.get("PARCEL_ROUTING_DEMO_SEED_SYNTHETIC") == "1"
-            ):
-                login = (
-                    os.environ.get("PARCEL_ROUTING_DEMO_MANAGER_LOGIN")
-                    or "demo-manager"
-                )
-                configured_password = os.environ.get(
-                    "PARCEL_ROUTING_DEMO_MANAGER_PASSWORD"
-                )
+            if shop is None and os.environ.get("PARCEL_ROUTING_DEMO_SEED_SYNTHETIC") == "1":
+                login = os.environ.get("PARCEL_ROUTING_DEMO_MANAGER_LOGIN") or "demo-manager"
+                configured_password = os.environ.get("PARCEL_ROUTING_DEMO_MANAGER_PASSWORD")
                 password = configured_password or token_urlsafe(18)
                 await seed_demo(
                     session,
@@ -83,13 +70,9 @@ async def prepare_manager(shop_id: UUID, shop_key: str) -> tuple[str, str | None
                 )
                 return login, None if configured_password else password
             if shop is None or not shop.access_enabled:
-                raise SeedConflict(
-                    "The shop configured in .env is missing or disabled."
-                )
+                raise SeedConflict("The shop configured in .env is missing or disabled.")
             if shop.integration_key_hash != hash_shop_key(shop_key):
-                raise SeedConflict(
-                    "DEMO_STORE__SHOP_KEY does not match the configured shop."
-                )
+                raise SeedConflict("DEMO_STORE__SHOP_KEY does not match the configured shop.")
 
             login = await session.scalar(
                 select(StaffAccount.login)
@@ -153,9 +136,7 @@ def main() -> int:
     except (OSError, ValueError, SeedConflict, subprocess.CalledProcessError) as error:
         print(f"Demo API startup stopped: {error}", file=sys.stderr)
     except SQLAlchemyError:
-        print(
-            "Could not prepare the manager in the configured database.", file=sys.stderr
-        )
+        print("Could not prepare the manager in the configured database.", file=sys.stderr)
     return 1
 
 

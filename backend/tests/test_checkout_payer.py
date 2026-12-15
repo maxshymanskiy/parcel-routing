@@ -31,9 +31,7 @@ async def test_partner_order_records_payer_and_protects_contact_f06_f32(
     from parcel_routing.modules.orders.protection import OrderDataProtection
 
     protection = OrderDataProtection(Fernet.generate_key().decode())
-    monkeypatch.setitem(
-        app.dependency_overrides, get_order_protection, lambda: protection
-    )
+    monkeypatch.setitem(app.dependency_overrides, get_order_protection, lambda: protection)
 
     selection = await client.post(
         "/api/v1/delivery-selections",

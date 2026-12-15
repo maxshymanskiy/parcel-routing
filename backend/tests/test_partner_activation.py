@@ -33,9 +33,7 @@ def staff_hash() -> str:
 
 async def submit_application(client: httpx.AsyncClient) -> tuple[str, str]:
     email = f"owner-{uuid4()}@example.com"
-    response = await client.post(
-        APPLICATION_URL, json=APPLICATION_DATA | {"email": email}
-    )
+    response = await client.post(APPLICATION_URL, json=APPLICATION_DATA | {"email": email})
     assert response.status_code == 201
     return response.json()["id"], email
 
@@ -58,19 +56,14 @@ async def sign_in_operator(
     await sign_in(client, operator.login)
 
 
-async def issue_invite(
-    client: httpx.AsyncClient, application: str, *, resend=False
-) -> str:
+async def issue_invite(client: httpx.AsyncClient, application: str, *, resend=False) -> str:
     response = await client.post(
-        f"{REVIEW}/{application}/invite",
-        json={"checkout_origin": ORIGIN, "resend": resend},
+        f"{REVIEW}/{application}/invite", json={"checkout_origin": ORIGIN, "resend": resend}
     )
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == "no-store"
     deadline = datetime.fromisoformat(response.json()["expires_at"])
-    assert (
-        timedelta(days=6, hours=23) < deadline - datetime.now(UTC) <= timedelta(days=7)
-    )
+    assert timedelta(days=6, hours=23) < deadline - datetime.now(UTC) <= timedelta(days=7)
     return response.json()["token"]
 
 
@@ -84,9 +77,7 @@ async def test_owner_activates_shop_and_places_first_order_f31(
     from parcel_routing.modules.orders.dependencies import get_order_protection
 
     protection = OrderDataProtection(Fernet.generate_key().decode("ascii"))
-    monkeypatch.setitem(
-        app.dependency_overrides, get_order_protection, lambda: protection
-    )
+    monkeypatch.setitem(app.dependency_overrides, get_order_protection, lambda: protection)
 
     client = transactional_client
     application_id, email = await submit_application(client)
@@ -95,9 +86,7 @@ async def test_owner_activates_shop_and_places_first_order_f31(
     listing = await client.get(REVIEW)
     assert listing.headers["Cache-Control"] == "no-store"
     assert (
-        next(row for row in listing.json()["items"] if row["id"] == application_id)[
-            "status"
-        ]
+        next(row for row in listing.json()["items"] if row["id"] == application_id)["status"]
         == "pending"
     )
     invalid_origin = await client.post(
@@ -111,15 +100,13 @@ async def test_owner_activates_shop_and_places_first_order_f31(
     assert application.invite_token_hash == hash_shop_key(token)
     assert application.shop_id is None
     assert (
-        await client.post(
-            f"{REVIEW}/{application_id}/invite", json={"checkout_origin": ORIGIN}
-        )
+        await client.post(f"{REVIEW}/{application_id}/invite", json={"checkout_origin": ORIGIN})
     ).status_code == 409
     assert (await client.post(LOGOUT)).status_code == 204
 
-    assert (
-        await client.post(ACCEPT, json={"token": token, "password": "too short"})
-    ).json() == {"detail": "INVALID_INVITE_PASSWORD"}
+    assert (await client.post(ACCEPT, json={"token": token, "password": "too short"})).json() == {
+        "detail": "INVALID_INVITE_PASSWORD"
+    }
     assert (
         await client.post(ACCEPT, json={"token": token, "password": PASSWORD})
     ).status_code == 204
@@ -139,9 +126,7 @@ async def test_owner_activates_shop_and_places_first_order_f31(
     assert info["shop_id"] == shop_id
     assert info["allowed_origin"] == ORIGIN
     assert info["can_manage_key"] is True and info["has_key"] is False
-    widget = await client.get(
-        info["widget_url"] + "&origin=https://untrusted.example.com"
-    )
+    widget = await client.get(info["widget_url"] + "&origin=https://untrusted.example.com")
     assert widget.status_code == 200
     assert widget.headers["Content-Security-Policy"] == f"frame-ancestors {ORIGIN}"
 
@@ -157,8 +142,7 @@ async def test_owner_activates_shop_and_places_first_order_f31(
 
     point = await seed_pickup_point(session)
     draft = await client.post(
-        "/api/v1/delivery-selections",
-        json={"shop_id": shop_id, "pickup_point_id": str(point.id)},
+        "/api/v1/delivery-selections", json={"shop_id": shop_id, "pickup_point_id": str(point.id)}
     )
     assert draft.status_code == 201
     order = {
@@ -169,21 +153,15 @@ async def test_owner_activates_shop_and_places_first_order_f31(
         "items": [{"name": "Кобзар", "quantity": 1, "unit_price_kop": 32000}],
     }
     headers = {"Authorization": f"Bearer {key}"}
-    assert (
-        await client.post("/api/v1/orders", headers=headers, json=order)
-    ).status_code == 201
+    assert (await client.post("/api/v1/orders", headers=headers, json=order)).status_code == 201
     orders = (await client.get(ORDERS)).json()["items"]
     assert [entry["external_order_id"] for entry in orders] == ["F31-001"]
 
     replacement = await client.post(KEY, json={"replace": True})
     assert replacement.status_code == 200
-    assert (
-        await client.post("/api/v1/orders", headers=headers, json=order)
-    ).status_code == 401
+    assert (await client.post("/api/v1/orders", headers=headers, json=order)).status_code == 401
     new_headers = {"Authorization": f"Bearer {replacement.json()['key']}"}
-    assert (
-        await client.post("/api/v1/orders", headers=new_headers, json=order)
-    ).status_code == 200
+    assert (await client.post("/api/v1/orders", headers=new_headers, json=order)).status_code == 200
 
 
 async def test_invite_expiry_and_reissue_f31(
@@ -198,9 +176,7 @@ async def test_invite_expiry_and_reissue_f31(
     new_token = await issue_invite(client, application_id, resend=True)
     assert old_token != new_token
     result = await client.post(ACCEPT, json={"token": old_token, "password": PASSWORD})
-    assert (
-        result.json() == {"detail": "INVITE_UNAVAILABLE"} and result.status_code == 410
-    )
+    assert result.json() == {"detail": "INVITE_UNAVAILABLE"} and result.status_code == 410
 
     await session.execute(
         update(PartnerApplication)
@@ -216,19 +192,14 @@ async def test_invite_expiry_and_reissue_f31(
     ).status_code == 204
     assert (
         await client.post(
-            f"{REVIEW}/{application_id}/invite",
-            json={
-                "checkout_origin": ORIGIN,
-                "resend": True,
-            },
+            f"{REVIEW}/{application_id}/invite", json={"checkout_origin": ORIGIN, "resend": True}
         )
     ).status_code == 409
     count = await session.scalar(
         select(func.count())
         .select_from(PartnerApplication)
         .where(
-            PartnerApplication.id == UUID(application_id),
-            PartnerApplication.shop_id.is_not(None),
+            PartnerApplication.id == UUID(application_id), PartnerApplication.shop_id.is_not(None)
         )
     )
     assert count == 1
@@ -244,9 +215,7 @@ async def test_manager_cannot_review_or_replace_key_f31(
     await sign_in(client, account.login)
     assert (await client.get(REVIEW)).status_code == 403
     assert (
-        await client.post(
-            f"{REVIEW}/{application_id}/invite", json={"checkout_origin": ORIGIN}
-        )
+        await client.post(f"{REVIEW}/{application_id}/invite", json={"checkout_origin": ORIGIN})
     ).status_code == 403
     assert (await client.get(INTEGRATION)).json()["can_manage_key"] is False
     assert (await client.post(KEY, json={"replace": True})).status_code == 403
@@ -259,9 +228,7 @@ async def test_duplicate_owner_does_not_activate_second_shop_f31(
 ) -> None:
     client = transactional_client
     first_id, email = await submit_application(client)
-    repeated = await client.post(
-        APPLICATION_URL, json=APPLICATION_DATA | {"email": email}
-    )
+    repeated = await client.post(APPLICATION_URL, json=APPLICATION_DATA | {"email": email})
     repeated_id = repeated.json()["id"]
     await sign_in_operator(client, session, staff_hash)
     first = await issue_invite(client, first_id)
@@ -270,8 +237,6 @@ async def test_duplicate_owner_does_not_activate_second_shop_f31(
         await client.post(ACCEPT, json={"token": first, "password": PASSWORD})
     ).status_code == 204
     conflict = await client.post(ACCEPT, json={"token": second, "password": PASSWORD})
-    assert conflict.status_code == 409 and conflict.json() == {
-        "detail": "OWNER_LOGIN_UNAVAILABLE"
-    }
+    assert conflict.status_code == 409 and conflict.json() == {"detail": "OWNER_LOGIN_UNAVAILABLE"}
     application = await session.get(PartnerApplication, UUID(repeated_id))
     assert application is not None and application.shop_id is None

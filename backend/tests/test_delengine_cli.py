@@ -68,9 +68,7 @@ def test_cli_rejects_incomplete_snapshot_before_accessing_database(
     assert "Import failed" in capsys.readouterr().err
 
 
-def test_cli_reports_database_failure_without_driver_details(
-    monkeypatch, capsys
-) -> None:
+def test_cli_reports_database_failure_without_driver_details(monkeypatch, capsys) -> None:
     async def unavailable(snapshot: Snapshot) -> int:
         raise SQLAlchemyError("private driver diagnostic")
 

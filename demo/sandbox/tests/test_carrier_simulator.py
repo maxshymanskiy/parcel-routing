@@ -67,7 +67,7 @@ MEEST = {
             "length": 10,
             "width": 10,
             "height": 10,
-        },
+        }
     ]
     * 2,
 }
@@ -97,9 +97,7 @@ async def test_each_carrier_saves_one_number_for_a_repeated_request(
     ) as client:
         response, retry = await asyncio.gather(
             *(
-                client.post(
-                    path, json=body, headers=headers | {OPERATION: operation_id}
-                )
+                client.post(path, json=body, headers=headers | {OPERATION: operation_id})
                 for _ in range(2)
             )
         )
@@ -117,13 +115,9 @@ async def test_each_carrier_saves_one_number_for_a_repeated_request(
         transport=httpx.ASGITransport(create_app(config)), base_url=BASE
     ) as restarted:
         url = f"/sandbox/operations/{carrier}/{operation_id}"
-        recovered = await restarted.get(
-            url, headers={"Authorization": f"Bearer {KEY_A}"}
-        )
+        recovered = await restarted.get(url, headers={"Authorization": f"Bearer {KEY_A}"})
         assert recovered.json() == {"tracking_number": number}
-        other_shop = await restarted.get(
-            url, headers={"Authorization": f"Bearer {KEY_B}"}
-        )
+        other_shop = await restarted.get(url, headers={"Authorization": f"Bearer {KEY_B}"})
         assert other_shop.status_code == 404
         assert other_shop.json() == {"detail": "OPERATION_NOT_FOUND"}
 
@@ -137,9 +131,7 @@ async def test_invalid_and_modified_requests_do_not_replace_the_waybill(config):
             "/v2.0/json/", json=NOVA | {"modelName": "unsupported"}, headers=headers
         )
         assert invalid.status_code == 422
-        denied = await client.post(
-            "/v2.0/json/", json=NOVA | {"apiKey": "wrong"}, headers=headers
-        )
+        denied = await client.post("/v2.0/json/", json=NOVA | {"apiKey": "wrong"}, headers=headers)
         assert denied.status_code == 401
         issued = await client.post("/v2.0/json/", json=NOVA, headers=headers)
         assert issued.status_code == 200

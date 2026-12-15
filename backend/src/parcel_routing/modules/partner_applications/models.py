@@ -22,9 +22,7 @@ class PartnerApplication(Base):
     email: Mapped[str] = mapped_column(String(254))
     comment: Mapped[str | None] = mapped_column(String(2000))
     status: Mapped[str] = mapped_column(String(32), server_default="pending")
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     checkout_origin: Mapped[str | None] = mapped_column(String(2083))
     invite_token_hash: Mapped[str | None] = mapped_column(String(64))

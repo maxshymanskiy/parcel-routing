@@ -18,8 +18,7 @@ def app() -> FastAPI:
         monkeypatch.setenv("APP_CONFIG__CABINET_COOKIE_SECURE", "true")
         monkeypatch.setenv(
             "APP_CONFIG__DB__URL",
-            os.getenv("TEST_DATABASE_URL")
-            or "postgresql+psycopg://test@localhost:1/test",
+            os.getenv("TEST_DATABASE_URL") or "postgresql+psycopg://test@localhost:1/test",
         )
         from parcel_routing.main import app
 
@@ -54,9 +53,7 @@ async def transactional_client(
         ) as scoped_session:
             yield scoped_session
 
-    monkeypatch.setitem(
-        app.dependency_overrides, db_helper.get_session, request_session
-    )
+    monkeypatch.setitem(app.dependency_overrides, db_helper.get_session, request_session)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app), base_url="https://test"
     ) as client:

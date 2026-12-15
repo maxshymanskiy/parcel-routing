@@ -66,9 +66,7 @@ class StaffAccount(Base):
 class CabinetAccessToken(SQLAlchemyBaseAccessTokenTable[UUID], Base):
     __tablename__ = "cabinet_access_token"
 
-    user_id: Mapped[UUID] = mapped_column(
-        ForeignKey("staff_account.id", ondelete="CASCADE")
-    )
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("staff_account.id", ondelete="CASCADE"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), index=True, server_default=func.now()
     )
@@ -76,14 +74,10 @@ class CabinetAccessToken(SQLAlchemyBaseAccessTokenTable[UUID], Base):
 
 class ShopMember(Base):
     __tablename__ = "shop_member"
-    __table_args__ = (
-        CheckConstraint("role IN ('owner', 'manager')", name="ck_shop_member_role"),
-    )
+    __table_args__ = (CheckConstraint("role IN ('owner', 'manager')", name="ck_shop_member_role"),)
 
     shop_id: Mapped[UUID] = mapped_column(ForeignKey("shop.id"), primary_key=True)
-    account_id: Mapped[UUID] = mapped_column(
-        ForeignKey("staff_account.id"), primary_key=True
-    )
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("staff_account.id"), primary_key=True)
     role: Mapped[str] = mapped_column(Text)
     active: Mapped[bool] = mapped_column(server_default=false())
 

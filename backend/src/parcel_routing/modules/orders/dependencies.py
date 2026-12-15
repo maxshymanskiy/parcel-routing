@@ -23,7 +23,5 @@ def get_order_service(session: SessionDep) -> OrderService:
     return OrderService(session)
 
 
-OrderProtectionDep = Annotated[
-    OrderDataProtection | None, Depends(get_order_protection)
-]
+OrderProtectionDep = Annotated[OrderDataProtection | None, Depends(get_order_protection)]
 OrderServiceDep = Annotated[OrderService, Depends(get_order_service)]

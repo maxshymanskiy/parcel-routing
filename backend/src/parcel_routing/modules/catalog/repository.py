@@ -11,16 +11,7 @@ from uuid import UUID
 from geoalchemy2 import Geometry
 from geoalchemy2.elements import WKTElement
 from sqlalchemy import UUID as SqlUUID
-from sqlalchemy import (
-    RowMapping,
-    and_,
-    cast,
-    func,
-    literal,
-    or_,
-    select,
-    union_all,
-)
+from sqlalchemy import RowMapping, and_, cast, func, literal, or_, select, union_all
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,9 +52,7 @@ async def fetch_pickup_points(
         )
 
     statement = (
-        statement.order_by(
-            Carrier.adapter_code, PickupPoint.number.nulls_last(), PickupPoint.id
-        )
+        statement.order_by(Carrier.adapter_code, PickupPoint.number.nulls_last(), PickupPoint.id)
         .offset(filters.offset)
         .limit(filters.limit + 1)
     )
@@ -93,11 +82,7 @@ def _nearby_query(order_id: UUID, search: PointSearch, radius_m: int):
     """
     origin_id = search.origin_id
     nearby_for = search.nearby_for
-    origin = (
-        select(PickupPoint.location)
-        .where(PickupPoint.id == origin_id)
-        .scalar_subquery()
-    )
+    origin = select(PickupPoint.location).where(PickupPoint.id == origin_id).scalar_subquery()
     distance = func.ST_Distance(PickupPoint.location, origin)
     requested = PickupPoint.id.in_(set(search.requested_ids) | {origin_id})
     fields = (
@@ -125,10 +110,7 @@ def _nearby_query(order_id: UUID, search: PointSearch, radius_m: int):
         nearby.append(or_(*parcel_filters))
     requested = or_(requested, and_(*nearby))
     return (
-        select(
-            literal(order_id, type_=SqlUUID).label("order_id"),
-            *_point_columns(distance),
-        )
+        select(literal(order_id, type_=SqlUUID).label("order_id"), *_point_columns(distance))
         .join(Carrier)
         .where(requested)
     )
@@ -220,9 +202,7 @@ async def fetch_point_addresses(
 ) -> Sequence[RowMapping]:
     if not point_ids:
         return ()
-    query = select(PickupPoint.id, PickupPoint.address).where(
-        PickupPoint.id.in_(point_ids)
-    )
+    query = select(PickupPoint.id, PickupPoint.address).where(PickupPoint.id.in_(point_ids))
     return (await session.execute(query)).mappings().all()
 
 

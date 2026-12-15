@@ -55,9 +55,7 @@ async def get_batch(
     With ``revision`` the batch must still be at that revision. A batch taken with
     ``lock`` must be open unless ``allow_closed`` is set.
     """
-    batch = await BatchRepository(session).find(
-        shop_id, batch_id, lock=lock, read_lock=read_lock
-    )
+    batch = await BatchRepository(session).find(shop_id, batch_id, lock=lock, read_lock=read_lock)
     if batch is None:
         raise BatchNotFound
     if revision is not None and batch.revision != revision:
@@ -84,8 +82,7 @@ class BatchService:
         numbers = await self.repository.numbers(shop_id)
         return BatchPage(
             items=[
-                BatchListItem.model_validate({**row, "number": numbers[row["id"]]})
-                for row in rows
+                BatchListItem.model_validate({**row, "number": numbers[row["id"]]}) for row in rows
             ]
         )
 
@@ -96,12 +93,8 @@ class BatchService:
 
     async def _snapshot(self, batch: Batch) -> BatchSnapshot:
         orders = await self.repository.list_orders(batch.id)
-        packing = await self.repository.packing_by_order(
-            [row["order_id"] for row in orders]
-        )
-        addresses = await point_addresses(
-            self.session, {row["pickup_point_id"] for row in orders}
-        )
+        packing = await self.repository.packing_by_order([row["order_id"] for row in orders])
+        addresses = await point_addresses(self.session, {row["pickup_point_id"] for row in orders})
         lines = await order_lines(self.session, [row["order_id"] for row in orders])
         numbers = await self.repository.numbers(batch.shop_id)
         return BatchSnapshot(
@@ -138,24 +131,18 @@ class BatchService:
         batch = await get_batch(self.session, shop_id, batch_id, read_lock=True)
         return await self._snapshot(batch)
 
-    async def _lock_orders(
-        self, shop_id: UUID, order_ids: Sequence[UUID]
-    ) -> list[ShopOrder]:
+    async def _lock_orders(self, shop_id: UUID, order_ids: Sequence[UUID]) -> list[ShopOrder]:
         orders = await self.repository.lock_orders(shop_id, order_ids)
         if len(orders) != len(order_ids):
             raise BatchOrderNotFound
         return orders
 
-    async def _attach_orders(
-        self, batch: Batch, orders: list[ShopOrder]
-    ) -> BatchSnapshot:
+    async def _attach_orders(self, batch: Batch, orders: list[ShopOrder]) -> BatchSnapshot:
         """Add measured, preparing orders that are free (or already in ``batch``)."""
         to_attach = [order for order in orders if order.current_batch_id != batch.id]
         if any(order.current_batch_id is not None for order in to_attach):
             raise OrderAlreadyInBatch
-        packing = await self.repository.packing_by_order(
-            [order.id for order in to_attach]
-        )
+        packing = await self.repository.packing_by_order([order.id for order in to_attach])
         if any(
             order.state != "preparing"
             or not packing[order.id]

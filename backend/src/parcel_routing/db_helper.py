@@ -23,10 +23,7 @@ class DatabaseHelper:
         url: PostgresDsn,
         echo: bool = False,
     ) -> None:
-        self.engine: AsyncEngine = create_async_engine(
-            url=str(url),
-            echo=echo,
-        )
+        self.engine: AsyncEngine = create_async_engine(url=str(url), echo=echo)
         self.factory_session = async_sessionmaker(
             bind=self.engine,
             autoflush=False,

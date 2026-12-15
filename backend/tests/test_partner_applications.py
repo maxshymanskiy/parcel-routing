@@ -19,18 +19,14 @@ APPLICATION_DATA = {
 }
 
 
-@pytest.mark.parametrize(
-    "comment", [{"comment": "  Потрібна інтеграція\nз віджетом.  "}, {}]
-)
+@pytest.mark.parametrize("comment", [{"comment": "  Потрібна інтеграція\nз віджетом.  "}, {}])
 async def test_submit_partner_application_persists_pending_request(
     transactional_client: httpx.AsyncClient,
     session: AsyncSession,
     comment: dict[str, str],
 ) -> None:
     shop_count = await session.scalar(select(func.count()).select_from(Shop))
-    response = await transactional_client.post(
-        APPLICATION_URL, json=APPLICATION_DATA | comment
-    )
+    response = await transactional_client.post(APPLICATION_URL, json=APPLICATION_DATA | comment)
 
     assert response.status_code == 201
     application_id = UUID(response.json()["id"])
@@ -40,9 +36,7 @@ async def test_submit_partner_application_persists_pending_request(
     assert application.shop_name == "Приклад книгарні"
     assert application.website_url == "https://bookshop.example.com/"
     assert application.email == "contact@example.com"
-    assert application.comment == (
-        "Потрібна інтеграція\nз віджетом." if comment else None
-    )
+    assert application.comment == ("Потрібна інтеграція\nз віджетом." if comment else None)
     assert application.status == "pending"
     assert application.created_at.tzinfo is not None
     assert await session.scalar(select(func.count()).select_from(Shop)) == shop_count
@@ -68,9 +62,7 @@ async def test_submit_partner_application_rejects_invalid_input(
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app), base_url="https://test"
     ) as client:
-        response = await client.post(
-            APPLICATION_URL, json=APPLICATION_DATA | {field: value}
-        )
+        response = await client.post(APPLICATION_URL, json=APPLICATION_DATA | {field: value})
 
     assert response.status_code == 422
     assert any(error["loc"] == ["body", field] for error in response.json()["detail"])

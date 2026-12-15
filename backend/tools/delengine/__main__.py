@@ -24,12 +24,8 @@ async def save_snapshot(snapshot: Snapshot) -> int:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(
-        description="Import a DelEngine pickup-point snapshot."
-    )
-    parser.add_argument(
-        "snapshot", type=Path, help="Path to a snapshot bundle in JSON format"
-    )
+    parser = argparse.ArgumentParser(description="Import a DelEngine pickup-point snapshot.")
+    parser.add_argument("snapshot", type=Path, help="Path to a snapshot bundle in JSON format")
     args = parser.parse_args(argv)
 
     try:
@@ -38,13 +34,10 @@ def main(argv: list[str] | None = None) -> None:
     except SnapshotError as error:
         parser.exit(1, f"Import failed: {error}\n")
     except ValidationError:
-        parser.exit(
-            1, "Import failed: check APP_CONFIG__DB__URL in the environment or .env.\n"
-        )
+        parser.exit(1, "Import failed: check APP_CONFIG__DB__URL in the environment or .env.\n")
     except SQLAlchemyError, ValueError:
         parser.exit(
-            1,
-            "Import failed: check the database connection and apply Alembic migrations.\n",
+            1, "Import failed: check the database connection and apply Alembic migrations.\n"
         )
 
     print(f"{snapshot.city_katottg}: {changed} pickup point(s) inserted or updated.")

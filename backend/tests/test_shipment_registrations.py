@@ -25,19 +25,14 @@ from parcel_routing.modules.orders.plans.models import RouteLock
 from parcel_routing.modules.orders.service import OrderService
 from parcel_routing.modules.orders.shipments.adapter import CarrierSandbox
 from parcel_routing.modules.orders.shipments.models import ShipmentRegistration
-from parcel_routing.modules.orders.shipments.repository import (
-    has_blocking_registrations,
-)
+from parcel_routing.modules.orders.shipments.repository import has_blocking_registrations
 from parcel_routing.modules.orders.shipments.sandbox_protocol import (
     MEEST_PATH,
     NOVA_POSHTA_PATH,
     OPERATION_HEADER,
     RECONCILIATION_PATH,
 )
-from parcel_routing.modules.orders.shipments.schemas import (
-    RegisterShipments,
-    RegistrationPage,
-)
+from parcel_routing.modules.orders.shipments.schemas import RegisterShipments, RegistrationPage
 from parcel_routing.modules.orders.shipments.service import ShipmentService
 from parcel_routing.modules.planning.schemas import Assignment
 
@@ -152,9 +147,7 @@ async def test_partial_waybills_and_retry_f37(
 ) -> None:
     from parcel_routing.dependencies import SessionDep
     from parcel_routing.modules.auth.dependencies import CabinetShopDep
-    from parcel_routing.modules.orders.shipments.dependencies import (
-        get_shipment_service,
-    )
+    from parcel_routing.modules.orders.shipments.dependencies import get_shipment_service
 
     partner_key = str(uuid4())
     account, shop, _ = await seed_staff(session, partner_key, password_hash)
@@ -213,12 +206,9 @@ async def test_partial_waybills_and_retry_f37(
 
     async def sandbox_service(shop_id: CabinetShopDep, session: SessionDep):
         async with httpx.AsyncClient(
-            transport=httpx.MockTransport(lose_meest_response),
-            base_url="http://local-sandbox",
+            transport=httpx.MockTransport(lose_meest_response), base_url="http://local-sandbox"
         ) as http:
-            yield ShipmentService(
-                session, shop_id, CarrierSandbox(http, sandbox_key, bearer)
-            )
+            yield ShipmentService(session, shop_id, CarrierSandbox(http, sandbox_key, bearer))
 
     monkeypatch.setitem(app.dependency_overrides, get_shipment_service, sandbox_service)
     assert (await sign_in(client, account)).status_code == 204
@@ -227,13 +217,8 @@ async def test_partial_waybills_and_retry_f37(
     initial = read.json()
     assert initial["locked_orders"] == 2 and initial["total_orders"] == 3
     assert initial["registrations"] == []
-    assert {draft["order_id"] for draft in initial["drafts"]} == {
-        str(nova.id),
-        str(meest.id),
-    }
-    assert {
-        draft["order_id"]: len(draft["parcel_ids"]) for draft in initial["drafts"]
-    } == {
+    assert {draft["order_id"] for draft in initial["drafts"]} == {str(nova.id), str(meest.id)}
+    assert {draft["order_id"]: len(draft["parcel_ids"]) for draft in initial["drafts"]} == {
         str(nova.id): 2,
         str(meest.id): 1,
     }
@@ -243,10 +228,7 @@ async def test_partial_waybills_and_retry_f37(
     )
     assert invalid.status_code == 409, invalid.text
     assert transmitted == []
-    assert (
-        await session.scalar(select(func.count()).select_from(ShipmentRegistration))
-        == 0
-    )
+    assert await session.scalar(select(func.count()).select_from(ShipmentRegistration)) == 0
 
     stale = await client.post(url, json={"revision": 3, "order_ids": [str(nova.id)]})
     assert stale.status_code == 409, stale.text
@@ -267,9 +249,7 @@ async def test_partial_waybills_and_retry_f37(
 
     assert (await sign_in(client, other)).status_code == 204
     assert (await client.get(url)).status_code == 404
-    assert (
-        await client.post(url, json={"revision": 4, "order_ids": order_ids})
-    ).status_code == 404
+    assert (await client.post(url, json={"revision": 4, "order_ids": order_ids})).status_code == 404
     assert transmitted.count(MEEST_PATH) == 1 and len(transmitted) == 2
 
     # Cancel the second order before recovery. Its earlier HTTP result can still be read.
@@ -292,10 +272,7 @@ async def test_partial_waybills_and_retry_f37(
     assert recovered[str(meest.id)]["status"] == "issued"
     assert recovered[str(meest.id)]["order_external_id"] == "ORDER-2"
     assert len(transmitted) == 2
-    assert (
-        await session.scalar(select(func.count()).select_from(ShipmentRegistration))
-        == 2
-    )
+    assert await session.scalar(select(func.count()).select_from(ShipmentRegistration)) == 2
 
 
 async def test_one_active_claim_preserves_late_result_after_cancellation_f37(
@@ -348,8 +325,7 @@ async def test_one_active_claim_preserves_late_result_after_cancellation_f37(
 
     try:
         async with httpx.AsyncClient(
-            transport=httpx.MockTransport(wait_for_response),
-            base_url="http://local-sandbox",
+            transport=httpx.MockTransport(wait_for_response), base_url="http://local-sandbox"
         ) as http:
             sandbox = CarrierSandbox(http, key, bearer)
             registration = RegisterShipments(order_ids=[order_id], revision=2)
@@ -383,9 +359,7 @@ async def test_one_active_claim_preserves_late_result_after_cancellation_f37(
             assert fetched.registrations == result.registrations and posts == 1
     finally:
         await session.execute(
-            delete(ShipmentRegistration).where(
-                ShipmentRegistration.batch_id == batch_id
-            )
+            delete(ShipmentRegistration).where(ShipmentRegistration.batch_id == batch_id)
         )
         await session.execute(delete(RouteLock).where(RouteLock.id == lock_id))
         await session.execute(delete(Parcel).where(Parcel.order_id == order_id))
@@ -410,9 +384,7 @@ async def test_new_waybill_rechecks_the_locked_pickup_point_f23_f37(
 ) -> None:
     from parcel_routing.dependencies import SessionDep
     from parcel_routing.modules.auth.dependencies import CabinetShopDep
-    from parcel_routing.modules.orders.shipments.dependencies import (
-        get_shipment_service,
-    )
+    from parcel_routing.modules.orders.shipments.dependencies import get_shipment_service
 
     account, shop, _ = await seed_staff(session, uuid4().hex, password_hash)
     batch = Batch(shop_id=shop.id, revision=2)
@@ -432,9 +404,7 @@ async def test_new_waybill_rechecks_the_locked_pickup_point_f23_f37(
     await session.flush()
 
     def fail_on_http(_request: httpx.Request) -> httpx.Response:
-        pytest.fail(
-            "A changed pickup point must be reviewed before sending a new request"
-        )
+        pytest.fail("A changed pickup point must be reviewed before sending a new request")
 
     async def sandbox_service(shop_id: CabinetShopDep, session: SessionDep):
         async with httpx.AsyncClient(

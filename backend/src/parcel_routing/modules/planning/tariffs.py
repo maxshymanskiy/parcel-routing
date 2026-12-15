@@ -123,22 +123,16 @@ def quote_parcel(
     exceeded = tuple(
         field
         for field, limit in limits.items()
-        if limit is not None
-        and (value := measurements[field]) is not None
-        and value > limit
+        if limit is not None and (value := measurements[field]) is not None and value > limit
     )
     if exceeded:
         return (), (issue("POINT_LIMIT_EXCEEDED", exceeded),)
     unchecked_dimensions = tuple(
-        field
-        for field in _DIMENSIONS
-        if limits[field] is not None and measurements[field] is None
+        field for field in _DIMENSIONS if limits[field] is not None and measurements[field] is None
     )
     if unchecked_dimensions:
         return (), (issue("MISSING_MEASUREMENTS", unchecked_dimensions),)
-    unknown_is_unbounded = (
-        point.carrier_code == "ukrposhta" and point.point_type == "branch"
-    )
+    unknown_is_unbounded = point.carrier_code == "ukrposhta" and point.point_type == "branch"
     if point.max_weight_g is None and not unknown_is_unbounded:
         return (), (issue("UNKNOWN_POINT_LIMIT", ("weight_g",)),)
 
@@ -154,9 +148,7 @@ def quote_parcel(
     if point.carrier_code not in handover_costs:
         return (), (issue("NO_HANDOVER_FEE"),)
 
-    missing_dimensions = tuple(
-        field for field in _DIMENSIONS if measurements[field] is None
-    )
+    missing_dimensions = tuple(field for field in _DIMENSIONS if measurements[field] is None)
     volume = None
     if (
         parcel.length_mm is not None
@@ -189,9 +181,7 @@ def quote_parcel(
                     number=parcel.number,
                     point_id=point.id,
                     point_address=point.address,
-                    distance_m=round(point.distance_m)
-                    if point.distance_m is not None
-                    else None,
+                    distance_m=round(point.distance_m) if point.distance_m is not None else None,
                     carrier_code=point.carrier_code,
                     service_code=service.code,
                     category=band.category,

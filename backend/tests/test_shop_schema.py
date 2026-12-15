@@ -12,9 +12,7 @@ pytestmark = pytest.mark.anyio
 @pytest.fixture
 async def shop_and_account(session: AsyncSession) -> tuple[Shop, StaffAccount]:
     shop = Shop(name="Test bookshop", integration_key_hash=f"test-key-hash-{uuid4()}")
-    account = StaffAccount(
-        login=f"test-login-{uuid4()}", password_hash="test-password-hash"
-    )
+    account = StaffAccount(login=f"test-login-{uuid4()}", password_hash="test-password-hash")
     session.add_all([shop, account])
     await session.flush()
     return shop, account
@@ -33,24 +31,14 @@ async def test_shop_can_have_one_active_member_and_keep_inactive_members_f32(
     session: AsyncSession, shop_and_account: tuple[Shop, StaffAccount]
 ) -> None:
     shop, owner = shop_and_account
-    other_shop = Shop(
-        name="Other bookshop", integration_key_hash=f"test-key-hash-{uuid4()}"
-    )
-    manager = StaffAccount(
-        login=f"test-login-{uuid4()}", password_hash="test-password-hash"
-    )
+    other_shop = Shop(name="Other bookshop", integration_key_hash=f"test-key-hash-{uuid4()}")
+    manager = StaffAccount(login=f"test-login-{uuid4()}", password_hash="test-password-hash")
     session.add_all([other_shop, manager])
     await session.flush()
 
-    owner_membership = ShopMember(
-        shop_id=shop.id, account_id=owner.id, role="owner", active=True
-    )
-    manager_membership = ShopMember(
-        shop_id=shop.id, account_id=manager.id, role="manager"
-    )
-    other_membership = ShopMember(
-        shop_id=other_shop.id, account_id=manager.id, role="manager"
-    )
+    owner_membership = ShopMember(shop_id=shop.id, account_id=owner.id, role="owner", active=True)
+    manager_membership = ShopMember(shop_id=shop.id, account_id=manager.id, role="manager")
+    other_membership = ShopMember(shop_id=other_shop.id, account_id=manager.id, role="manager")
     session.add_all([owner_membership, manager_membership, other_membership])
     await session.flush()
 

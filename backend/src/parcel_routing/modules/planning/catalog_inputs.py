@@ -70,8 +70,7 @@ async def initial_pickup_tariffs(
     tariffs = demo_tariffs()
     fees = tariffs.handover_costs if handover_costs is None else handover_costs
     points = await load_candidate_points(
-        session,
-        {order.id: PointSearch(order.initial_point_id, ()) for order in orders},
+        session, {order.id: PointSearch(order.initial_point_id, ()) for order in orders}
     )
     totals = {}
     for order in orders:
@@ -83,7 +82,5 @@ async def initial_pickup_tariffs(
                 if not offers:
                     break
                 amounts.append(min(offer.price_kop for offer in offers))
-        totals[order.id] = (
-            sum(amounts) if amounts and len(amounts) == len(order.parcels) else None
-        )
+        totals[order.id] = sum(amounts) if amounts and len(amounts) == len(order.parcels) else None
     return totals
