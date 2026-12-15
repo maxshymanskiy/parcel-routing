@@ -1,3 +1,9 @@
+"""Queries for shipment registrations and the locked orders they belong to.
+
+Functions with ``lock`` or ``for_update`` take row locks, so concurrent requests for the same
+registration wait for each other.
+"""
+
 from collections.abc import Iterable
 from uuid import UUID
 
@@ -11,6 +17,7 @@ from .models import ShipmentRegistration
 
 
 async def has_blocking_registrations(session: AsyncSession, lock_id: UUID) -> bool:
+    """Whether the route lock has a registration that is active or may exist at the carrier."""
     result = await session.scalar(
         select(ShipmentRegistration.id)
         .where(
@@ -25,6 +32,7 @@ async def has_blocking_registrations(session: AsyncSession, lock_id: UUID) -> bo
 async def locked_orders(
     session: AsyncSession, shop_id: UUID, batch_id: UUID
 ) -> list[tuple[RouteLock, ShopOrder]]:
+    """Orders of the batch being prepared, each with its current route lock, by order number."""
     rows = await session.execute(
         select(RouteLock, ShopOrder)
         .join(ShopOrder, ShopOrder.id == RouteLock.order_id)
@@ -98,6 +106,7 @@ async def get_registration_for_update(
 async def pending_parcel_ids(
     session: AsyncSession, order_ids: Iterable[UUID]
 ) -> set[UUID]:
+    """Active parcels of the orders that have not been handed over yet."""
     return set(
         await session.scalars(
             select(Parcel.id).where(
@@ -112,6 +121,7 @@ async def pending_parcel_ids(
 async def registration_eligibility(
     session: AsyncSession, registration: ShipmentRegistration
 ) -> bool:
+    """Whether the registration still matches a current route lock and has all parcels pending."""
     order = await session.scalar(
         select(ShopOrder.id)
         .join(RouteLock, RouteLock.order_id == ShopOrder.id)

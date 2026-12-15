@@ -1,3 +1,13 @@
+"""Choosing delivery options for a batch of orders.
+
+Each order first gets a few candidate options (a parcel-to-point-and-service assignment for
+every parcel, see :func:`options_for_points`). Then :func:`select_batch` picks one option per
+order so that the store's cost for the whole batch is lowest. The customer is never made
+worse off by that search: only options at the order's lowest customer price are eligible
+(:func:`allowed_by_strategy`). Money is in integer kopiyky; the functions are pure and
+deterministic for the same input order.
+"""
+
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from uuid import UUID
@@ -9,6 +19,8 @@ from .schemas import Assignment, OrderInput, OrderOption, PlanTotals, Strategy
 
 @dataclass(frozen=True, slots=True)
 class BatchChoice:
+    """The best known choice of one option per order for a given set of carriers."""
+
     routes: dict[UUID, OrderOption]
     delivery_kop: int
 
@@ -16,6 +28,11 @@ class BatchChoice:
 def order_option(
     assignments: Sequence[Assignment], payer: DeliveryPayer
 ) -> OrderOption:
+    """Bundle assignments into an option; only a customer-paid order charges the customer.
+
+    ``days`` is the slowest parcel, or None when there are no assignments or any parcel's
+    time is unknown.
+    """
     days = tuple(assignment.days for assignment in assignments)
     return OrderOption(
         assignments=tuple(assignments),
@@ -29,6 +46,9 @@ def order_option(
 
 
 def quote_cost_key(quote: Assignment) -> tuple[int, bool, int, str]:
+    """Order offers for one parcel: cheaper, then known days before unknown, then faster,
+    then by service code.
+    """
     return quote.price_kop, quote.days is None, quote.days or 0, quote.service_code
 
 
@@ -36,6 +56,17 @@ def options_for_points(
     quote_groups: Sequence[Sequence[Assignment]],
     payer: DeliveryPayer,
 ) -> tuple[OrderOption, ...]:
+    """Whole-order options for one route, one offer group per parcel (at most two).
+
+    A route is a choice of where each parcel goes, and ``quote_groups`` holds the offers
+    for every parcel on it. If any parcel has no offer, the route gives nothing. The first
+    option takes the cheapest offer per parcel by :func:`quote_cost_key`. For a store-paid
+    order a second, fastest option is added when it differs: its target is the largest of
+    the per-parcel minimum days (the soonest the whole order can be complete), and each
+    parcel takes its cheapest offer that is no slower than that target. It is added only
+    if every parcel has at least one offer with known days. A customer-paid order never
+    gets the second option, because it would raise what the customer pays.
+    """
     if not quote_groups or not all(quote_groups):
         return ()
     cheapest = order_option(
@@ -68,6 +99,10 @@ def options_for_points(
 
 
 def meets_agreement(order: OrderInput, option: OrderOption) -> bool:
+    """Whether an option stays within what was agreed: the approved customer price and days.
+
+    An unset limit is not checked. A set days limit rejects options with unknown days.
+    """
     if (
         order.approved_customer_kop is not None
         and option.customer_kop > order.approved_customer_kop
@@ -81,6 +116,13 @@ def meets_agreement(order: OrderInput, option: OrderOption) -> bool:
 def allowed_by_strategy(
     options: tuple[OrderOption, ...], strategy: Strategy
 ) -> tuple[OrderOption, ...]:
+    """The options the optimiser may pick from for one order.
+
+    The customer is protected first: only options with the lowest ``customer_kop`` stay,
+    so the plan never raises what the customer pays to save the store money. Under
+    ``FASTEST`` the survivors are narrowed again to those with the fewest known days; if
+    none has known days, all survivors stay. Order of the options is preserved.
+    """
     if not options:
         return ()
     min_customer_kop = min(option.customer_kop for option in options)
@@ -101,6 +143,26 @@ def select_batch(
     handover_costs: Mapping[str, int],
     strategy: Strategy,
 ) -> dict[UUID, OrderOption]:
+    """Pick one option per order so the store pays the least over the whole batch.
+
+    Minimised: the store-paid delivery of the chosen options plus one handover fee per
+    distinct carrier used by any of them. Customer-paid orders add no delivery cost to
+    the objective, but they still count their carriers for handover fees. The options of
+    each order are first cut down by :func:`allowed_by_strategy`, and an order with no
+    candidate is left out of the result and out of the cost.
+
+    The search is a dynamic programme over orders. The state is the set of carriers used
+    so far, because the handover fee depends only on that set, so for each set only the
+    cheapest delivery total needs to be kept (with the routes that gave it). Every
+    kept state is extended with every candidate of the next order. The number of states
+    is at most two to the power of the number of carriers, so the result is exact.
+
+    Ties are decided deterministically. Within a state, a new combination replaces the
+    kept one only if it is strictly cheaper, so the one reached first (earlier state,
+    then earlier option, in input order) wins. Across states, the lowest total cost wins,
+    then the lexicographically smallest sorted tuple of carrier codes, then the state
+    created first. ``handover_costs`` must hold every carrier that appears in an option.
+    """
     choices = {frozenset(): BatchChoice(routes={}, delivery_kop=0)}
     for order in orders:
         candidates = allowed_by_strategy(options[order.id], strategy)
@@ -137,6 +199,13 @@ def plan_totals(
     selected: Mapping[UUID, OrderOption],
     handover_costs: Mapping[str, int],
 ) -> PlanTotals:
+    """Add up a plan: store delivery, handover per carrier, and what customers pay.
+
+    Only store-paid orders contribute to ``store_delivery_kop``; every order with a
+    selected option contributes its ``customer_kop`` and its carriers, and each carrier
+    is charged one handover fee in total. The plan is ``complete`` when there is at
+    least one order and every order has a selected option covering all its parcels.
+    """
     used: set[str] = set()
     store_delivery = 0
     customer_total = 0

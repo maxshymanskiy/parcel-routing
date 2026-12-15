@@ -1,3 +1,13 @@
+"""What-if comparison for one order: cheaper pickup points and splits than the current one.
+
+A trial prices alternatives for a single order while every other order stays at the
+plan's choice. Alternatives are the single pickup points within a radius of the order's
+initial point and splits of the order's parcels between that initial point and one nearby
+point. The store cost is always the cost of the whole batch (see :mod:`.costs`), so the
+effect of changing carriers on handover fees is included. The functions only read their input
+and recommend; they do not apply anything.
+"""
+
 from collections.abc import Mapping, Sequence
 from typing import Literal, NamedTuple
 from uuid import UUID
@@ -17,7 +27,9 @@ from .schemas import (
     TrialResult,
 )
 
+#: Points within this distance of the order's origin sort first when ranking alternatives.
 NEARBY_RADIUS_M = 500
+#: Alternatives farther than this from the origin are never considered.
 EXTENDED_RADIUS_M = 1_000
 
 
@@ -25,6 +37,13 @@ type PointQuotes = Mapping[UUID, tuple[Assignment, ...]]
 
 
 class SplitState(NamedTuple):
+    """What :func:`_split_options` must tell routes apart by.
+
+    ``nearer_points`` is a bitmask of the earlier same-carrier points that could still take
+    every parcel sent to the alternative so far, ``sides`` a bitmask of the places used
+    (1: origin, 2: alternative) and ``days`` the slowest transit so far (None: unknown).
+    """
+
     nearer_points: int
     sides: int
     days: int | None
@@ -36,6 +55,19 @@ def _split_options(
     alternative: PointQuotes,
     nearer: Sequence[PointQuotes],
 ) -> tuple[OrderOption, ...]:
+    """Options that split the order between the origin and one alternative point.
+
+    Every parcel is sent either to the origin or to the alternative, using one offer. A
+    split must really use both places, and it is dropped when a ``nearer`` point (an
+    earlier point of the same carrier) could take all parcels sent to the alternative,
+    because that point would make the same split without being farther away.
+
+    The search goes parcel by parcel, keeping for each :class:`SplitState` only the
+    cheapest partial route, so equal states are compared by price and a state that
+    differs in days or in nearer-point viability is kept apart. On equal price the route
+    found first wins (origin offers before alternative offers, then offer order). The
+    options come out in the order the states were first reached.
+    """
     # A nearer point remains viable while it can take every box sent to the alternative.
     nearer_by_parcel = {
         parcel.id: sum(
@@ -79,6 +111,14 @@ def _recommendation(
     delta: int | None,
     strategy: Strategy,
 ) -> Literal["RECOMMENDED", "MANAGER_DECISION", "NO_IMPROVEMENT", "INCOMPLETE"]:
+    """Classify ``proposed`` against ``current`` using the store cost change ``delta``.
+
+    Rules, first match wins: no delta is INCOMPLETE. Under ``FASTEST`` with known days on
+    both sides, fewer days is RECOMMENDED and more days NO_IMPROVEMENT regardless of
+    money. Otherwise a lower customer price that costs the store more is
+    MANAGER_DECISION; a store saving or a lower customer price is RECOMMENDED; anything
+    else is NO_IMPROVEMENT.
+    """
     if delta is None:
         return "INCOMPLETE"
     if strategy == "FASTEST" and current.days is not None and proposed.days is not None:
@@ -105,6 +145,26 @@ def preview_order(
     *,
     revalidate: bool = False,
 ) -> TrialResult:
+    """Price alternatives to the current choice for one order, without changing anything.
+
+    ``current`` is what the batch plan chose and ``fixed`` the other orders' parcels
+    around it, so every alternative's store cost is the whole batch cost (delivery plus
+    handover fees) and its delta is against ``current``. The result holds the current
+    option, the best single-point option, the best split between the origin and one
+    nearby point, and the best option per single point. The order must allow
+    alternatives (:func:`allow_preview`); otherwise only the current option comes back
+    with an issue. Without origin coordinates only the origin (plus, when ``revalidate``
+    is set, the points the order already names) can be priced.
+
+    Candidates are points within :data:`EXTENDED_RADIUS_M` of the origin, taken nearest
+    first. Per carrier only the first (nearest) point that can quote the whole order is
+    offered as a single point, so a farther point of the same carrier does not repeat
+    it. When the order has an existing choice, options that raise the customer price
+    are dropped. Ranking is by customer price, then store batch cost, then known days
+    first; under ``FASTEST`` with comparable days it is by days first. Ties keep the
+    candidate order, which is the order described above.
+    """
+
     def comparison_quotes(option: OrderOption) -> dict[str, Quote | None]:
         result: dict[str, Quote | None] = {
             str(parcel.id): None for parcel in order.parcels
@@ -263,6 +323,13 @@ def preview_order(
 
 
 def allow_preview(order: OrderInput, *, revalidate: bool = False) -> bool:
+    """Whether alternatives may be looked at for ``order``.
+
+    Never when alternatives are off or parcels are locked. With ``revalidate`` (the
+    earlier decision is stale) always otherwise. Without it, not when each parcel is
+    pinned to a point or when the allowed points are one point other than the initial
+    one.
+    """
     if not order.allow_alternatives or order.locked_assignments:
         return False
     if revalidate:

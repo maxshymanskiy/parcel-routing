@@ -1,3 +1,9 @@
+"""An HTTP(S) origin as a validated type.
+
+A browser origin is scheme, host and optional port: no path, query, fragment or
+credentials. It is used wherever a shop site is allowed to embed or call us.
+"""
+
 import re
 from typing import Annotated
 

@@ -1,3 +1,9 @@
+"""Stored buyer decisions, route locks and plan versions of batches.
+
+Rows are read for the planner and written by :class:`BatchPlanService`. Every function
+is a single query; the caller owns the transaction.
+"""
+
 from collections.abc import Sequence
 from uuid import UUID
 
@@ -9,12 +15,15 @@ from .models import OrderDecision, PlanVersion, RouteLock
 
 
 class PlanRepository:
+    """Queries for buyer decisions, route locks and stored plan versions."""
+
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
     async def latest_decisions(
         self, order_ids: Sequence[UUID]
     ) -> dict[UUID, OrderDecision]:
+        """The newest approval or required point per order; refusals are ignored."""
         decisions = await self.session.scalars(
             select(OrderDecision)
             .where(

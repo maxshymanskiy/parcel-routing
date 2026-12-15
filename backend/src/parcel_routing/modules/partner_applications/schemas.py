@@ -1,3 +1,5 @@
+"""Request and response schemas of partner applications."""
+
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID

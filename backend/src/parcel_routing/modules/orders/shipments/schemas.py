@@ -1,3 +1,5 @@
+"""Request and response bodies of the shipment registration routes."""
+
 from typing import Annotated, Literal
 from uuid import UUID
 

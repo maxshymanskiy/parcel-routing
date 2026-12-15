@@ -1,3 +1,5 @@
+"""The public pickup-point listing."""
+
 from fastapi import APIRouter
 
 from .dependencies import CatalogDep, PickupPointFilters

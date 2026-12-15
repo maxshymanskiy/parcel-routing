@@ -1,3 +1,11 @@
+"""Input and result types of the planning calculation.
+
+Prices are integer kopiyky, weights are grams, dimensions millimetres and days are whole
+days. An :class:`Assignment` is one parcel at one point under one service; an
+:class:`OrderOption` is a full set of assignments for an order. ``customer_kop`` is what the
+customer pays (zero for store-paid orders). All models are frozen.
+"""
+
 from typing import Literal
 from uuid import UUID
 
@@ -26,6 +34,8 @@ type IssueCode = Literal[
 
 
 class PlanningModel(BaseModel):
+    """Base of the planning value objects: immutable."""
+
     model_config = ConfigDict(frozen=True)
 
 

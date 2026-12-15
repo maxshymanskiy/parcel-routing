@@ -1,3 +1,5 @@
+"""The stored partner application."""
+
 from datetime import datetime
 from uuid import UUID, uuid4
 

@@ -1,3 +1,5 @@
+"""Database table of shipment registrations."""
+
 from datetime import datetime
 from typing import Any
 from uuid import UUID

@@ -1,3 +1,9 @@
+"""Application settings read from the environment and ``.env``.
+
+Database settings are separate so that Alembic and the import CLI need nothing else.
+All other settings use the ``APP_CONFIG__`` prefix.
+"""
+
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
@@ -24,6 +30,8 @@ class DatabaseSettings(BaseSettings):
 
 
 class Settings(BaseSettings):
+    """Everything except the database connection."""
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_depth=1,

@@ -1,3 +1,5 @@
+"""HTTP routes for calculating, reviewing and confirming the plan of a batch."""
+
 from typing import Annotated
 from uuid import UUID
 

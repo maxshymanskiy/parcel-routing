@@ -1,3 +1,5 @@
+"""Where the carrier simulator is and which keys each shop uses for it."""
+
 from uuid import UUID
 
 from pydantic import AnyHttpUrl, SecretStr

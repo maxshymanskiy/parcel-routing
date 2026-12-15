@@ -1,3 +1,5 @@
+"""Partner API routes: accepting and cancelling the shop's purchases."""
+
 from fastapi import APIRouter, Response, status
 
 from parcel_routing.modules.auth.dependencies import ShopKeyHashDep

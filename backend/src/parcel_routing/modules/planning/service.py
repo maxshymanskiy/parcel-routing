@@ -1,3 +1,13 @@
+"""Planning a batch of orders: quotes, options, the chosen plan and the baseline.
+
+The input is a snapshot supplied by the caller: orders and, for every order, the candidate
+pickup points loaded from the catalog. Nothing here reads the database or changes the input.
+Each order is priced at its points (:mod:`.tariffs`), turned into options (:mod:`.optimizer`),
+and the cheapest combination for the store is chosen across the whole batch. An order that
+has locked assignments is kept as it is and only counted. Issues that explain why an order
+has no option are collected per order.
+"""
+
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from uuid import UUID
@@ -27,6 +37,7 @@ from .schemas import (
 from .tariffs import TariffCatalog, demo_tariffs, quote_parcel
 from .trial import PointQuotes, preview_order
 
+#: Issues that point at missing tariff data rather than at a parcel or a point.
 _COVERAGE_ISSUES = {
     "NO_TARIFF_DATA",
     "NO_SERVICE",
@@ -37,6 +48,14 @@ _COVERAGE_ISSUES = {
 
 @dataclass(frozen=True, slots=True)
 class PreparedOrder:
+    """Everything computed for one order before the batch search.
+
+    ``options`` are the choices that satisfy the agreement and ``baseline`` is the
+    cheapest-per-parcel choice, or None when the order cannot be priced in full.
+    ``revalidation_needed`` is set when a stale earlier decision left no option, so a trial
+    may look beyond the pinned points.
+    """
+
     points: dict[UUID, Point]
     quotes: dict[UUID, PointQuotes]
     quote_issues: dict[UUID, tuple[PlanningIssue, ...]]
@@ -48,6 +67,12 @@ class PreparedOrder:
 
 
 def point_selection(order: OrderInput) -> tuple[tuple[UUID, ...], bool]:
+    """The pickup points an order may use, and whether its earlier decision is stale.
+
+    Required points per parcel win over the allowed list, which wins over the initial
+    point. A decision is stale when the order was flagged for revalidation or when the
+    required points do not cover every parcel.
+    """
     required_points = order.required_point_by_parcel
     allowed_points = order.allowed_point_ids
     stale_split = required_points is not None and any(
@@ -68,6 +93,14 @@ def _prepare_order(
     handover_costs: Mapping[str, int],
     strategy: Strategy,
 ) -> PreparedOrder:
+    """Quote an order at every point, then build its options, baseline and issues.
+
+    Locked orders are not re-planned: their assignments are the only option, and only a
+    missing handover fee is reported. Otherwise the routes are the pinned points (one
+    point per parcel) or each allowed point, and offers after the approved days are
+    ignored. The baseline takes the cheapest offer per parcel across all routes, which
+    ignores the one-point-per-route rule, and is dropped if it breaks the agreement.
+    """
     if order.locked_assignments:
         assignments = {item.parcel_id: item for item in order.locked_assignments}
         active_ids = {parcel.id for parcel in order.parcels}
@@ -213,7 +246,14 @@ def calculate_plan(
     trial_order_id: UUID | None = None,
     tariffs: TariffCatalog | None = None,
 ) -> PlanResult:
-    """Calculate against a server-owned batch snapshot without mutating it."""
+    """Calculate against a server-owned batch snapshot without mutating it.
+
+    ``points_by_order`` holds the candidate points for each order. The result has the
+    chosen plan (:func:`.optimizer.select_batch`), a baseline of the cheapest offer per
+    parcel with the store cost difference to it, coverage warnings (missing tariff data)
+    and, when ``trial_order_id`` names an order, a what-if for it. ``handover_costs``
+    defaults to the fees in ``tariffs``, and ``tariffs`` to :func:`.tariffs.demo_tariffs`.
+    """
     tariffs = tariffs or demo_tariffs()
     handover_costs = (
         tariffs.handover_costs if handover_costs is None else handover_costs

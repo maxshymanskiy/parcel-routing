@@ -1,3 +1,5 @@
+"""Validated snapshot records handed from the parser to the store."""
+
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID

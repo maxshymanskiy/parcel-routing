@@ -1,3 +1,9 @@
+"""The async engine and session factory.
+
+The module builds one :data:`db_helper` at import time from the database settings.
+Sessions do not autoflush and keep objects usable after commit.
+"""
+
 from collections.abc import AsyncIterator
 
 from pydantic import PostgresDsn
@@ -28,6 +34,7 @@ class DatabaseHelper:
         )
 
     async def get_session(self) -> AsyncIterator[AsyncSession]:
+        """Yield one session per request; leaving the block closes it."""
         async with self.factory_session() as session:
             yield session
 

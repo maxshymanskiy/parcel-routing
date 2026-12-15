@@ -1,3 +1,10 @@
+"""What the planner is told about an order of a batch.
+
+Turns an order row, its working parcels, the buyer's latest decision and the active route
+lock into an :class:`OrderInput`. A decision made for an older packing of the order is
+passed on as needing revalidation instead of being applied.
+"""
+
 from collections.abc import Sequence
 
 from sqlalchemy import RowMapping
@@ -19,6 +26,12 @@ def order_input(
     decision: OrderDecision | None,
     lock: RouteLock | None,
 ) -> OrderInput:
+    """Planner input for one order; handed-over parcels are left out.
+
+    An approval lets the planner use the chosen points or the buyer's own point; a
+    required point restricts it to the chosen ones; a split option fixes the point of
+    each parcel.
+    """
     measurements = tuple(
         ParcelInput.model_validate(parcel, from_attributes=True)
         for parcel in parcels

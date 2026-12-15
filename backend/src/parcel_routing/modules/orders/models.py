@@ -1,3 +1,5 @@
+"""Tables of shops' purchases: batches, orders, their lines and boxes."""
+
 from datetime import datetime
 from uuid import UUID, uuid4
 

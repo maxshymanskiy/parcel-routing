@@ -1,3 +1,9 @@
+"""Database tables of the planning decisions of a batch.
+
+A decision, a route lock and a plan version belong to one batch and one revision of its
+packing. At most one route lock per order is active (not released) at a time.
+"""
+
 from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -19,6 +25,8 @@ from parcel_routing.core.database import Base
 
 
 class OrderDecision(Base):
+    """What the buyer answered about an alternative; numbered per order, never edited."""
+
     __tablename__ = "order_decision"
     __table_args__ = (
         UniqueConstraint("order_id", "number", name="uq_order_decision_number"),
@@ -42,6 +50,8 @@ class OrderDecision(Base):
 
 
 class RouteLock(Base):
+    """Planned assignments of an order that the manager froze; released, never deleted."""
+
     __tablename__ = "route_lock"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -67,6 +77,8 @@ Index(
 
 
 class PlanVersion(Base):
+    """A confirmed plan snapshot, unique per batch revision and plan digest."""
+
     __tablename__ = "plan_version"
     __table_args__ = (
         UniqueConstraint(

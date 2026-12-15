@@ -1,3 +1,6 @@
+"""Errors of the order flow, raised by the service and mapped to HTTP elsewhere."""
+
+
 class WorkOrderNotFound(Exception):
     """The requested purchase is not visible in this shop."""
 

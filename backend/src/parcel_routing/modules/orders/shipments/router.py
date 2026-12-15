@@ -1,3 +1,5 @@
+"""Cabinet routes to see and request carrier registrations of a batch."""
+
 from uuid import UUID
 
 from fastapi import APIRouter

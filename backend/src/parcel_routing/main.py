@@ -1,3 +1,5 @@
+"""The ASGI application: routers, error handlers and the database lifecycle."""
+
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 

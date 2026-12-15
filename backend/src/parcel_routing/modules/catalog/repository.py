@@ -1,3 +1,8 @@
+"""SQL for pickup points: the listing, planning candidates and snapshot upserts.
+
+Locations are stored as PostGIS geography and read back as latitude and longitude.
+"""
+
 from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime
 from itertools import batched
@@ -81,6 +86,11 @@ def _point_columns(distance):
 
 
 def _nearby_query(order_id: UUID, search: PointSearch, radius_m: int):
+    """Points for one search: requested ones, plus those near the origin that fit.
+
+    The fit-to-parcel filter is applied only if every parcel states at least one
+    measurement. A parcel with none matches any point, so the filter is dropped.
+    """
     origin_id = search.origin_id
     nearby_for = search.nearby_for
     origin = (
@@ -127,7 +137,12 @@ def _nearby_query(order_id: UUID, search: PointSearch, radius_m: int):
 async def fetch_candidate_points(
     session: AsyncSession, searches: Mapping[UUID, PointSearch]
 ) -> Sequence[RowMapping]:
-    """Load the candidates for a whole plan in one database snapshot."""
+    """Load the candidates for a whole plan in one database snapshot.
+
+    Searches with a radius become one nearby query each. The rest are combined into
+    one query over an unnested list of order, origin and point IDs. Rows come back
+    ordered by order, then distance from the origin (unknown last).
+    """
     pairs = []
     queries = []
     for order_id, search in searches.items():
@@ -227,7 +242,11 @@ async def upsert_points(
     city_katottg: str,
     captured_at: datetime,
 ) -> int:
-    """Write newer records and return the number of changed points."""
+    """Write newer records and return the number of changed points.
+
+    A stored point is replaced only if the snapshot is newer than the one it came
+    from, so importing an older snapshot later changes nothing.
+    """
     changed = 0
     ordered = sorted(points, key=lambda point: point.external_id)
     for batch in batched(ordered, POINT_BATCH_SIZE):

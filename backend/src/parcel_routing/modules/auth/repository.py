@@ -1,3 +1,5 @@
+"""Queries about shops, accounts and their membership."""
+
 from uuid import UUID
 
 from sqlalchemy import select
@@ -7,6 +9,8 @@ from .models import Shop, ShopMember, StaffAccount
 
 
 class AuthRepository:
+    """Shop and account lookups; some take row locks for the caller's transaction."""
+
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 

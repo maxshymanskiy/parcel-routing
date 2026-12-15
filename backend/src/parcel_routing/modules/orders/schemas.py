@@ -1,3 +1,10 @@
+"""Request and response shapes of the order flow.
+
+The partner API shapes (submission, cancellation, receipts) and the cabinet
+shapes (work queues, packing, handover) live together because they describe
+the same purchase at different stages.
+"""
+
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal

@@ -1,3 +1,5 @@
+"""Carriers and their pickup points."""
+
 from datetime import datetime
 from uuid import UUID, uuid4
 
