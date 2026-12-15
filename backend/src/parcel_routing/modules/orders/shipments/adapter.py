@@ -1,3 +1,12 @@
+"""Talking to the carrier simulator: registering a shipment and asking what happened.
+
+The simulator speaks three carrier-shaped dialects with synthetic parties and keys. This module
+builds each request body from a :class:`SandboxShipment` and sorts every reply into one of four
+outcomes (issued, rejected, unknown, missing), so the service never sees HTTP details. A network
+failure or an unexpected reply is "unknown", never "rejected": the simulator may have recorded
+the operation anyway, and only reconciliation can tell.
+"""
+
 from dataclasses import dataclass
 from math import ceil, prod
 from typing import Annotated, Literal
@@ -40,6 +49,12 @@ class ShipmentParcel(BaseModel):
 
 
 class SandboxShipment(BaseModel):
+    """One registration request, stored as JSON in the registration row.
+
+    ``operation_id`` is the registration ID, so every retry of the same registration is the same
+    operation for the simulator.
+    """
+
     model_config = ConfigDict(frozen=True)
 
     operation_id: UUID
@@ -52,16 +67,22 @@ class SandboxShipment(BaseModel):
 
 @dataclass(frozen=True)
 class IssuedWaybill:
+    """The carrier issued this tracking number."""
+
     tracking_number: str
 
 
 @dataclass(frozen=True)
 class RejectedWaybill:
+    """The carrier (or our own check) definitely refused the shipment."""
+
     code: str
 
 
 @dataclass(frozen=True)
 class UnknownWaybill:
+    """The outcome is not known; the operation may or may not exist at the carrier."""
+
     code: str
 
 
@@ -212,7 +233,10 @@ def _registration_result(
 
 
 class CarrierSandbox:
-    """Calls carrier-shaped endpoints using only synthetic parties and keys."""
+    """Calls carrier-shaped endpoints using only synthetic parties and keys.
+
+    Neither method raises on network or protocol problems; they return an "unknown" result.
+    """
 
     def __init__(
         self, client: httpx.AsyncClient, key: SecretStr, ukrposhta_bearer: SecretStr
@@ -222,6 +246,10 @@ class CarrierSandbox:
         self.ukrposhta_bearer = ukrposhta_bearer
 
     async def register(self, shipment: SandboxShipment) -> WaybillResult:
+        """Send the shipment to its carrier's endpoint with the operation ID in a header.
+
+        Meest needs all dimensions; without them the shipment is rejected before any request.
+        """
         headers = {OPERATION_HEADER: str(shipment.operation_id)}
         key = self.key.get_secret_value()
         try:
@@ -257,6 +285,11 @@ class CarrierSandbox:
     async def reconcile(
         self, carrier: CarrierCode, operation_id: UUID
     ) -> ReconcileResult:
+        """Ask the simulator what it committed for ``operation_id``.
+
+        Only a 404 with the detail ``OPERATION_NOT_FOUND`` means "missing": the simulator has
+        nothing, so sending again cannot duplicate. Any other 404 is an unknown result.
+        """
         try:
             response = await self.client.get(
                 f"{RECONCILIATION_PATH}/{carrier}/{operation_id}",

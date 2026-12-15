@@ -1,3 +1,5 @@
+"""The built React cabinet, served by the backend itself."""
+
 from html import escape
 
 from fastapi import HTTPException, Request
@@ -6,15 +8,15 @@ from fastapi.staticfiles import StaticFiles
 
 from parcel_routing.core.config import settings
 
-PAGE_HEADERS = {
-    "Content-Security-Policy": "frame-ancestors 'none'",
-    "Cache-Control": "no-store",
-    "Referrer-Policy": "no-referrer",
-}
+from .pages import page_headers
 
 
 async def serve_cabinet(path: str, request: Request) -> Response:
-    """Serve the built React cabinet; unknown paths are client-side routes."""
+    """Serve the built React cabinet; unknown paths are client-side routes.
+
+    Files under ``assets/`` are fingerprinted by the build and cached for a year.
+    Every other path gets ``index.html`` with the map tile URL filled in.
+    """
     directory = settings.cabinet_dist
     index = directory / "index.html"
     if not index.is_file():
@@ -24,7 +26,7 @@ async def serve_cabinet(path: str, request: Request) -> Response:
             "<p>Зберіть фронтенд: <code>npm run build</code> у каталозі "
             "<code>frontend</code>.</p></body></html>",
             status_code=503,
-            headers=PAGE_HEADERS,
+            headers=page_headers(),
         )
     if path.startswith("assets/"):
         try:
@@ -38,4 +40,4 @@ async def serve_cabinet(path: str, request: Request) -> Response:
     page = index.read_text(encoding="utf-8").replace(
         "__MAP_TILES__", escape(settings.cabinet_map_tiles, quote=True)
     )
-    return HTMLResponse(page, headers=PAGE_HEADERS)
+    return HTMLResponse(page, headers=page_headers())

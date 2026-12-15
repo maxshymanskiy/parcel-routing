@@ -1,3 +1,9 @@
+"""Browser pages: landing, documentation, widget, cabinet and partner forms.
+
+None of these routes are part of the OpenAPI schema. The widget page may be framed
+only by the shop's own origin; the preview page only by this site.
+"""
+
 from typing import Annotated
 
 from fastapi import APIRouter, FastAPI, Query, Request
@@ -77,11 +83,12 @@ async def partner_invite() -> HTMLResponse:
     return render_page("partner-invite.html")
 
 
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
 def register_web(app: FastAPI) -> None:
+    """Mount the browser pages, static assets and the health check on ``app``."""
     app.include_router(router)
     app.mount("/assets", StaticFiles(directory=ASSETS), name="assets")
     app.add_api_route("/health", health, methods=["GET"])
-
-
-async def health() -> dict[str, str]:
-    return {"status": "ok"}

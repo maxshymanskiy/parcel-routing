@@ -1,3 +1,9 @@
+"""Pickup-point reads for the listing and for other modules.
+
+Other modules call the module-level functions with their own session, so reads
+share their transaction and snapshot.
+"""
+
 from collections.abc import Collection, Mapping, Sequence
 from uuid import UUID
 
@@ -16,10 +22,13 @@ from .schemas import (
 
 
 class CatalogService:
+    """The public pickup-point listing."""
+
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
     async def list_pickup_points(self, filters: PickupPointQuery) -> PickupPointPage:
+        """One page of active points; ``next_offset`` is ``None`` on the last page."""
         rows = await repository.fetch_pickup_points(self.session, filters)
         return PickupPointPage(
             items=[
@@ -34,6 +43,7 @@ class CatalogService:
 async def is_active_point(
     session: AsyncSession, point_id: UUID, *, lock: bool = False
 ) -> bool:
+    """Whether the point exists and is active; ``lock`` holds a shared row lock."""
     return (
         await repository.fetch_active_point_id(session, point_id, lock=lock) is not None
     )
@@ -61,6 +71,7 @@ async def load_points(
     nearby_for: Sequence[ParcelMeasurements] = (),
     radius_m: int | None = None,
 ) -> dict[UUID, Point]:
+    """Candidate points for one search, keyed by point ID."""
     points = await load_candidate_points(
         session,
         {origin_id: PointSearch(origin_id, requested_ids, nearby_for, radius_m)},
@@ -71,6 +82,7 @@ async def load_points(
 async def load_candidate_points(
     session: AsyncSession, searches: Mapping[UUID, PointSearch]
 ) -> dict[UUID, dict[UUID, Point]]:
+    """Candidate points of many searches, keyed by search ID and then point ID."""
     groups: dict[UUID, dict[UUID, Point]] = {}
     for row in await repository.fetch_candidate_points(session, searches):
         values = dict(row)

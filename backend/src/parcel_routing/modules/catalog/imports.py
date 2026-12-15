@@ -1,3 +1,5 @@
+"""The shape of a pickup point as an importer hands it to the catalog."""
+
 from dataclasses import dataclass
 
 from . import PointType
@@ -5,6 +7,8 @@ from . import PointType
 
 @dataclass(frozen=True, slots=True)
 class ImportedPoint:
+    """One pickup point from a carrier snapshot, before it is stored."""
+
     external_id: str
     point_type: PointType
     number: str | None

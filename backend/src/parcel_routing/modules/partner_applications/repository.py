@@ -1,3 +1,5 @@
+"""Queries on partner applications; the lock queries hold a row lock."""
+
 from uuid import UUID
 
 from sqlalchemy import select

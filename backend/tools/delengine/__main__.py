@@ -1,3 +1,5 @@
+"""Command line: import a DelEngine snapshot file into the catalog."""
+
 import argparse
 import asyncio
 from pathlib import Path
@@ -11,6 +13,7 @@ from tools.delengine.store import import_snapshot
 
 
 async def save_snapshot(snapshot: Snapshot) -> int:
+    """Import ``snapshot`` in one transaction and return the changed point count."""
     from parcel_routing.db_helper import db_helper
 
     try:

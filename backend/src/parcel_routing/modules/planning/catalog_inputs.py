@@ -1,3 +1,10 @@
+"""Planning with candidate points read from the catalog.
+
+The only module of the planning package that needs a database session. It decides which
+points each order needs, loads them through the catalog service, and hands the result to the
+pure calculation in :mod:`.service`.
+"""
+
 from collections.abc import Mapping, Sequence
 from uuid import UUID
 
@@ -21,6 +28,11 @@ async def calculate_catalog_plan(
     trial_order_id: UUID | None = None,
     tariffs: TariffCatalog | None = None,
 ) -> PlanResult:
+    """Load the candidate points an order needs from the catalog, then run :func:`.service.calculate_plan`.
+
+    Locked and empty orders need no points. Only the trial order may search for nearby
+    points, and only when :func:`.trial.allow_preview` permits it.
+    """
     searches = {}
     for order in orders:
         if order.locked_assignments or not order.parcels:
@@ -50,6 +62,11 @@ async def initial_pickup_tariffs(
     *,
     handover_costs: Mapping[str, int] | None = None,
 ) -> dict[UUID, int | None]:
+    """The cheapest total for each order if all its parcels go to its initial point.
+
+    An order maps to None when its initial point is unknown or any parcel has no offer
+    there. Handover fees are not included.
+    """
     tariffs = demo_tariffs()
     fees = tariffs.handover_costs if handover_costs is None else handover_costs
     points = await load_candidate_points(

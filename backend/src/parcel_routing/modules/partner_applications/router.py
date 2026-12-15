@@ -1,3 +1,5 @@
+"""Partner applications: the public form and the operator review queue."""
+
 from typing import Annotated
 from uuid import UUID
 

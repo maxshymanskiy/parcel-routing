@@ -1,3 +1,8 @@
+"""FastAPI Users glue: the staff user database and manager.
+
+Accounts are created inside the caller's transaction, not committed here.
+"""
+
 from typing import Any
 from uuid import UUID
 
@@ -12,6 +17,12 @@ from .repository import AuthRepository
 
 
 class StaffUserDatabase(SQLAlchemyUserDatabase[StaffAccount, UUID]):
+    """User storage over ``staff_account``.
+
+    With ``cabinet_only``, an account without an active shop is not found, unless it
+    is a service operator. Logging in through the cabinet therefore fails for it.
+    """
+
     def __init__(self, session: AsyncSession, *, cabinet_only: bool) -> None:
         super().__init__(session, StaffAccount)
         self.repository = AuthRepository(session)

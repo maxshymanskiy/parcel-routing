@@ -1,3 +1,5 @@
+"""Cabinet login and the integration page: widget link and shop key."""
+
 from fastapi import APIRouter, Request, Response
 
 from parcel_routing.core.config import settings

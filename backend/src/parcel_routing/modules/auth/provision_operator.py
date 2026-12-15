@@ -8,12 +8,14 @@ from fastapi_users import exceptions, schemas
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 
+from parcel_routing.core.database import violated_constraint
 from parcel_routing.db_helper import db_helper
 
 from .users import staff_user_manager
 
 
 async def provision_operator(email: str, password: str) -> None:
+    """Create a staff account with the service-operator flag in one transaction."""
     try:
         async with db_helper.factory_session.begin() as session:
             user = schemas.BaseUserCreate(email=email, password=password)
@@ -39,9 +41,7 @@ def main() -> None:
     except exceptions.UserAlreadyExists:
         parser.error("an account with this email already exists")
     except IntegrityError as error:
-        if getattr(getattr(error.orig, "diag", None), "constraint_name", None) != (
-            "uq_staff_account_login"
-        ):
+        if violated_constraint(error) != "uq_staff_account_login":
             raise
         parser.error("an account with this email already exists")
 

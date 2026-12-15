@@ -1,3 +1,5 @@
+"""Writing a validated snapshot into the catalog."""
+
 from uuid import UUID
 
 from sqlalchemy import or_
@@ -5,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from parcel_routing.core.database import violated_constraint
 from parcel_routing.modules.catalog.models import Carrier
 from parcel_routing.modules.catalog.repository import upsert_points
 
@@ -12,6 +15,11 @@ from .snapshot import CarrierSnapshot, Snapshot, SnapshotError
 
 
 async def _resolve_carrier(session: AsyncSession, carrier: CarrierSnapshot) -> UUID:
+    """Find or create the carrier and bind it to its DelEngine company.
+
+    A carrier already bound to a different company, or a company already bound to
+    another carrier, is a conflict and fails the import.
+    """
     create = insert(Carrier).values(
         adapter_code=carrier.adapter_code, delengine_company_id=carrier.company_id
     )
@@ -27,9 +35,7 @@ async def _resolve_carrier(session: AsyncSession, carrier: CarrierSnapshot) -> U
     try:
         carrier_id = await session.scalar(bind)
     except IntegrityError as error:
-        if getattr(getattr(error.orig, "diag", None), "constraint_name", None) == (
-            "uq_carrier_delengine_company_id"
-        ):
+        if violated_constraint(error) == "uq_carrier_delengine_company_id":
             raise SnapshotError(conflict) from error
         raise
     if carrier_id is None:
@@ -38,7 +44,7 @@ async def _resolve_carrier(session: AsyncSession, carrier: CarrierSnapshot) -> U
 
 
 async def import_snapshot(session: AsyncSession, snapshot: Snapshot) -> int:
-    """Import one snapshot in the caller's transaction."""
+    """Import one snapshot in the caller's transaction; return the changed points."""
     changed = 0
     # Keep the lock order stable when concurrent snapshots overlap.
     for carrier in sorted(snapshot.carriers, key=lambda carrier: carrier.adapter_code):

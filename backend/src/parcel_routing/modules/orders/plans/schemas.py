@@ -1,3 +1,9 @@
+"""Request and response bodies of the batch planning API.
+
+Every request that changes or confirms a plan carries the batch ``revision`` it was
+based on, and most also the ``token`` of the reviewed plan.
+"""
+
 from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID

@@ -1,3 +1,5 @@
+"""Who pays for delivery: the store or the buyer."""
+
 from enum import StrEnum
 
 

@@ -1,3 +1,5 @@
+"""Pickup-point API schemas and the plain records other modules read."""
+
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Annotated, Protocol
@@ -42,6 +44,8 @@ class PickupPointPage(BaseModel):
 
 @dataclass(frozen=True, slots=True)
 class Point:
+    """A candidate pickup point; a limit of ``None`` means the carrier sets none."""
+
     id: UUID
     carrier_code: str
     point_type: str
@@ -82,6 +86,13 @@ class ParcelMeasurements(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class PointSearch:
+    """What to load for one order.
+
+    The points in ``requested_ids`` and ``origin_id`` are always returned. With
+    ``nearby_for`` and ``radius_m``, active points within the radius that fit at least
+    one of the given parcels are added.
+    """
+
     origin_id: UUID
     requested_ids: Collection[UUID]
     nearby_for: Sequence[ParcelMeasurements] = ()

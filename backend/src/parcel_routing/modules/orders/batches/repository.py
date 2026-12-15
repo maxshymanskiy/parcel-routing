@@ -1,3 +1,9 @@
+"""Database queries for batches and their orders.
+
+A batch holds the orders whose ``current_batch_id`` points at it. Queries here only read
+or lock rows; changing a batch and committing is up to :mod:`.service`.
+"""
+
 from collections.abc import Sequence
 from uuid import UUID
 
@@ -9,12 +15,15 @@ from ..plans.models import RouteLock
 
 
 class BatchRepository:
+    """Queries for batches and the orders and parcels in them."""
+
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
     async def find(
         self, shop_id: UUID, batch_id: UUID, *, lock: bool, read_lock: bool
     ) -> Batch | None:
+        """The shop's batch; ``lock`` takes a write lock and ``read_lock`` a shared one."""
         query = select(Batch).where(Batch.id == batch_id, Batch.shop_id == shop_id)
         if lock or read_lock:
             query = query.with_for_update(read=read_lock).execution_options(
@@ -23,6 +32,7 @@ class BatchRepository:
         return await self.session.scalar(query)
 
     async def list_open(self, shop_id: UUID) -> Sequence[RowMapping]:
+        """Open batches of the shop, newest first, with order and parcel counts."""
         in_batch = ShopOrder.current_batch_id == Batch.id
 
         def orders(*where: ColumnElement[bool]) -> ScalarSelect[int]:
@@ -86,6 +96,7 @@ class BatchRepository:
     async def packing_by_order(
         self, order_ids: Sequence[UUID]
     ) -> dict[UUID, list[Parcel]]:
+        """Active parcels of each order by number; every order has a key, maybe empty."""
         if not order_ids:
             return {}
         parcels = await self.session.scalars(
@@ -99,6 +110,7 @@ class BatchRepository:
         return packing
 
     async def list_orders(self, batch_id: UUID) -> Sequence[RowMapping]:
+        """Orders currently in the batch, by external order number."""
         rows = await self.session.execute(
             select(
                 ShopOrder.id.label("order_id"),
@@ -116,7 +128,8 @@ class BatchRepository:
     async def lock_orders(
         self, shop_id: UUID, order_ids: Sequence[UUID]
     ) -> list[ShopOrder]:
-        orders = list(
+        """Lock the shop's non-draft orders among ``order_ids``, in id order."""
+        return list(
             await self.session.scalars(
                 select(ShopOrder)
                 .where(
@@ -128,7 +141,6 @@ class BatchRepository:
                 .with_for_update()
             )
         )
-        return orders
 
     async def has_handover(self, order_id: UUID) -> bool:
         return (

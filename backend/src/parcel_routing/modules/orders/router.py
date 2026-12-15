@@ -1,3 +1,5 @@
+"""Cabinet routes for the manager's work queues, packing and handover."""
+
 from typing import Annotated
 from uuid import UUID
 

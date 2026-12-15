@@ -1,3 +1,10 @@
+"""HTTP error responses of the domain exceptions.
+
+Every business exception maps to one status code and one stable ``detail`` code in
+:data:`ERROR_RESPONSES`; :func:`register_error_handlers` installs a handler for
+each. Exceptions are raised by services and carry no data of their own.
+"""
+
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
@@ -49,6 +56,7 @@ from parcel_routing.modules.partner_applications.exceptions import (
     OwnerLoginUnavailable,
 )
 
+#: Status code and ``detail`` code returned for each domain exception.
 ERROR_RESPONSES = {
     ApplicationNotFound: (status.HTTP_404_NOT_FOUND, "APPLICATION_NOT_FOUND"),
     ApplicationStateChanged: (status.HTTP_409_CONFLICT, "APPLICATION_STATE_CHANGED"),
@@ -122,6 +130,7 @@ ERROR_RESPONSES = {
 
 
 async def handle_order_error(_request: Request, error: Exception) -> JSONResponse:
+    """Turn a domain exception into its JSON error; a bad shop key adds a challenge."""
     status_code, detail = ERROR_RESPONSES[type(error)]
     headers = (
         {"WWW-Authenticate": "Bearer"} if isinstance(error, UnknownShopKey) else None

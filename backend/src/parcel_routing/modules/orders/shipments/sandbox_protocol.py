@@ -1,3 +1,9 @@
+"""The wire format of the carrier simulator.
+
+These constants and models mirror ``protocol.py`` of the separate simulator package in
+``demo/sandbox``; the two copies must stay identical, so change them together.
+"""
+
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -14,6 +20,8 @@ OPERATION_HEADER = "X-Sandbox-Operation-Id"
 
 
 class WireModel(BaseModel):
+    """Strict base of all wire models: unknown fields are errors, names work by alias or field."""
+
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
 

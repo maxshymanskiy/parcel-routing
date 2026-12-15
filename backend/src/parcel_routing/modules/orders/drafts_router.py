@@ -1,3 +1,5 @@
+"""Public route that records a buyer's pickup point choice as a draft."""
+
 from fastapi import APIRouter, status
 
 from .dependencies import OrderServiceDep

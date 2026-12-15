@@ -1,3 +1,9 @@
+"""Cookie transport, password hashing and shop-key hashing.
+
+Shop keys and invitation tokens are random 256-bit values, so a plain SHA-256
+digest is enough to store them; only the digest is kept in the database.
+"""
+
 from hashlib import sha256
 
 from fastapi.security import HTTPBearer
@@ -20,4 +26,5 @@ def session_cookie(
 
 
 def hash_shop_key(key: str) -> str:
+    """Hex SHA-256 of a shop key or invitation token, as stored in the database."""
     return sha256(key.encode()).hexdigest()

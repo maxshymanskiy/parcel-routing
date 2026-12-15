@@ -1,3 +1,10 @@
+"""Encryption of the buyer's contact and the fingerprint of a submission.
+
+Both keys are derived from one configured secret, each with its own label, so
+the contact cipher and the fingerprint key never share key material. The
+fingerprint lets a repeated submission be recognised without storing it.
+"""
+
 import json
 from base64 import b64decode, urlsafe_b64encode
 from binascii import Error
@@ -10,6 +17,8 @@ from .schemas import OrderContact, OrderSubmission
 
 
 class OrderDataProtection:
+    """Keys derived from ``secret``, which must be a URL-safe base64 key of 32 bytes."""
+
     def __init__(self, secret: str) -> None:
         try:
             key = b64decode(secret, altchars=b"-_", validate=True)
@@ -34,6 +43,7 @@ class OrderDataProtection:
         return OrderContact.model_validate_json(self._contacts.decrypt(ciphertext))
 
     def fingerprint(self, shop_id: UUID, order: OrderSubmission) -> bytes:
+        """A keyed digest of everything the shop submitted for ``order``."""
         original = json.dumps(
             [
                 str(shop_id),

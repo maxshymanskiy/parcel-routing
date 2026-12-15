@@ -1,3 +1,9 @@
+"""Who is calling: cabinet sessions, shop keys and service operators.
+
+The cabinet logs in through FastAPI Users with a cookie that holds a database-backed
+access token. Partner API calls instead send a shop key as a bearer token.
+"""
+
 from typing import Annotated
 from uuid import UUID
 
@@ -62,6 +68,7 @@ StaffDep = Annotated[StaffAccount, Depends(fastapi_users.current_user(active=Tru
 
 
 async def get_cabinet_shop(account: StaffDep, auth: AuthServiceDep) -> UUID:
+    """The shop of the logged-in account; no active shop is a 403."""
     return await auth.require_active_shop(account.id)
 
 
@@ -73,6 +80,7 @@ def get_shop_key_hash(
         HTTPAuthorizationCredentials | None, Depends(partner_bearer)
     ],
 ) -> str:
+    """The hash of the bearer shop key; a missing key is a 401."""
     if credentials is None:
         raise UnknownShopKey
     return hash_shop_key(credentials.credentials)

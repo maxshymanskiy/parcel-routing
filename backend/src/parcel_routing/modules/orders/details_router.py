@@ -1,3 +1,5 @@
+"""Cabinet route that shows the buyer's contact of an order."""
+
 from uuid import UUID
 
 from fastapi import APIRouter, Response

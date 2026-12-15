@@ -1,3 +1,10 @@
+"""A shop's path from application to an active account.
+
+An application starts pending. An operator invites it, which stores the hash of a
+one-time token. Accepting the invitation creates the shop and its owner account
+and clears the token, in one transaction.
+"""
+
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
 from uuid import UUID
@@ -6,6 +13,7 @@ from fastapi_users import exceptions, schemas
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from parcel_routing.core.database import violated_constraint
 from parcel_routing.core.security import hash_shop_key
 from parcel_routing.modules.auth.models import Shop, ShopMember
 from parcel_routing.modules.auth.repository import AuthRepository
@@ -34,10 +42,13 @@ from .schemas import (
     PartnerApplicationReceipt,
 )
 
+#: How long an invitation token can be accepted.
 INVITE_LIFETIME = timedelta(days=7)
 
 
 class PartnerApplicationService:
+    """Operations on partner applications."""
+
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
@@ -58,6 +69,11 @@ class PartnerApplicationService:
     async def issue_invite(
         self, application_id: UUID, data: InviteRequest
     ) -> InviteReceipt:
+        """Create an invitation token valid for :data:`INVITE_LIFETIME`.
+
+        A pending application is invited; with ``resend``, an already invited one gets
+        a new token that replaces the old one. The token is returned only here.
+        """
         application = await lock_application(self.session, application_id)
         if application is None:
             raise ApplicationNotFound
@@ -81,6 +97,11 @@ class PartnerApplicationService:
         return InviteReceipt(token=token, expires_at=expires_at)
 
     async def accept_invite(self, data: InviteAcceptance) -> None:
+        """Consume an invitation: create the owner account and the shop.
+
+        Everything is rolled back, and the token stays valid, if the password is
+        rejected or the login is taken.
+        """
         token = data.token.get_secret_value()
         if len(token) != 43:
             raise InviteUnavailable
@@ -124,8 +145,6 @@ class PartnerApplicationService:
         except exceptions.UserAlreadyExists as error:
             raise OwnerLoginUnavailable from error
         except IntegrityError as error:
-            if getattr(getattr(error.orig, "diag", None), "constraint_name", None) != (
-                "uq_staff_account_login"
-            ):
+            if violated_constraint(error) != "uq_staff_account_login":
                 raise
             raise OwnerLoginUnavailable from error

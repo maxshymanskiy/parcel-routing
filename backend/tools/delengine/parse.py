@@ -1,3 +1,10 @@
+"""Reading and checking a DelEngine snapshot file.
+
+The bundle is validated completely before anything is imported: field sets,
+pagination, point references and weight units. Any problem raises
+:class:`~tools.delengine.snapshot.SnapshotError` naming the offending location.
+"""
+
 import json
 import re
 from datetime import datetime
@@ -114,6 +121,7 @@ def _coordinates(
 
 
 def _weight_grams(value: object, location: str) -> int | None:
+    """Convert a weight limit in kilograms to grams; zero or blank means no limit."""
     if _missing(value):
         return None
     kilograms = _decimal(value, location)
@@ -200,6 +208,12 @@ def _carrier(
     settlement_id: UUID,
     location: str,
 ) -> CarrierSnapshot:
+    """Check one carrier's pages and collect its points.
+
+    The pages must agree on total and page size, be numbered without gaps or
+    repeats, and hold exactly the rows their number implies. A point ID may appear
+    only once per carrier.
+    """
     carrier = _object(value, location)
     if carrier.keys() != _CARRIER_KEYS:
         raise SnapshotError(f"{location}: unexpected or missing carrier fields")

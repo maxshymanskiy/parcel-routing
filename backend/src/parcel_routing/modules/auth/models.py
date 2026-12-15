@@ -1,3 +1,9 @@
+"""Shops, staff accounts, cabinet sessions and shop membership.
+
+A shop has at most one active member and an account belongs to at most one active
+shop; both rules are partial unique indexes on ``shop_member``.
+"""
+
 from datetime import datetime
 from typing import ClassVar
 from uuid import UUID, uuid4
@@ -34,6 +40,12 @@ class Shop(Base):
 
 
 class StaffAccount(Base):
+    """A cabinet or service login in the shape FastAPI Users expects.
+
+    The login is the user's email; ``hashed_password`` and the flags that the
+    library reads but this app does not store are provided for compatibility.
+    """
+
     __tablename__ = "staff_account"
     __table_args__ = (UniqueConstraint("login", name="uq_staff_account_login"),)
 
