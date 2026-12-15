@@ -20,7 +20,7 @@ origin of the product. Set `DEMO_STORE__PARCEL_ROUTING_API_ORIGIN` separately
 when the bookstore reaches the API over an internal network.
 
 For the sandbox, set `CARRIER_SIMULATOR__DATABASE_PATH`,
-`CARRIER_SIMULATOR__SHOP_KEYS` (a JSON object keyed by shop UUID), and
+`CARRIER_SIMULATOR__DEMO_SHOP_ID`, and
 `CARRIER_SIMULATOR__UKRPOSHTA_BEARER`. Mount the same SQLite data directory on
 subsequent launches for recovery of previously issued waybills.
 

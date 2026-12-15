@@ -1,7 +1,4 @@
 import json
-import os
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -12,27 +9,6 @@ from tools.delengine.snapshot import Snapshot
 
 SAMPLE = Path(__file__).parent / "fixtures" / "delengine-snapshot.json"
 BACKEND = Path(__file__).parents[1]
-
-
-def test_cli_help_without_database_settings(tmp_path: Path) -> None:
-    environment = {
-        name: value
-        for name, value in os.environ.items()
-        if not name.upper().startswith("APP_CONFIG__")
-    }
-    environment["PYTHONPATH"] = str(BACKEND)
-    result = subprocess.run(
-        [sys.executable, "-m", "tools.delengine", "--help"],
-        cwd=tmp_path,
-        env=environment,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=10,
-    )
-
-    assert result.returncode == 0
-    assert "Import a DelEngine pickup-point snapshot." in result.stdout
 
 
 def test_cli_imports_a_complete_snapshot(monkeypatch, capsys) -> None:

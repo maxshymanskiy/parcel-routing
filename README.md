@@ -57,21 +57,12 @@ creates an API key in the cabinet under **Інтеграція**.
 
 ## Run with Docker
 
-Create `.env`:
+Create `.env`. The example already holds every local test value (database,
+shop ID and key, manager login and password, simulator bearer), so nothing else
+needs editing:
 
 ```bash
 cp .env.example .env
-```
-
-Add these lines to `.env`. The shop ID and key are arbitrary values for the
-synthetic bookstore.
-
-```bash
-APP_CONFIG__ORDER_SECRET_KEY=<output of: openssl rand -base64 32 | tr '+/' '-_'>
-DEMO_STORE__SHOP_ID=2d4edf96-19ea-4ef1-88a2-9b747ca4b273
-DEMO_STORE__SHOP_KEY=synthetic-partner-key
-PARCEL_ROUTING_DEMO_SEED_SYNTHETIC=1
-PARCEL_ROUTING_DEMO_MANAGER_PASSWORD=<choose a password>
 ```
 
 Start everything:
