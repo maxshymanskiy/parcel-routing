@@ -5,6 +5,7 @@ import { useRefreshWork } from "./api/queries";
 import { useAuth } from "./auth";
 import { Icon, type IconName } from "./ui/Icon";
 import { useToast } from "./ui/Toast";
+import { WorkingBatchCard } from "./ui/WorkingBatchCard";
 import { WorkbenchProvider } from "./workbench/Workbench";
 
 const navigation: { to: string; label: string; icon: IconName; end?: boolean }[] = [
@@ -57,6 +58,7 @@ export function Layout() {
             <span>Документація</span>
           </a>
         </nav>
+        <WorkingBatchCard />
         <div className="sidebar-foot">
           <div className="profile">
             <span className="avatar" aria-hidden="true">

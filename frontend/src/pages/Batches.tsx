@@ -4,6 +4,7 @@ import { errorMessage } from "../api/client";
 import { useBatches, useWorkingBatch } from "../api/queries";
 import { batchName, boxes, orders, strategies, when } from "../format";
 import { Icon } from "../ui/Icon";
+import { ProgressRing } from "../ui/ProgressRing";
 import { NewBatchDialog } from "../workbench/NewBatchDialog";
 
 export function Batches() {
@@ -56,7 +57,6 @@ export function Batches() {
       <ul className="batch-grid">
         {list.map((batch) => {
           const waiting = batch.parcel_count - batch.handed_over_count;
-          const share = batch.parcel_count ? Math.round((batch.handed_over_count / batch.parcel_count) * 100) : 0;
           return (
             <li key={batch.id} className="card batch-card" data-working={batch.id === workingId || undefined}>
               <div className="batch-card-top">
@@ -90,12 +90,12 @@ export function Batches() {
                   </dd>
                 </div>
               </dl>
-              <div className="progress" role="img" aria-label={`Передано ${batch.handed_over_count} з ${boxes(batch.parcel_count)}`}>
-                <span style={{ width: `${share}%` }} />
-              </div>
               <div className="batch-card-foot">
-                <span className="muted small">
-                  Передано {batch.handed_over_count} з {boxes(batch.parcel_count)}
+                <span className="batch-progress">
+                  <ProgressRing value={batch.handed_over_count} total={batch.parcel_count} label={`Передано ${batch.handed_over_count} з ${boxes(batch.parcel_count)}`} />
+                  <span className="muted small">
+                    Передано {batch.handed_over_count} з {boxes(batch.parcel_count)}
+                  </span>
                 </span>
                 <Link className="button secondary small" to={`/batches/${batch.id}`}>
                   План і передача <Icon name="arrow" size={16} />

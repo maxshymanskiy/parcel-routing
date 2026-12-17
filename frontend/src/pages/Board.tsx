@@ -12,7 +12,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { errorMessage } from "../api/client";
 import { useBatch, useBatches, useOrders, usePlan, useRefreshWork, useWorkingBatch } from "../api/queries";
@@ -28,6 +28,7 @@ import { NewBatchDialog } from "../workbench/NewBatchDialog";
 import { orderDeltas, pendingOrders } from "../workbench/plan";
 import { pointLines, routeChanged, useTrial } from "../workbench/trial";
 import { useWorkbench } from "../workbench/Workbench";
+import { StageStrip, type StageStep } from "./StageStrip";
 
 type BoardStage = Exclude<Stage, "sent">;
 interface CardOrder extends OrderBase {
@@ -62,6 +63,17 @@ function refusal({ order, stage }: Drag, to: BoardStage): string | null {
   return null;
 }
 
+type FilterKey = "ready" | "locked" | "store" | "customer" | "alternatives";
+
+/** Quick filters; chips of one group exclude each other, different groups narrow the cards together. */
+const filters: { key: FilterKey; label: string; group: string; test: (order: CardOrder) => boolean }[] = [
+  { key: "ready", label: "Готові до партії", group: "state", test: (order) => order.ready_for_batch === true },
+  { key: "locked", label: "Зафіксовані", group: "state", test: (order) => !!order.locked },
+  { key: "store", label: "Платить магазин", group: "payer", test: (order) => order.delivery_payer === "STORE" },
+  { key: "customer", label: "Платить покупець", group: "payer", test: (order) => order.delivery_payer === "CUSTOMER" },
+  { key: "alternatives", label: "Можна інший пункт", group: "alternatives", test: (order) => order.allow_alternatives },
+];
+
 const announcements: Announcements = {
   onDragStart: ({ active }) => `Взято замовлення ${(active.data.current as Drag).order.external_order_id}.`,
   onDragOver: ({ over }) => (over ? `Над колонкою «${columns.find((c) => c.stage === over.id)?.title}».` : "Поза колонками."),
@@ -72,6 +84,7 @@ const announcements: Announcements = {
 export function Board() {
   const accepted = useOrders("accepted");
   const preparing = useOrders("preparing");
+  const sent = useOrders("sent");
   const batches = useBatches();
   const [workingId, setWorking] = useWorkingBatch();
   const working = batches.data?.find((item) => item.id === workingId);
@@ -87,6 +100,29 @@ export function Board() {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [moves, setMoves] = useState<Map<string, BoardStage>>(new Map());
   const [creating, setCreating] = useState(false);
+  const [active, setActive] = useState<Set<FilterKey>>(new Set());
+  const [hovered, setHovered] = useState<Stage | null>(null);
+  const [flash, setFlash] = useState<BoardStage | null>(null);
+  const flashTimer = useRef(0);
+
+  function toggleFilter(key: FilterKey) {
+    const group = filters.find((item) => item.key === key)!.group;
+    setActive((current) => {
+      const next = new Set([...current].filter((other) => other === key || filters.find((item) => item.key === other)!.group !== group));
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  function focusColumn(stage: Stage) {
+    if (stage === "sent") return;
+    setTab(stage);
+    setFlash(stage);
+    window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setFlash(null), 1000);
+    document.getElementById(`column-${stage}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
 
   useEffect(() => {
     if (batches.data && !working) setWorking(batches.data[0]?.id ?? null);
@@ -122,8 +158,10 @@ export function Board() {
   /** Cards being moved are shown in their target column until the server answers. */
   const lists = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("uk");
+    const chosen = filters.filter((item) => active.has(item.key));
     const matches = (order: CardOrder) =>
-      !needle || [order.external_order_id, order.pickup_point_address, addresses.get(order.order_id), ...(order.items ?? []).map((line) => line.name)].some((v) => v?.toLocaleLowerCase("uk").includes(needle));
+      chosen.every((item) => item.test(order)) &&
+      (!needle || [order.external_order_id, order.pickup_point_address, addresses.get(order.order_id), ...(order.items ?? []).map((line) => line.name)].some((v) => v?.toLocaleLowerCase("uk").includes(needle)));
     const result = {} as Record<BoardStage, CardOrder[]>;
     const moved: [CardOrder, BoardStage][] = [];
     for (const { stage } of columns) {
@@ -136,7 +174,7 @@ export function Board() {
     for (const [order, to] of moved) if (!result[to].some((o) => o.order_id === order.order_id)) result[to].unshift(order);
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accepted.data, preparing.data, batched, moves, query, addresses]);
+  }, [accepted.data, preparing.data, batched, moves, query, addresses, active]);
 
   async function move(item: Drag, to: BoardStage) {
     const reason = refusal(item, to);
@@ -173,31 +211,53 @@ export function Board() {
     batched: String(batched.length),
   };
   const queries = { accepted, preparing };
+  const everyCard = [...source.accepted, ...source.preparing, ...source.batched];
+  const steps: StageStep[] = [
+    { stage: "accepted", title: "Нові", count: source.accepted.length, more: accepted.data?.hasMore, note: "чекають на пакування" },
+    {
+      stage: "preparing",
+      title: "Підготовка",
+      count: source.preparing.length,
+      more: preparing.data?.hasMore,
+      note: `готові до партії: ${readyCount}`,
+      share: source.preparing.length ? readyCount / source.preparing.length : 0,
+    },
+    {
+      stage: "batched",
+      title: "У партії",
+      count: batched.length,
+      note: `до передачі: ${boxes(pendingBoxes)}${batched.some((order) => order.locked) ? ` · зафіксовано ${batched.filter((order) => order.locked).length}` : ""}`,
+    },
+    { stage: "sent", title: "Відправлені", count: sent.data?.items.length ?? 0, more: sent.data?.hasMore, note: "передано перевізнику" },
+  ];
 
   return (
     <div className="board-page">
-      <section className="kpis" aria-label="Підсумок">
-        <Kpi label="Нові" value={counts.accepted} note="чекають на пакування" />
-        <Kpi label="Підготовка" value={counts.preparing} note={`готові до партії: ${readyCount}`} />
-        <Kpi
-          label="У робочій партії"
-          value={String(batched.length)}
-          note={`до передачі: ${boxes(pendingBoxes)}${batched.some((order) => order.locked) ? ` · зафіксовано ${batched.filter((order) => order.locked).length}` : ""}`}
-        />
-        <EconomyTiles calculation={plan.data} loading={plan.isFetching} trial={batch.data ? trial : undefined} />
-      </section>
+      <div className="board-summary">
+        <StageStrip steps={steps} selected={tab} onSelect={focusColumn} onHover={setHovered} />
+        <section className="kpis" aria-label="Економія робочої партії">
+          <EconomyTiles calculation={plan.data} loading={plan.isFetching} trial={batch.data ? trial : undefined} />
+        </section>
+      </div>
 
       <div className="board-toolbar">
         <label className="search">
           <Icon name="search" />
           <input type="search" placeholder="Номер, адреса або товар" aria-label="Пошук замовлень за номером, адресою або товаром" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
-        <div className="segmented board-tabs" role="tablist" aria-label="Колонки дошки">
-          {columns.map((column) => (
-            <button key={column.stage} type="button" role="tab" aria-selected={tab === column.stage} onClick={() => setTab(column.stage)}>
-              {column.title} <span className="count">{counts[column.stage]}</span>
+        <div className="filter-chips" role="group" aria-label="Швидкі фільтри">
+          {filters.map((item) => (
+            <button key={item.key} type="button" className="filter-chip" aria-pressed={active.has(item.key)} onClick={() => toggleFilter(item.key)}>
+              {active.has(item.key) && <Icon name="check" size={14} />}
+              {item.label}
+              <span className="count">{everyCard.filter(item.test).length}</span>
             </button>
           ))}
+          {active.size > 0 && (
+            <button type="button" className="link-button small" onClick={() => setActive(new Set())}>
+              Скинути
+            </button>
+          )}
         </div>
         <p className="muted small board-hint">Перетягніть картку в іншу колонку або відкрийте її, щоб вибрати дію.</p>
       </div>
@@ -222,6 +282,8 @@ export function Board() {
                 count={counts[stage]}
                 hidden={tab !== stage}
                 drag={drag}
+                spotlight={hovered === stage || undefined}
+                flash={flash === stage || undefined}
                 header={
                   stage === "batched" && (
                     <div className="column-tools">
@@ -258,7 +320,7 @@ export function Board() {
                 {error && <p className="notice error">{errorMessage(error, "Не вдалося завантажити замовлення.")}</p>}
                 {!loading && !lists[stage].length && (
                   <p className="empty">
-                    {query
+                    {query || active.size
                       ? "Збігів немає."
                       : stage === "batched"
                         ? working
@@ -301,16 +363,6 @@ export function Board() {
   );
 }
 
-function Kpi({ label, value, note }: { label: string; value: string; note: string }) {
-  return (
-    <article className="kpi">
-      <p className="kpi-label">{label}</p>
-      <p className="kpi-value">{value}</p>
-      <p className="kpi-note">{note}</p>
-    </article>
-  );
-}
-
 interface ColumnProps {
   stage: BoardStage;
   title: string;
@@ -318,17 +370,25 @@ interface ColumnProps {
   count: string;
   hidden: boolean;
   drag: Drag | null;
+  spotlight?: boolean;
+  flash?: boolean;
   header?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 }
 
-function Column({ stage, title, hint, count, hidden, drag, header, footer, children }: ColumnProps) {
+function Column({ stage, title, hint, count, hidden, drag, spotlight, flash, header, footer, children }: ColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: stage });
   const reason = drag ? refusal(drag, stage) : "";
   const state = !drag || reason === "" ? undefined : reason === null ? "allowed" : "refused";
   return (
-    <section ref={setNodeRef} className={`column column-${stage}`} data-tab-hidden={hidden || undefined} data-drop={state} data-over={(isOver && state) || undefined} aria-label={title}>
+    <section
+      ref={setNodeRef}
+      id={`column-${stage}`}
+      className={`column column-${stage}`}
+      data-spotlight={spotlight}
+      data-flash={flash}
+      data-tab-hidden={hidden || undefined} data-drop={state} data-over={(isOver && state) || undefined} aria-label={title}>
       <header className="column-head">
         <div>
           <h2>
